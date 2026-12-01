@@ -1,5 +1,9 @@
 import {
   CandidateAssessmentSchema,
+  ZERO_USAGE,
+  clamp01,
+  round4,
+  sumUsage,
   type AssessorDecision,
   type CandidateAssessment,
   type CandidateVerificationReceipt,
@@ -51,14 +55,6 @@ export interface AssessCandidateInput {
 export interface AssessCandidateResult {
   assessment: CandidateAssessment;
   usage: LlmTokenUsage;
-}
-
-function round4(n: number): number {
-  return Math.round(n * 10_000) / 10_000;
-}
-
-function clamp01(n: number): number {
-  return Math.min(1, Math.max(0, n));
 }
 
 /**
@@ -205,7 +201,7 @@ export async function assessCandidate(input: AssessCandidateInput): Promise<Asse
         votes: [],
         assessedAt: now,
       }),
-      usage: { inputTokens: 0, outputTokens: 0 },
+      usage: { ...ZERO_USAGE },
     };
   }
 
@@ -232,7 +228,7 @@ export async function assessCandidate(input: AssessCandidateInput): Promise<Asse
         votes: [],
         assessedAt: now,
       }),
-      usage: { inputTokens: 0, outputTokens: 0 },
+      usage: { ...ZERO_USAGE },
     };
   }
 
@@ -249,13 +245,7 @@ export async function assessCandidate(input: AssessCandidateInput): Promise<Asse
   );
 
   const votes = settled.map((s) => s.vote);
-  const usage: LlmTokenUsage = settled.reduce(
-    (acc, s) => ({
-      inputTokens: acc.inputTokens + s.usage.inputTokens,
-      outputTokens: acc.outputTokens + s.usage.outputTokens,
-    }),
-    { inputTokens: 0, outputTokens: 0 },
-  );
+  const usage = sumUsage(settled.map((s) => s.usage));
 
   const okVotes = votes.filter((v) => v.parseStatus === 'OK');
 
@@ -379,13 +369,7 @@ export async function assessAndRankCandidates(
     }),
   );
 
-  const usage: LlmTokenUsage = results.reduce(
-    (acc, r) => ({
-      inputTokens: acc.inputTokens + r.usage.inputTokens,
-      outputTokens: acc.outputTokens + r.usage.outputTokens,
-    }),
-    { inputTokens: 0, outputTokens: 0 },
-  );
+  const usage = sumUsage(results.map((r) => r.usage));
 
   // Deterministic ranking: finalScore desc -> rubFakePriorScore desc -> candidateId asc
   results.sort(

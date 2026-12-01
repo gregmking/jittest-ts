@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { LIMITS } from '../util/text.js';
+import { SchemaVersionSchema } from './common.js';
 
 export const RubFakeActionSchema = z.enum(['KILL', 'DOWNRANK', 'PASS', 'BOOST']);
 export type RubFakeAction = z.infer<typeof RubFakeActionSchema>;
@@ -44,7 +46,7 @@ export const RubFakeFindingSchema = z
     weight: z.number().min(-1).max(1),
     message: z.string().min(1),
     line: z.number().int().min(1).optional(),
-    evidence: z.string().max(300).optional(),
+    evidence: z.string().max(LIMITS.findingEvidence).optional(),
   })
   .superRefine((finding, ctx) => {
     if (finding.severity === 'KILL' && finding.weight !== 0) {
@@ -98,7 +100,7 @@ export const RUBFAKE_ACTION_THRESHOLD = 0.15 as const;
 
 export const RubFakeVerdictSchema = z
   .object({
-    schemaVersion: z.literal('1.0'),
+    schemaVersion: SchemaVersionSchema,
     candidateId: z.string().min(1),
     action: RubFakeActionSchema,
     /** Deterministic prior in [0, 1] for Phase 3 unified ranking (0 when KILL). */

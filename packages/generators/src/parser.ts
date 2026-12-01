@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { GeneratedCandidate } from '@jittest-ts/core';
+import { compactWhitespace, tryParseLlmJson, type GeneratedCandidate } from '@jittest-ts/core';
 
 const RawCandidateItemSchema = z.object({
   title: z.string().min(1).optional(),
@@ -12,6 +12,12 @@ const RawGenerationEnvelopeSchema = z.object({
   candidates: z.array(RawCandidateItemSchema),
 });
 
+const RepairEnvelopeSchema = z.object({
+  code: z.string().min(1),
+});
+
+const DEFAULT_HYPOTHESIS = 'Verifies behavioral invariance between base and head.';
+
 export interface ParsedCandidateDraft {
   title: string;
   targetSymbol?: string;
@@ -19,31 +25,21 @@ export interface ParsedCandidateDraft {
   code: string;
 }
 
-function stripOuterJsonFence(raw: string): string {
-  const trimmed = raw.trim();
-  const taggedJsonFence = /```json\s*\r?\n([\s\S]*?)\r?\n```/i.exec(trimmed);
-  if (taggedJsonFence?.[1]) {
-    return taggedJsonFence[1].trim();
-  }
-  const fenced = /^```(?:json)?\s*\r?\n([\s\S]*?)\r?\n```\s*$/i.exec(trimmed);
-  if (fenced?.[1]) {
-    return fenced[1].trim();
-  }
-  const firstBrace = trimmed.indexOf('{');
-  const lastBrace = trimmed.lastIndexOf('}');
-  if (firstBrace !== -1 && lastBrace > firstBrace) {
-    return trimmed.slice(firstBrace, lastBrace + 1);
-  }
-  return trimmed;
+function toDraft(item: z.infer<typeof RawCandidateItemSchema>, idx: number): ParsedCandidateDraft {
+  return {
+    title: item.title?.trim() || `Catching test #${idx + 1}`,
+    ...(item.targetSymbol ? { targetSymbol: item.targetSymbol.trim() } : {}),
+    hypothesis: item.hypothesis?.trim() || DEFAULT_HYPOTHESIS,
+    code: item.code.trim(),
+  };
 }
 
 function extractFencedCodeBlocks(raw: string): string[] {
   const blocks: string[] = [];
   const regex = /```(?:ts|tsx|typescript|js|mjs)?\s*\r?\n([\s\S]*?)\r?\n```/gi;
-  let match: RegExpExecArray | null;
-  while ((match = regex.exec(raw)) !== null) {
+  for (const match of raw.matchAll(regex)) {
     const code = match[1]?.trim();
-    if (code && code.length > 0 && /\b(it|test|describe|expect)\b/.test(code)) {
+    if (code && /\b(it|test|describe|expect)\b/.test(code)) {
       blocks.push(code);
     }
   }
@@ -55,60 +51,32 @@ function extractFencedCodeBlocks(raw: string): string[] {
  * fenced-TypeScript fallback when a model ignores `jsonMode`.
  */
 export function parseGeneratedCandidatesResponse(rawContent: string): ParsedCandidateDraft[] {
-  const jsonCandidate = stripOuterJsonFence(rawContent);
-  try {
-    const parsedJson = JSON.parse(jsonCandidate) as unknown;
+  const parsedJson = tryParseLlmJson(rawContent);
+  if (parsedJson !== undefined) {
     const envelope = RawGenerationEnvelopeSchema.safeParse(parsedJson);
     if (envelope.success) {
-      return envelope.data.candidates.map((item, idx) => ({
-        title: item.title?.trim() || `Catching test #${idx + 1}`,
-        ...(item.targetSymbol ? { targetSymbol: item.targetSymbol.trim() } : {}),
-        hypothesis:
-          item.hypothesis?.trim() || 'Verifies behavioral invariance between base and head.',
-        code: item.code.trim(),
-      }));
+      return envelope.data.candidates.map(toDraft);
     }
     const single = RawCandidateItemSchema.safeParse(parsedJson);
     if (single.success) {
-      return [
-        {
-          title: single.data.title?.trim() || 'Catching test #1',
-          ...(single.data.targetSymbol ? { targetSymbol: single.data.targetSymbol.trim() } : {}),
-          hypothesis:
-            single.data.hypothesis?.trim() ||
-            'Verifies behavioral invariance between base and head.',
-          code: single.data.code.trim(),
-        },
-      ];
+      return [toDraft(single.data, 0)];
     }
-  } catch {
-    // Fall back to fenced code block extraction below
   }
 
-  const blocks = extractFencedCodeBlocks(rawContent);
-  return blocks.map((code, idx) => ({
+  return extractFencedCodeBlocks(rawContent).map((code, idx) => ({
     title: `Catching test #${idx + 1}`,
     hypothesis: 'Extracted from fenced TypeScript test response.',
     code,
   }));
 }
 
-const RepairEnvelopeSchema = z.object({
-  code: z.string().min(1),
-});
-
 /**
  * Parses a repaired test file from JSON `{ "code": "..." }`, a fenced TS block, or raw TS source.
  */
 export function parseRepairedCodeResponse(rawContent: string): string | null {
-  const jsonCandidate = stripOuterJsonFence(rawContent);
-  try {
-    const parsed = RepairEnvelopeSchema.safeParse(JSON.parse(jsonCandidate));
-    if (parsed.success) {
-      return parsed.data.code.trim();
-    }
-  } catch {
-    // Fall back to fenced code extraction
+  const parsed = RepairEnvelopeSchema.safeParse(tryParseLlmJson(rawContent));
+  if (parsed.success) {
+    return parsed.data.code.trim();
   }
 
   const blocks = extractFencedCodeBlocks(rawContent);
@@ -124,15 +92,63 @@ export function parseRepairedCodeResponse(rawContent: string): string | null {
 }
 
 /**
+ * Removes `//` and `/* *\/` comments while leaving string and template literal
+ * contents (e.g. `'http://host'`) untouched.
+ */
+export function stripComments(code: string): string {
+  let out = '';
+  let i = 0;
+  let quote: '"' | "'" | '`' | null = null;
+
+  while (i < code.length) {
+    const ch = code[i]!;
+    const next = code[i + 1];
+
+    if (quote) {
+      out += ch;
+      if (ch === '\\' && next !== undefined) {
+        out += next;
+        i += 2;
+        continue;
+      }
+      if (ch === quote) quote = null;
+      i += 1;
+      continue;
+    }
+
+    if (ch === '"' || ch === "'" || ch === '`') {
+      quote = ch;
+      out += ch;
+      i += 1;
+      continue;
+    }
+
+    if (ch === '/' && next === '/') {
+      const newline = code.indexOf('\n', i);
+      i = newline === -1 ? code.length : newline;
+      continue;
+    }
+
+    if (ch === '/' && next === '*') {
+      const end = code.indexOf('*/', i + 2);
+      i = end === -1 ? code.length : end + 2;
+      out += ' ';
+      continue;
+    }
+
+    out += ch;
+    i += 1;
+  }
+
+  return out;
+}
+
+/**
  * Produces a whitespace- and comment-normalized fingerprint for deduplicating
  * identical candidate tests generated across strategies.
  */
 export function normalizeCodeForDedup(code: string): string {
-  return code
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/\/\/[^\n]*/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
+  return compactWhitespace(stripComments(code));
 }
 
 export function deduplicateCandidates(

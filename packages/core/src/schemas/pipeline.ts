@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { LIMITS } from '../util/text.js';
+import { SchemaVersionSchema } from './common.js';
 import { DiffContextBundleSchema } from './diff-context.js';
 import { CandidateVerificationReceiptSchema } from './receipt.js';
 import { RubFakeActionSchema, RubFakeRuleIdSchema, RubFakeVerdictSchema } from './rubfake.js';
@@ -7,7 +9,7 @@ export const GenerationStrategySchema = z.enum(['dodgy-diff', 'intent-aware']);
 export type GenerationStrategy = z.infer<typeof GenerationStrategySchema>;
 
 export const GeneratedCandidateSchema = z.object({
-  schemaVersion: z.literal('1.0'),
+  schemaVersion: SchemaVersionSchema,
   candidateId: z.string().min(1),
   strategy: GenerationStrategySchema,
   provider: z.string().min(1),
@@ -42,7 +44,7 @@ export const JudgeVoteSchema = z.object({
   label: JudgeLabelSchema,
   regressionProbability: z.number().min(0).max(1),
   severity: JudgeSeveritySchema,
-  rationale: z.string().min(1).max(1200),
+  rationale: z.string().min(1).max(LIMITS.judgeRationale),
   citedRubFakeRules: z.array(RubFakeRuleIdSchema),
   parseStatus: JudgeParseStatusSchema,
   latencyMs: z.number().min(0),
@@ -62,7 +64,7 @@ export type EnsembleStatus = z.infer<typeof EnsembleStatusSchema>;
 
 export const CandidateAssessmentSchema = z
   .object({
-    schemaVersion: z.literal('1.0'),
+    schemaVersion: SchemaVersionSchema,
     candidateId: z.string().min(1),
     decision: AssessorDecisionSchema,
     finalScore: z.number().min(0).max(1),
@@ -122,7 +124,7 @@ export const PipelineTelemetrySchema = z.object({
 export type PipelineTelemetry = z.infer<typeof PipelineTelemetrySchema>;
 
 export const PrVerificationReportSchema = z.object({
-  schemaVersion: z.literal('1.0'),
+  schemaVersion: SchemaVersionSchema,
   repoRoot: z.string().min(1),
   baseSha: z.string().min(1),
   headSha: z.string().min(1),

@@ -267,6 +267,8 @@ importers:
         specifier: ^3.24.2
         version: 3.25.76
 
+  packages/platform: {}
+
   packages/rubfake:
     dependencies:
       '@jittest-ts/core':

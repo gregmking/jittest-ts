@@ -1,4 +1,7 @@
 import { z } from 'zod';
+import { RevisionSchema, SchemaVersionSchema } from './common.js';
+
+export type { Revision } from './common.js';
 
 export const RevisionOutcomeSchema = z.enum([
   'PASS',
@@ -18,12 +21,8 @@ export const WeakCatchVerdictSchema = z.enum([
 ]);
 export type WeakCatchVerdict = z.infer<typeof WeakCatchVerdictSchema>;
 
-export const ErrorClassificationSchema = z.enum([
-  'ASSERTION_FAILURE',
-  'SUT_RUNTIME_CRASH',
-  'COLLECTION_OR_SETUP_ERROR',
-  'SANDBOX_VIOLATION',
-]);
+/** Failure classes: every outcome except PASS. */
+export const ErrorClassificationSchema = RevisionOutcomeSchema.exclude(['PASS']);
 export type ErrorClassification = z.infer<typeof ErrorClassificationSchema>;
 
 export const StackFrameSchema = z.object({
@@ -49,7 +48,7 @@ export type ClassifiedError = z.infer<typeof ClassifiedErrorSchema>;
 
 export const RevisionExecutionReceiptSchema = z
   .object({
-    revision: z.enum(['base', 'head']),
+    revision: RevisionSchema,
     sha: z.string().min(1),
     runIndex: z.number().int().min(1),
     outcome: RevisionOutcomeSchema,
@@ -96,7 +95,7 @@ export type SandboxBackendName = z.infer<typeof SandboxBackendNameSchema>;
 
 export const CandidateVerificationReceiptSchema = z
   .object({
-    schemaVersion: z.literal('1.0'),
+    schemaVersion: SchemaVersionSchema,
     candidateId: z.string().min(1),
     candidateFilePath: z.string().min(1),
     baseSha: z.string().min(1),

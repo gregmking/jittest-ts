@@ -1,5 +1,10 @@
 import {
   GeneratedCandidateSchema,
+  LIMITS,
+  ZERO_USAGE,
+  addUsage,
+  sumUsage,
+  truncate,
   type CandidateVerificationReceipt,
   type DiffContextBundle,
   type GeneratedCandidate,
@@ -88,7 +93,7 @@ function createStrategyGenerator(strategy: GenerationStrategy): CandidateGenerat
 
       return {
         candidates,
-        usage: response.usage ?? { inputTokens: 0, outputTokens: 0 },
+        usage: response.usage ?? { ...ZERO_USAGE },
         latencyMs: response.latencyMs,
       };
     },
@@ -167,13 +172,7 @@ export async function generateCandidates(
   const allCandidates = results.flatMap((r) => r.candidates);
   const deduped = deduplicateCandidates(allCandidates).slice(0, totalBudget);
 
-  const usage: LlmTokenUsage = results.reduce(
-    (acc, r) => ({
-      inputTokens: acc.inputTokens + r.usage.inputTokens,
-      outputTokens: acc.outputTokens + r.usage.outputTokens,
-    }),
-    { inputTokens: 0, outputTokens: 0 },
-  );
+  const usage = sumUsage(results.map((r) => r.usage));
   const latencyMs = results.reduce((acc, r) => Math.max(acc, r.latencyMs), 0);
 
   return {
@@ -211,7 +210,10 @@ function extractBaseErrorExcerpt(receipt: CandidateVerificationReceipt): string 
   }
   if (parts.length === 0 && baseRun.stderrExcerpt) parts.push(baseRun.stderrExcerpt);
   if (parts.length === 0 && baseRun.stdoutExcerpt) parts.push(baseRun.stdoutExcerpt);
-  return parts.join('\n').slice(0, 3000) || 'BASE failed collection or compilation.';
+  return (
+    truncate(parts.join('\n'), LIMITS.repairErrorExcerpt) ||
+    'BASE failed collection or compilation.'
+  );
 }
 
 /**
@@ -228,8 +230,7 @@ export async function verifyCandidateWithBaseRepair(
   const maxAttempts = Math.max(0, input.maxBaseRepairAttempts ?? 1);
   let currentCandidate = input.candidate;
   let receipt = await input.verify(currentCandidate.candidateId, currentCandidate.code);
-  let inputTokens = 0;
-  let outputTokens = 0;
+  let usage: LlmTokenUsage = { ...ZERO_USAGE };
 
   while (
     currentCandidate.repairAttempts < maxAttempts &&
@@ -252,10 +253,7 @@ export async function verifyCandidateWithBaseRepair(
       jsonMode: true,
     });
 
-    if (repairRes.usage) {
-      inputTokens += repairRes.usage.inputTokens;
-      outputTokens += repairRes.usage.outputTokens;
-    }
+    usage = addUsage(usage, repairRes.usage);
 
     const repairedCode = parseRepairedCodeResponse(repairRes.content);
     if (!repairedCode || repairedCode === currentCandidate.code) {
@@ -275,6 +273,6 @@ export async function verifyCandidateWithBaseRepair(
     candidate: currentCandidate,
     receipt,
     repaired: currentCandidate.repairAttempts > input.candidate.repairAttempts,
-    usage: { inputTokens, outputTokens },
+    usage,
   };
 }

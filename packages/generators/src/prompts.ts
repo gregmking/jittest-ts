@@ -1,12 +1,17 @@
-import type { DiffContextBundle, GenerationStrategy } from '@jittest-ts/core';
+import {
+  EPHEMERAL_TEST_DIR,
+  LIMITS,
+  formatChangeMetadata,
+  formatSourceHunks,
+  trimSlashes,
+  truncate,
+  type DiffContextBundle,
+  type GenerationStrategy,
+} from '@jittest-ts/core';
 
 export interface EphemeralImportHint {
   sourcePath: string;
   importSpecifier: string;
-}
-
-function normalizePosix(p: string): string {
-  return p.replaceAll('\\', '/').replace(/^\/+/, '');
 }
 
 function toEsmJsExtension(posixPath: string): string {
@@ -23,19 +28,16 @@ export function computeEphemeralImportHints(
   diffContext: DiffContextBundle,
   packageRelativeDir = '',
 ): EphemeralImportHint[] {
-  const pkgPrefix = normalizePosix(packageRelativeDir).replace(/\/+$/, '');
+  const pkgPrefix = trimSlashes(packageRelativeDir);
   const hints: EphemeralImportHint[] = [];
 
   for (const file of diffContext.changedFiles) {
     if (file.category !== 'source' || file.status === 'deleted') continue;
-    const normPath = normalizePosix(file.path);
+    const normPath = trimSlashes(file.path);
     let withinPkg = normPath;
     if (pkgPrefix.length > 0) {
-      if (normPath.startsWith(`${pkgPrefix}/`)) {
-        withinPkg = normPath.slice(pkgPrefix.length + 1);
-      } else {
-        continue;
-      }
+      if (!normPath.startsWith(`${pkgPrefix}/`)) continue;
+      withinPkg = normPath.slice(pkgPrefix.length + 1);
     }
     hints.push({
       sourcePath: file.path,
@@ -46,24 +48,12 @@ export function computeEphemeralImportHints(
   return hints;
 }
 
-function formatDiffHunks(diffContext: DiffContextBundle): string {
-  const sections: string[] = [];
-  for (const file of diffContext.changedFiles) {
-    if (file.category !== 'source') continue;
-    const header = `### File: ${file.path} (${file.status})`;
-    const hunkLines: string[] = [];
-    for (const h of file.hunks) {
-      hunkLines.push(`@@ -${h.oldStart},${h.oldCount} +${h.newStart},${h.newCount} @@`);
-      for (const rem of h.removedLines) {
-        hunkLines.push(`- ${rem}`);
-      }
-      for (const add of h.addedLines) {
-        hunkLines.push(`+ ${add}`);
-      }
-    }
-    sections.push(`${header}\n\`\`\`diff\n${hunkLines.join('\n')}\n\`\`\``);
-  }
-  return sections.join('\n\n') || '(no source hunks)';
+export function formatImportHints(hints: readonly EphemeralImportHint[], fallback: string): string {
+  return hints.length > 0
+    ? hints
+        .map((h) => `- ${h.sourcePath} => import { ... } from '${h.importSpecifier}';`)
+        .join('\n')
+    : fallback;
 }
 
 function formatSymbols(diffContext: DiffContextBundle): string {
@@ -88,7 +78,7 @@ function formatSymbols(diffContext: DiffContextBundle): string {
           ? `\n  baseSig: ${s.baseSignature ?? 'n/a'}\n  headSig: ${s.headSignature ?? 'n/a'}`
           : '';
       const baseBody = s.baseSourceExcerpt
-        ? `\n  baseImplementation:\n\`\`\`ts\n${s.baseSourceExcerpt.slice(0, 2500)}\n\`\`\``
+        ? `\n  baseImplementation:\n\`\`\`ts\n${truncate(s.baseSourceExcerpt, LIMITS.promptSymbolBody)}\n\`\`\``
         : '';
       return `- ${s.qualifiedName} (${s.kind} in ${s.filePath}; ${flags})${sig}${baseBody}`;
     })
@@ -102,11 +92,17 @@ function formatReferencedTypes(diffContext: DiffContextBundle): string {
     .join('\n\n');
 }
 
+/** Number of related test excerpts embedded in generation prompts. */
+export const PROMPT_RELATED_TEST_COUNT = 2;
+
 function formatRelatedTests(diffContext: DiffContextBundle): string {
   if (diffContext.relatedTestFiles.length === 0) return '(none)';
   return diffContext.relatedTestFiles
-    .slice(0, 2)
-    .map((t) => `### ${t.filePath}\n\`\`\`ts\n${t.excerpt.slice(0, 1500)}\n\`\`\``)
+    .slice(0, PROMPT_RELATED_TEST_COUNT)
+    .map(
+      (t) =>
+        `### ${t.filePath}\n\`\`\`ts\n${truncate(t.excerpt, LIMITS.promptRelatedTest)}\n\`\`\``,
+    )
     .join('\n\n');
 }
 
@@ -125,7 +121,7 @@ export interface BuiltPrompt {
 
 const SHARED_RULES = `Hard rules for every generated Vitest catching test:
 1. The test MUST PASS cleanly on the BASE revision and FAIL on the HEAD revision via a genuine behavioral assertion failure or uncaught SUT runtime crash.
-2. Each test file will be executed at <packageRoot>/__ephemeral_catch__/<candidateId>.test.ts. Use the exact relative import paths provided below (or owning package barrel imports).
+2. Each test file will be executed at <packageRoot>/${EPHEMERAL_TEST_DIR}/<candidateId>.test.ts. Use the exact relative import paths provided below (or owning package barrel imports).
 3. Target symbols marked eligible=true and exported=true (prefer signatureChanged=false). Do NOT target removed or newly added symbols that do not exist on BASE.
 4. Write clean black-box Vitest tests using value/structural/error-class assertions (toBe, toEqual, toStrictEqual, toMatchObject, toContain, toThrow(ErrorClass)).
 5. NEVER use snapshot matchers, source-text/stack inspection, vi.mock() on the changed SUT module, timing assertions (Date.now/performance.now), null as any / @ts-ignore casts, or .skip/.only modifiers.
@@ -142,6 +138,18 @@ const SHARED_RULES = `Hard rules for every generated Vitest catching test:
   ]
 }`;
 
+const STRATEGY_PREAMBLE: Record<GenerationStrategy, readonly string[]> = {
+  'dodgy-diff': [
+    'You are a Catching JiTTest generator running in DODGY-DIFF mode.',
+    'Inspect ONLY the raw code diff below (without PR descriptions) for suspicious behavioral regressions: dropped boundary/null guards, flipped conditionals, off-by-one bugs, lost defaults, mutated inputs, or unhandled edge cases.',
+  ],
+  'intent-aware': [
+    'You are a Catching JiTTest generator running in INTENT-AWARE mode.',
+    'Compare the PR intent metadata (title, description, commit messages) against the actual code diff.',
+    'Do NOT write tests that merely reject the stated intentional feature or refactor. Instead, target UNINTENDED regressions, broken invariants, or collateral edge-case bugs introduced alongside the intended change.',
+  ],
+};
+
 /**
  * Builds strategy-specific catching test generation prompts (ADR-007).
  * - `dodgy-diff` strictly withholds PR title, PR body, and commit messages.
@@ -151,50 +159,25 @@ export function buildGenerationPrompt(input: BuildGenerationPromptInput): BuiltP
   const { strategy, diffContext, maxCandidates, packageRelativeDir } = input;
   const importHints = computeEphemeralImportHints(diffContext, packageRelativeDir);
 
-  const importLines =
-    importHints.length > 0
-      ? importHints
-          .map((h) => `- ${h.sourcePath} => import { ... } from '${h.importSpecifier}';`)
-          .join('\n')
-      : '(use package barrel import)';
-
-  const systemPrompt =
-    strategy === 'dodgy-diff'
-      ? [
-          'You are a Catching JiTTest generator running in DODGY-DIFF mode.',
-          'Inspect ONLY the raw code diff below (without PR descriptions) for suspicious behavioral regressions: dropped boundary/null guards, flipped conditionals, off-by-one bugs, lost defaults, mutated inputs, or unhandled edge cases.',
-          `Generate up to ${maxCandidates} high-precision Vitest catching test(s) that PASS on BASE and FAIL on HEAD.`,
-          SHARED_RULES,
-        ].join('\n\n')
-      : [
-          'You are a Catching JiTTest generator running in INTENT-AWARE mode.',
-          'Compare the PR intent metadata (title, description, commit messages) against the actual code diff.',
-          'Do NOT write tests that merely reject the stated intentional feature or refactor. Instead, target UNINTENDED regressions, broken invariants, or collateral edge-case bugs introduced alongside the intended change.',
-          `Generate up to ${maxCandidates} high-precision Vitest catching test(s) that PASS on BASE and FAIL on HEAD.`,
-          SHARED_RULES,
-        ].join('\n\n');
+  const systemPrompt = [
+    ...STRATEGY_PREAMBLE[strategy],
+    `Generate up to ${maxCandidates} high-precision Vitest catching test(s) that PASS on BASE and FAIL on HEAD.`,
+    SHARED_RULES,
+  ].join('\n\n');
 
   const sections: string[] = [];
 
   // CRITICAL ISOLATION: Only include changeMetadata for `intent-aware`, NEVER for `dodgy-diff`.
-  if (strategy === 'intent-aware' && diffContext.changeMetadata) {
-    const meta = diffContext.changeMetadata;
-    const metaLines: string[] = [];
-    if (meta.prTitle) metaLines.push(`PR Title: ${meta.prTitle}`);
-    if (meta.prBody) metaLines.push(`PR Description:\n${meta.prBody.slice(0, 2000)}`);
-    if (meta.commitMessages.length > 0) {
-      metaLines.push(`Commit Messages:\n${meta.commitMessages.map((m) => `- ${m}`).join('\n')}`);
-    }
-    if (metaLines.length > 0) {
-      sections.push(`## PR Intent Metadata\n${metaLines.join('\n\n')}`);
-    }
+  if (strategy === 'intent-aware') {
+    const meta = formatChangeMetadata(diffContext.changeMetadata);
+    if (meta) sections.push(`## PR Intent Metadata\n${meta}`);
   }
 
   sections.push(
-    `## Precomputed Import Paths (from __ephemeral_catch__/<id>.test.ts)\n${importLines}`,
+    `## Precomputed Import Paths (from ${EPHEMERAL_TEST_DIR}/<id>.test.ts)\n${formatImportHints(importHints, '(use package barrel import)')}`,
   );
   sections.push(`## Changed Symbols\n${formatSymbols(diffContext)}`);
-  sections.push(`## Changed Source Diff Hunks\n${formatDiffHunks(diffContext)}`);
+  sections.push(`## Changed Source Diff Hunks\n${formatSourceHunks(diffContext)}`);
   sections.push(
     `## Referenced TypeScript Types\n\`\`\`ts\n${formatReferencedTypes(diffContext)}\n\`\`\``,
   );
@@ -221,13 +204,6 @@ export function buildBaseCompileRepairPrompt(input: BuildBaseCompileRepairPrompt
   systemPrompt: string;
   userPrompt: string;
 } {
-  const importLines =
-    input.importHints.length > 0
-      ? input.importHints
-          .map((h) => `- ${h.sourcePath} => import { ... } from '${h.importSpecifier}';`)
-          .join('\n')
-      : '(verify relative import path from __ephemeral_catch__/)';
-
   const systemPrompt = [
     'You are repairing a TypeScript/Vitest test that failed to compile, import, or collect on the BASE revision.',
     'Fix ONLY the mechanical compilation, import path, syntax, or setup error so the test compiles and runs cleanly on BASE.',
@@ -236,9 +212,9 @@ export function buildBaseCompileRepairPrompt(input: BuildBaseCompileRepairPrompt
   ].join('\n\n');
 
   const userPrompt = [
-    `## Valid Import Paths (from __ephemeral_catch__/<id>.test.ts)\n${importLines}`,
+    `## Valid Import Paths (from ${EPHEMERAL_TEST_DIR}/<id>.test.ts)\n${formatImportHints(input.importHints, `(verify relative import path from ${EPHEMERAL_TEST_DIR}/)`)}`,
     `## Original Candidate Code\n\`\`\`ts\n${input.candidateCode}\n\`\`\``,
-    `## BASE Revision Collection/Compile Error\n\`\`\`text\n${input.baseErrorExcerpt.slice(0, 3000)}\n\`\`\``,
+    `## BASE Revision Collection/Compile Error\n\`\`\`text\n${truncate(input.baseErrorExcerpt, LIMITS.repairErrorExcerpt)}\n\`\`\``,
   ].join('\n\n');
 
   return { systemPrompt, userPrompt };
