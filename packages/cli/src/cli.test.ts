@@ -3,6 +3,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  VIEWER_CSP_HEADER,
+  appendGitHubStepSummary,
   cliVersion,
   createLlmClientFromSpec,
   inferCandidatePackage,
@@ -11,7 +13,11 @@ import {
   runCli,
   runPrVerificationPipeline,
   splitBudget,
+  startReceiptViewerServer,
+  upsertGitHubPrComment,
 } from './index.js';
+import { REPORT_SCHEMA_VERSION, type PrVerificationReport } from '@jittest-ts/core';
+import { STICKY_COMMENT_MARKER } from '@jittest-ts/report';
 import { extractDiffContext } from '@jittest-ts/diff-context';
 import { MockLlmClient } from '@jittest-ts/llm';
 import { runGit } from '@jittest-ts/platform';
@@ -296,6 +302,236 @@ describe('benchmark CLI subcommands', () => {
       expect(err).toContain('Unknown benchmark subcommand');
     } finally {
       await fs.rm(dir, { recursive: true, force: true }).catch(() => undefined);
+    }
+  });
+});
+
+function makeMinimalReport(): PrVerificationReport {
+  return {
+    schemaVersion: REPORT_SCHEMA_VERSION,
+    provenance: {
+      toolVersion: '0.2.0',
+      nodeVersion: process.version,
+      platform: `${process.platform}-${process.arch}`,
+      config: {},
+      llm: {
+        generator: { provider: 'mock', model: 'mock-v1' },
+        judges: [],
+        judgeIsGenerator: false,
+      },
+      replay: true,
+    },
+    repoRoot: '/repo',
+    baseSha: 'aaaa1111aaaa1111',
+    headSha: 'bbbb2222bbbb2222',
+    diffContext: {
+      schemaVersion: '1.0',
+      repoRoot: '/repo',
+      baseSha: 'aaaa1111aaaa1111',
+      headSha: 'bbbb2222bbbb2222',
+      extractedAt: '2026-12-01T00:00:00.000Z',
+      owningPackages: [],
+      changedFiles: [],
+      changedSymbols: [],
+      referencedTypes: [],
+      relatedTestFiles: [],
+      lockfileChanged: false,
+    },
+    candidates: [],
+    receipts: [],
+    rubFakeVerdicts: [],
+    assessments: [],
+    surfacedCatches: [],
+    telemetry: {
+      totalDurationMs: 42,
+      inputTokens: 0,
+      outputTokens: 0,
+      funnel: {
+        generated: 0,
+        repairedOnBase: 0,
+        verifiedWeakCatches: 0,
+        survivedRubFake: 0,
+        assessed: 0,
+        surfaced: 0,
+      },
+    },
+    completedAt: '2026-12-01T00:00:01.000Z',
+  };
+}
+
+describe('Phase 5: GitHub comments, report re-rendering, and local receipt viewer', () => {
+  it('upserts sticky PR comments (creates when absent, patches in place when marker exists)', async () => {
+    const calls: { url: string; method: string; body?: string }[] = [];
+    const comments: { id: number; body: string; html_url: string }[] = [];
+
+    const mockFetch: typeof fetch = async (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      const method = init?.method ?? 'GET';
+      const bodyStr = typeof init?.body === 'string' ? init.body : undefined;
+      calls.push({ url, method, ...(bodyStr !== undefined ? { body: bodyStr } : {}) });
+
+      if (method === 'GET') {
+        return new Response(JSON.stringify(comments), { status: 200 });
+      }
+      if (method === 'POST') {
+        const parsed = JSON.parse(bodyStr ?? '{}') as { body: string };
+        const created = {
+          id: 101,
+          body: parsed.body,
+          html_url: 'https://github.com/o/r/pull/7#issuecomment-101',
+        };
+        comments.push(created);
+        return new Response(JSON.stringify(created), { status: 201 });
+      }
+      if (method === 'PATCH') {
+        const parsed = JSON.parse(bodyStr ?? '{}') as { body: string };
+        comments[0]!.body = parsed.body;
+        return new Response(JSON.stringify(comments[0]), { status: 200 });
+      }
+      return new Response('err', { status: 500 });
+    };
+
+    const first = await upsertGitHubPrComment({
+      repository: 'org/repo',
+      prNumber: 7,
+      body: '## first run',
+      token: 'ghs_test',
+      mode: 'sticky',
+      fetchImpl: mockFetch,
+    });
+    expect(first.action).toBe('created');
+    expect(first.commentId).toBe(101);
+    expect(comments[0]?.body).toContain(STICKY_COMMENT_MARKER);
+
+    const second = await upsertGitHubPrComment({
+      repository: 'org/repo',
+      prNumber: 7,
+      body: '## updated run',
+      token: 'ghs_test',
+      mode: 'sticky',
+      fetchImpl: mockFetch,
+    });
+    expect(second.action).toBe('updated');
+    expect(second.commentId).toBe(101);
+    expect(comments).toHaveLength(1);
+    expect(comments[0]?.body).toContain('## updated run');
+
+    const skipped = await upsertGitHubPrComment({
+      repository: 'org/repo',
+      prNumber: 7,
+      body: 'ignored',
+      token: 'ghs_test',
+      mode: 'none',
+      fetchImpl: mockFetch,
+    });
+    expect(skipped.action).toBe('skipped');
+
+    const dir = await tempDir();
+    const summaryFile = path.join(dir, 'summary.md');
+    await appendGitHubStepSummary(summaryFile, '## summary line');
+    expect(await fs.readFile(summaryFile, 'utf8')).toContain('## summary line');
+  });
+
+  it('re-renders saved PrVerificationReport JSON via `jittest-ts report` in markdown and html', async () => {
+    const dir = await tempDir();
+    const reportPath = path.join(dir, 'report.json');
+    const htmlOut = path.join(dir, 'report.html');
+    await fs.writeFile(reportPath, JSON.stringify(makeMinimalReport()), 'utf8');
+
+    const c1 = capture();
+    expect(await runCli(['report', reportPath, '--sticky-marker'], c1.io)).toBe(0);
+    expect(c1.out.stdout).toContain(STICKY_COMMENT_MARKER);
+    expect(c1.out.stdout).toContain('## jittest-ts: no regressions caught');
+
+    const c2 = capture();
+    expect(await runCli(['report', reportPath, '--format', 'html', '--out', htmlOut], c2.io)).toBe(
+      0,
+    );
+    const html = await fs.readFile(htmlOut, 'utf8');
+    expect(html).toContain('<!doctype html>');
+    expect(html).toContain('jittest-ts: no regressions caught');
+
+    // Reject invalid --sandbox value cleanly
+    const c3 = capture();
+    expect(
+      await runCli(['run', '--base', 'HEAD', '--head', 'HEAD', '--sandbox', 'vm'], c3.io),
+    ).toBe(1);
+    expect(c3.out.stderr).toContain('invalid --sandbox "vm"');
+  });
+
+  it('serves single-report and benchmark-directory receipts on 127.0.0.1 with strict CSP headers', async () => {
+    const dir = await tempDir();
+    const reportPath = path.join(dir, 'report.json');
+    await fs.writeFile(reportPath, JSON.stringify(makeMinimalReport()), 'utf8');
+
+    const single = await startReceiptViewerServer({ targetPath: reportPath, port: 0 });
+    try {
+      expect(single.host).toBe('127.0.0.1');
+      expect(single.mode).toBe('report');
+      const res = await fetch(single.url);
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-security-policy')).toBe(VIEWER_CSP_HEADER);
+      expect(res.headers.get('x-frame-options')).toBe('DENY');
+      expect(await res.text()).toContain('jittest-ts: no regressions caught');
+
+      const jsonRes = await fetch(`${single.url}api/report.json`);
+      expect(jsonRes.status).toBe(200);
+      expect(((await jsonRes.json()) as PrVerificationReport).baseSha).toBe('aaaa1111aaaa1111');
+    } finally {
+      await single.close();
+    }
+
+    // Benchmark directory mode
+    const benchDir = path.join(dir, 'bench-run');
+    await fs.mkdir(path.join(benchDir, 'cases'), { recursive: true });
+    await fs.writeFile(
+      path.join(benchDir, 'cases', 'case-1.report.json'),
+      JSON.stringify(makeMinimalReport()),
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(benchDir, 'summary.json'),
+      JSON.stringify({
+        schemaVersion: '1.0',
+        manifestName: 'demo-bench',
+        startedAt: '2026-12-01T00:00:00.000Z',
+        completedAt: '2026-12-01T00:01:00.000Z',
+        replayMode: true,
+        totalSelected: 1,
+        succeeded: 1,
+        resumed: 0,
+        failed: 0,
+        entries: [
+          {
+            caseId: 'case-1',
+            repoId: 'repo',
+            label: 'bug_introducing',
+            split: 'eval',
+            status: 'ok',
+            durationMs: 100,
+            surfacedCount: 0,
+          },
+        ],
+      }),
+      'utf8',
+    );
+
+    const bench = await startReceiptViewerServer({ targetPath: benchDir, port: 0 });
+    try {
+      expect(bench.mode).toBe('benchmark');
+      const idx = await fetch(bench.url);
+      expect(idx.status).toBe(200);
+      expect(await idx.text()).toContain('Benchmark Run: demo-bench');
+
+      const casePage = await fetch(`${bench.url}cases/case-1`);
+      expect(casePage.status).toBe(200);
+      expect(await casePage.text()).toContain('Back to benchmark index');
+
+      // Traversal / unknown case IDs must 404
+      const missing = await fetch(`${bench.url}cases/..%2Fsummary.json`);
+      expect(missing.status).toBe(404);
+    } finally {
+      await bench.close();
     }
   });
 });

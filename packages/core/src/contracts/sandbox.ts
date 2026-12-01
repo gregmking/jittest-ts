@@ -41,6 +41,8 @@ export interface PrepareWorktreesRequest {
   changedPackageDirs?: readonly string[];
   /** Allow falling back to a non-frozen install on lockfile/config skew (recorded in receipts). */
   allowUnfrozenInstall?: boolean;
+  /** Allow package-manager lifecycle scripts during install (default false; unsafe on untrusted PRs). */
+  allowInstallScripts?: boolean;
   /** Isolation applied to every candidate run in this session. */
   isolation?: Partial<SandboxIsolation>;
   signal?: AbortSignal;
@@ -54,11 +56,17 @@ export interface LocalWorktreeState {
   tempRunDir: string;
 }
 
-/** Backend-specific session state reserved for the planned container backend (ADR-008). */
+/** Backend-specific session state for the containerized Docker sandbox backend (ADR-008, ADR-011). */
 export interface DockerSandboxState {
   backend: 'docker';
   image: string;
+  baseWorktreeDir: string;
+  headWorktreeDir: string;
+  tempRunDir: string;
+  /** Per-revision host mount or volume identifier backing `/workspace` in the container. */
   volumes: Record<Revision, string>;
+  /** True when host `node_modules` were bind-mounted read-only rather than container-installed. */
+  reuseHostModules?: boolean;
 }
 
 export type SandboxBackendState = LocalWorktreeState | DockerSandboxState;

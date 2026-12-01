@@ -32,7 +32,7 @@ export function parseUnitOption(name: string, raw: string | undefined, fallback:
   return value;
 }
 
-export type OutputFormat = 'text' | 'json' | 'markdown';
+export type OutputFormat = 'text' | 'json' | 'markdown' | 'html';
 
 export function resolveFormat(
   raw: string | undefined,
@@ -73,7 +73,13 @@ export const SANDBOX_OPTIONS = {
   package: { type: 'string' },
   confirm: { type: 'string' },
   'clean-install': { type: 'boolean' },
+  'allow-install-scripts': { type: 'boolean' },
   'timeout-ms': { type: 'string' },
   'strict-fs': { type: 'boolean' },
+  sandbox: { type: 'string' },
+  'docker-image': { type: 'string' },
+  'docker-memory': { type: 'string' },
+  'docker-cpus': { type: 'string' },
+  'docker-pids-limit': { type: 'string' },
   'fail-on-catch': { type: 'boolean' },
 } as const;

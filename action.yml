@@ -1,0 +1,192 @@
+name: 'jittest-ts Catching PR Verification'
+description: 'Just-in-Time Catching Test Generation & dual-revision verification for TypeScript + Vitest pull requests.'
+author: 'Greg King'
+branding:
+  icon: 'shield'
+  color: 'blue'
+
+inputs:
+  generator-model:
+    description: 'Generator model spec "<provider>:<model>" (e.g. openai:gpt-5, anthropic:claude-sonnet-4-5, openrouter:deepseek/deepseek-v4.1-flash-1017).'
+    required: true
+  judges:
+    description: 'Optional comma- or newline-separated list of judge model specs "<provider>:<model>" (or "none"). Defaults to generator-model.'
+    required: false
+    default: ''
+  sandbox:
+    description: 'Sandbox backend: "docker" (recommended on Linux for untrusted PRs) or "local".'
+    required: false
+    default: 'docker'
+  docker-image:
+    description: 'Container image for --sandbox docker.'
+    required: false
+    default: 'node:22-bookworm-slim'
+  max-candidates:
+    description: 'Maximum candidate tests generated per PR.'
+    required: false
+    default: '4'
+  confirm:
+    description: 'Additional confirmation runs per revision after initial catch.'
+    required: false
+    default: '2'
+  strategy:
+    description: 'Generation strategy: dodgy-diff | intent-aware | both.'
+    required: false
+    default: 'both'
+  fail-on-catch:
+    description: 'Fail the workflow step (exit code 2) when any likely regression is surfaced.'
+    required: false
+    default: 'false'
+  post-comment:
+    description: 'Post or update a pull-request comment using GITHUB_TOKEN (must be provided via env).'
+    required: false
+    default: 'true'
+  comment-mode:
+    description: 'PR comment mode: sticky | new | none.'
+    required: false
+    default: 'sticky'
+  config:
+    description: 'Optional explicit path to jittest.config.json (default: read from --base commit).'
+    required: false
+    default: ''
+  replay:
+    description: 'Optional path to a JSONL LLM recording for deterministic offline replay.'
+    required: false
+    default: ''
+  base:
+    description: 'Optional base Git ref override (default: read from GITHUB_EVENT_PATH).'
+    required: false
+    default: ''
+  head:
+    description: 'Optional head Git ref override (default: read from GITHUB_EVENT_PATH).'
+    required: false
+    default: ''
+  working-directory:
+    description: 'Path to the target Git repository.'
+    required: false
+    default: '.'
+  output-dir:
+    description: 'Directory where jittest-report.json and jittest-report.html are written.'
+    required: false
+    default: '.jittest-out'
+
+outputs:
+  surfaced-count:
+    description: 'Number of surfaced likely regressions.'
+    value: ${{ steps.run.outputs.surfaced-count }}
+  weak-catch-count:
+    description: 'Number of verified base=PASS / head=FAIL weak catches.'
+    value: ${{ steps.run.outputs.weak-catch-count }}
+  exit-code:
+    description: 'Exit code returned by jittest-ts run (0 = clean/advisory, 2 = catch surfaced with fail-on-catch).'
+    value: ${{ steps.run.outputs.exit-code }}
+  report-json-path:
+    description: 'Path to the generated PrVerificationReport JSON file.'
+    value: ${{ steps.run.outputs.report-json-path }}
+  report-html-path:
+    description: 'Path to the self-contained HTML execution receipt report.'
+    value: ${{ steps.run.outputs.report-html-path }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Ensure jittest-ts CLI is built
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        set -euo pipefail
+        if [ ! -f "$ACTION_PATH/packages/cli/dist/bin.js" ]; then
+          (cd "$ACTION_PATH" && pnpm install --frozen-lockfile --ignore-scripts && pnpm build)
+        fi
+
+    - name: Run jittest-ts verification
+      id: run
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        INPUT_GENERATOR_MODEL: ${{ inputs.generator-model }}
+        INPUT_JUDGES: ${{ inputs.judges }}
+        INPUT_SANDBOX: ${{ inputs.sandbox }}
+        INPUT_DOCKER_IMAGE: ${{ inputs.docker-image }}
+        INPUT_MAX_CANDIDATES: ${{ inputs.max-candidates }}
+        INPUT_CONFIRM: ${{ inputs.confirm }}
+        INPUT_STRATEGY: ${{ inputs.strategy }}
+        INPUT_FAIL_ON_CATCH: ${{ inputs.fail-on-catch }}
+        INPUT_POST_COMMENT: ${{ inputs.post-comment }}
+        INPUT_COMMENT_MODE: ${{ inputs.comment-mode }}
+        INPUT_CONFIG: ${{ inputs.config }}
+        INPUT_REPLAY: ${{ inputs.replay }}
+        INPUT_BASE: ${{ inputs.base }}
+        INPUT_HEAD: ${{ inputs.head }}
+        INPUT_WORKING_DIRECTORY: ${{ inputs.working-directory }}
+        INPUT_OUTPUT_DIR: ${{ inputs.output-dir }}
+      run: |
+        set -euo pipefail
+        mkdir -p "$INPUT_OUTPUT_DIR"
+        REPORT_JSON="$INPUT_OUTPUT_DIR/jittest-report.json"
+        REPORT_HTML="$INPUT_OUTPUT_DIR/jittest-report.html"
+
+        ARGS=(
+          run
+          --repo "$INPUT_WORKING_DIRECTORY"
+          --generator-model "$INPUT_GENERATOR_MODEL"
+          --sandbox "$INPUT_SANDBOX"
+          --docker-image "$INPUT_DOCKER_IMAGE"
+          --max-candidates "$INPUT_MAX_CANDIDATES"
+          --confirm "$INPUT_CONFIRM"
+          --strategy "$INPUT_STRATEGY"
+          --out "$REPORT_JSON"
+          --html-out "$REPORT_HTML"
+          --format markdown
+        )
+
+        if [ -n "$INPUT_BASE" ] && [ -n "$INPUT_HEAD" ]; then
+          ARGS+=(--base "$INPUT_BASE" --head "$INPUT_HEAD")
+        elif [ -n "${GITHUB_EVENT_PATH:-}" ] && [ -f "${GITHUB_EVENT_PATH:-}" ]; then
+          ARGS+=(--github-event "$GITHUB_EVENT_PATH")
+        fi
+
+        if [ -n "$INPUT_JUDGES" ]; then
+          while IFS= read -r j; do
+            j="$(printf '%s' "$j" | xargs)"
+            if [ -n "$j" ]; then
+              ARGS+=(--judge "$j")
+            fi
+          done < <(printf '%s\n' "$INPUT_JUDGES" | tr ',' '\n')
+        fi
+
+        if [ -n "$INPUT_CONFIG" ]; then
+          ARGS+=(--config "$INPUT_CONFIG")
+        fi
+        if [ -n "$INPUT_REPLAY" ]; then
+          ARGS+=(--replay "$INPUT_REPLAY")
+        fi
+        if [ "$INPUT_FAIL_ON_CATCH" = "true" ]; then
+          ARGS+=(--fail-on-catch)
+        fi
+        if [ "$INPUT_POST_COMMENT" = "true" ] && [ "$INPUT_COMMENT_MODE" != "none" ]; then
+          ARGS+=(--post-comment --comment-mode "$INPUT_COMMENT_MODE")
+        fi
+
+        set +e
+        node "$ACTION_PATH/packages/cli/dist/bin.js" "${ARGS[@]}"
+        EXIT_CODE=$?
+        set -e
+
+        SURFACED=0
+        WEAK=0
+        if [ -f "$REPORT_JSON" ]; then
+          SURFACED="$(node -e "const r=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')); console.log(r.surfacedCatches.length);" "$REPORT_JSON")"
+          WEAK="$(node -e "const r=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')); console.log(r.telemetry.funnel.verifiedWeakCatches);" "$REPORT_JSON")"
+        fi
+
+        {
+          echo "surfaced-count=$SURFACED"
+          echo "weak-catch-count=$WEAK"
+          echo "exit-code=$EXIT_CODE"
+          echo "report-json-path=$REPORT_JSON"
+          echo "report-html-path=$REPORT_HTML"
+        } >> "$GITHUB_OUTPUT"
+
+        exit "$EXIT_CODE"

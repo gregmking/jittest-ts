@@ -1,4 +1,21 @@
 export {
+  DEFAULT_DOCKER_CPUS,
+  DEFAULT_DOCKER_IMAGE,
+  DEFAULT_DOCKER_ISOLATION,
+  DEFAULT_DOCKER_MEMORY,
+  DEFAULT_DOCKER_PIDS_LIMIT,
+  DEFAULT_DOCKER_TMPFS_MB,
+  DockerSandboxBackend,
+  buildDockerInstallArgs,
+  buildDockerRunArgs,
+  isDockerAvailable,
+  type DockerCommandResult,
+  type DockerCommandRunner,
+  type DockerInstallArgSpec,
+  type DockerRunArgSpec,
+  type DockerSandboxOptions,
+} from './docker-backend.js';
+export {
   buildSanitizedEnv,
   generateNetworkGuardSetupSource,
   type NetworkGuardOptions,

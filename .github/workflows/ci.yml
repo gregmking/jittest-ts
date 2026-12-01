@@ -61,3 +61,63 @@ jobs:
 
       - name: Integration tests
         run: pnpm test:integration
+
+  action-smoke:
+    name: action smoke (offline replay)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: 'pnpm'
+
+      - name: Install & Build
+        run: pnpm install --frozen-lockfile && pnpm build
+
+      - name: Prepare minimal fixture repo with no source changes
+        id: fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          DIR="$(mktemp -d)"
+          git -C "$DIR" init -b main
+          git -C "$DIR" config user.name "CI"
+          git -C "$DIR" config user.email "ci@example.com"
+          echo "hello" > "$DIR/README.md"
+          git -C "$DIR" add -A && git -C "$DIR" commit -m "base"
+          BASE="$(git -C "$DIR" rev-parse HEAD)"
+          echo "world" >> "$DIR/README.md"
+          git -C "$DIR" add -A && git -C "$DIR" commit -m "head"
+          HEAD="$(git -C "$DIR" rev-parse HEAD)"
+          : > "$DIR/empty.jsonl"
+          printf 'dir=%s\nbase=%s\nhead=%s\n' "$DIR" "$BASE" "$HEAD" >> "$GITHUB_OUTPUT"
+
+      - name: Exercise root composite action.yml offline
+        id: action
+        uses: ./
+        with:
+          generator-model: openai:gpt-5
+          sandbox: local
+          replay: ${{ steps.fixture.outputs.dir }}/empty.jsonl
+          working-directory: ${{ steps.fixture.outputs.dir }}
+          base: ${{ steps.fixture.outputs.base }}
+          head: ${{ steps.fixture.outputs.head }}
+          post-comment: 'false'
+          output-dir: ${{ steps.fixture.outputs.dir }}/out
+
+      - name: Verify action outputs and HTML artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "${{ steps.action.outputs.exit-code }}" = "0"
+          test "${{ steps.action.outputs.surfaced-count }}" = "0"
+          test -f "${{ steps.action.outputs.report-json-path }}"
+          test -f "${{ steps.action.outputs.report-html-path }}"
+          grep -q "<!doctype html>" "${{ steps.action.outputs.report-html-path }}"

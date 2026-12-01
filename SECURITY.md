@@ -34,8 +34,20 @@ code is untrusted. The defenses below are layered; see [ADR-002](docs/adr/002-sa
   LLM output).
 - Child processes spawned by a candidate are not network-guarded.
 
-**Do not run the local backend on untrusted pull requests from forks in shared CI.** Use a
-container backend (planned `DockerSandboxBackend`, `--network=none --read-only`) for that.
+**Do not run the local backend on untrusted pull requests from forks in shared CI.** Use `DockerSandboxBackend` (`--sandbox docker`, [ADR-011](docs/adr/011-phase5-docker-ci-and-receipt-viewer.md)) for untrusted PRs:
+
+### `DockerSandboxBackend` (`v0.2`) for untrusted PRs and shared CI
+
+| Risk                                  | Mitigation                                                                                                                         |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Outbound network / host LAN           | Execution containers run with `--network=none` (plus in-worker guard as defense-in-depth).                                         |
+| Reading host `$HOME` / credentials    | Container only sees `/workspace` (mounted `:ro`), an empty ephemeral candidate dir, and `/tmp` tmpfs.                              |
+| Mutating repo or root filesystem      | `--read-only` rootfs + `-v <worktree>:/workspace:ro`; only `__ephemeral_catch__`, `/jittest-out`, and bounded `/tmp` are writable. |
+| Privilege escalation / fork bombs     | Non-root `--user`, `--cap-drop=ALL`, `--security-opt=no-new-privileges:true`, `--pids-limit`, `--memory`, `--cpus`.                |
+| Malicious `postinstall` on PR head    | Dependency installs pass `--ignore-scripts` by default (`--allow-install-scripts` opt-in only).                                    |
+| Orphan containers after timeout/abort | Deterministic container names force-removed via `docker rm -f` on timeout, abort, or `cleanup()`.                                  |
+
+See [docs/ci-github-actions.md](docs/ci-github-actions.md) for safe GitHub Actions workflow patterns.
 
 ### Prompt injection
 

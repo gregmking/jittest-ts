@@ -1,6 +1,14 @@
 import type { CandidateAssessment, PrVerificationReport } from '@jittest-ts/core';
 import { shortSha } from './text.js';
 
+/** Hidden HTML marker embedded at the top of sticky GitHub PR comments (ADR-011). */
+export const STICKY_COMMENT_MARKER = '<!-- jittest-ts:sticky-comment -->';
+
+export interface RenderMarkdownOptions {
+  /** Prepend `STICKY_COMMENT_MARKER` so CI can update the PR comment in place. */
+  stickyMarker?: boolean;
+}
+
 /** Escapes characters that would break a Markdown table cell. */
 function cell(text: string): string {
   return text.replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
@@ -49,7 +57,10 @@ function renderCatch(report: PrVerificationReport, assessment: CandidateAssessme
  * Renders a PR-comment-ready Markdown summary of a verification report: surfaced catches with
  * their reproducible receipts and the funnel/provenance needed to trust them.
  */
-export function renderReportMarkdown(report: PrVerificationReport): string {
+export function renderReportMarkdown(
+  report: PrVerificationReport,
+  options: RenderMarkdownOptions = {},
+): string {
   const f = report.telemetry.funnel;
   const header =
     report.surfacedCatches.length > 0
@@ -57,6 +68,7 @@ export function renderReportMarkdown(report: PrVerificationReport): string {
       : '## jittest-ts: no regressions caught';
 
   const sections = [
+    ...(options.stickyMarker ? [STICKY_COMMENT_MARKER, ''] : []),
     header,
     '',
     `Compared \`${shortSha(report.baseSha)}\` (base) with \`${shortSha(report.headSha)}\` (head). Every catch below passed on base and failed on head in repeated runs.`,

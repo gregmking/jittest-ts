@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { PrVerificationReport } from '@jittest-ts/core';
-import { renderReportMarkdown, renderReportText } from './index.js';
+import {
+  STICKY_COMMENT_MARKER,
+  escapeJsonForScript,
+  renderBenchmarkViewerHtml,
+  renderReportHtml,
+  renderReportMarkdown,
+  renderReportText,
+} from './index.js';
 
 function makeReport(overrides: Partial<PrVerificationReport> = {}): PrVerificationReport {
   const assessment = {
@@ -133,5 +140,88 @@ describe('package-level generation failures', () => {
       'Candidate generation failed for package `packages/b`: HTTP 400',
     );
     expect(renderReportText(report)).toContain('package packages/b failed: HTTP 400');
+  });
+
+  it('embeds sticky comment marker when requested in Markdown', () => {
+    const plain = renderReportMarkdown(makeReport());
+    const sticky = renderReportMarkdown(makeReport(), { stickyMarker: true });
+    expect(plain).not.toContain(STICKY_COMMENT_MARKER);
+    expect(sticky.startsWith(STICKY_COMMENT_MARKER)).toBe(true);
+  });
+
+  it('renders self-contained offline HTML and strictly escapes untrusted XSS payloads', () => {
+    const xssPayload = '</script><img src=x onerror=alert(1)>';
+    const base = makeReport();
+    const report = makeReport({
+      candidates: [
+        {
+          ...base.candidates[0]!,
+          title: `XSS title ${xssPayload}`,
+          hypothesis: `Hypothesis ${xssPayload}`,
+          code: `it('x', () => { expect('${xssPayload}').toBe('safe'); });`,
+        },
+      ],
+      assessments: [
+        {
+          ...base.assessments[0]!,
+          votes: [
+            {
+              ...base.assessments[0]!.votes[0]!,
+              rationale: `Judge rationale ${xssPayload}`,
+            },
+          ],
+        },
+      ],
+    });
+
+    const html = renderReportHtml(report);
+    expect(html).toContain('<!doctype html>');
+    expect(html).toContain('jittest-ts: 1 likely regression caught');
+    // Raw unescaped XSS payload must NEVER appear anywhere in HTML or embedded JSON
+    expect(html).not.toContain('<img src=x onerror=alert(1)>');
+    expect(html).not.toContain('</script><img');
+    expect(html).toContain('&lt;/script&gt;&lt;img src=x onerror=alert(1)&gt;');
+    // Zero external CDN dependencies
+    expect(html).not.toMatch(/https?:\/\/cdn/i);
+    expect(escapeJsonForScript({ s: '</script>&' })).toBe('{"s":"\\u003c/script\\u003e\\u0026"}');
+  });
+
+  it('renders benchmark viewer index HTML with search/filter controls and escaped errors', () => {
+    const html = renderBenchmarkViewerHtml({
+      manifestName: 'bench-v1',
+      startedAt: '2026-12-01T00:00:00.000Z',
+      completedAt: '2026-12-01T00:10:00.000Z',
+      replayMode: true,
+      totalSelected: 2,
+      succeeded: 1,
+      resumed: 0,
+      failed: 1,
+      entries: [
+        {
+          caseId: 'repo-bug-01',
+          repoId: 'repo',
+          label: 'bug_introducing',
+          split: 'eval',
+          status: 'ok',
+          durationMs: 1200,
+          surfacedCount: 1,
+          href: '/cases/repo-bug-01',
+        },
+        {
+          caseId: 'repo-clean-01',
+          repoId: 'repo',
+          label: 'clean_change',
+          split: 'dev',
+          status: 'error',
+          durationMs: 400,
+          error: '<script>boom()</script>',
+          href: '/cases/repo-clean-01',
+        },
+      ],
+    });
+    expect(html).toContain('Benchmark Run: bench-v1');
+    expect(html).toContain('/cases/repo-bug-01');
+    expect(html).not.toContain('<script>boom()</script>');
+    expect(html).toContain('&lt;script&gt;boom()&lt;/script&gt;');
   });
 });

@@ -59,6 +59,7 @@ export interface RunPrPipelineInput {
   maxBaseRepairAttempts?: number;
   confirmationRuns?: number;
   cleanInstall?: boolean;
+  allowInstallScripts?: boolean;
   processTimeoutMs?: number;
   isolation?: Partial<SandboxIsolation>;
   generatorClient: LlmClient;
@@ -299,6 +300,9 @@ export async function runPrVerificationPipeline(
       headSha: diffContext.headSha,
       packageRelativeDir: group.packageRelativeDir,
       cleanInstall: input.cleanInstall ?? false,
+      ...(input.allowInstallScripts !== undefined
+        ? { allowInstallScripts: input.allowInstallScripts }
+        : {}),
       changedPackageDirs: changedPackages,
       ...(owner?.vitestConfigPath !== undefined
         ? { vitestConfigPath: owner.vitestConfigPath }

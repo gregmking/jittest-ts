@@ -35,8 +35,14 @@ export const JittestConfigSchema = z
     repairMaxTokens: posInt.optional(),
     judgeMaxTokens: posInt.optional(),
     cleanInstall: z.boolean().optional(),
+    allowInstallScripts: z.boolean().optional(),
     strictFs: z.boolean().optional(),
     network: z.enum(['loopback-only', 'none']).optional(),
+    sandbox: z.enum(['local', 'docker']).optional(),
+    dockerImage: z.string().min(1).optional(),
+    dockerMemory: z.string().min(1).optional(),
+    dockerCpus: z.string().min(1).optional(),
+    dockerPidsLimit: posInt.optional(),
     rubfake: z
       .object({
         weights: z.record(RubFakeRuleIdSchema, z.number()).optional(),
@@ -111,7 +117,10 @@ export async function loadJittestConfig(
 }
 
 const GitHubPullRequestEventSchema = z.object({
+  number: z.number().int().min(1).optional(),
+  repository: z.object({ full_name: z.string().min(1) }).optional(),
   pull_request: z.object({
+    number: z.number().int().min(1).optional(),
     title: z.string().nullish(),
     body: z.string().nullish(),
     base: z.object({ sha: z.string().min(1) }),
@@ -120,6 +129,8 @@ const GitHubPullRequestEventSchema = z.object({
 });
 
 export interface PullRequestContext {
+  number?: number;
+  repository?: string;
   title?: string;
   body?: string;
   baseSha: string;
@@ -137,7 +148,11 @@ export async function readGitHubPullRequestEvent(eventPath: string): Promise<Pul
     );
   }
   const pr = parsed.data.pull_request;
+  const prNumber = pr.number ?? parsed.data.number;
+  const repoFullName = parsed.data.repository?.full_name;
   return {
+    ...(prNumber !== undefined ? { number: prNumber } : {}),
+    ...(repoFullName !== undefined ? { repository: repoFullName } : {}),
     ...(pr.title ? { title: pr.title } : {}),
     ...(pr.body ? { body: pr.body } : {}),
     baseSha: pr.base.sha,

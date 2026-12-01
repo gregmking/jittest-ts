@@ -16,11 +16,25 @@ export {
   readGitHubPullRequestEvent,
   type JittestConfig,
 } from './config.js';
+export {
+  appendGitHubStepSummary,
+  upsertGitHubPrComment,
+  type CommentMode,
+  type UpsertGitHubPrCommentInput,
+  type UpsertGitHubPrCommentResult,
+} from './github-comment.js';
 export { CliUsageError } from './options.js';
 export { runPrVerificationPipeline, splitBudget } from './pipeline.js';
 export type { PipelineProvenanceInput, RunPrPipelineInput } from './pipeline.js';
 export { PROVIDERS, createLlmClientFromSpec, parseModelSpec } from './providers.js';
 export type { ResolvedModelSpec } from './providers.js';
+export {
+  VIEWER_CSP_HEADER,
+  openUrlInBrowser,
+  startReceiptViewerServer,
+  type RunningReceiptViewer,
+  type StartReceiptViewerOptions,
+} from './viewer.js';
 
 const DEFAULT_IO: CliIo = {
   stdout: (s) => process.stdout.write(s),

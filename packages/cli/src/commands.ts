@@ -5,11 +5,13 @@ import {
   CandidateVerificationReceiptSchema,
   DiffContextBundleSchema,
   EPHEMERAL_TEST_DIR,
+  PrVerificationReportSchema,
   openSandboxSession,
   stripModuleExtension,
   toPosix,
   type DiffContextBundle,
   type LlmClient,
+  type SandboxBackend,
   type SandboxIsolation,
 } from '@jittest-ts/core';
 import type { JudgeSpec } from '@jittest-ts/assessor';
@@ -24,6 +26,7 @@ import {
 import {
   renderContextSummary,
   renderReceiptSummary,
+  renderReportHtml,
   renderReportMarkdown,
   renderReportText,
   renderRubFakeSummary,
@@ -34,8 +37,17 @@ import {
   validateRubFakeConfig,
   type RubFakeConfig,
 } from '@jittest-ts/rubfake';
-import { LocalWorktreeBackend, verifyCandidate } from '@jittest-ts/sandbox-runner';
+import {
+  DockerSandboxBackend,
+  LocalWorktreeBackend,
+  verifyCandidate,
+} from '@jittest-ts/sandbox-runner';
 import { loadJittestConfig, readGitHubPullRequestEvent, type JittestConfig } from './config.js';
+import {
+  appendGitHubStepSummary,
+  upsertGitHubPrComment,
+  type CommentMode,
+} from './github-comment.js';
 import {
   CliUsageError,
   OUTPUT_OPTIONS,
@@ -50,6 +62,7 @@ import {
 import { runPrVerificationPipeline } from './pipeline.js';
 import { createLlmClientFromSpec, parseModelSpec } from './providers.js';
 import { benchmarkCommand } from './benchmark-command.js';
+import { openUrlInBrowser, startReceiptViewerServer } from './viewer.js';
 
 export interface CliIo {
   stdout: (chunk: string) => void;
@@ -106,6 +119,36 @@ function isNetworkMode(value: string): value is SandboxIsolation['network'] {
   return value === 'loopback-only' || value === 'none';
 }
 
+type SandboxMode = 'local' | 'docker';
+
+function parseSandboxMode(raw: string | undefined, fallback: SandboxMode = 'local'): SandboxMode {
+  const mode = raw ?? fallback;
+  if (mode === 'local' || mode === 'docker') return mode;
+  throw new CliUsageError(`invalid --sandbox "${mode}". Expected local or docker.`);
+}
+
+function isCommentMode(value: string): value is CommentMode {
+  return value === 'sticky' || value === 'new' || value === 'none';
+}
+
+function createSandboxBackend(
+  mode: SandboxMode,
+  dockerOpts: {
+    image?: string;
+    memory?: string;
+    cpus?: string;
+    pidsLimit?: number;
+  },
+): SandboxBackend {
+  if (mode === 'local') return new LocalWorktreeBackend();
+  return new DockerSandboxBackend({
+    ...(dockerOpts.image !== undefined ? { image: dockerOpts.image } : {}),
+    ...(dockerOpts.memory !== undefined ? { memory: dockerOpts.memory } : {}),
+    ...(dockerOpts.cpus !== undefined ? { cpus: dockerOpts.cpus } : {}),
+    ...(dockerOpts.pidsLimit !== undefined ? { pidsLimit: dockerOpts.pidsLimit } : {}),
+  });
+}
+
 const requireRevisions = (
   base: string | undefined,
   head: string | undefined,
@@ -141,6 +184,9 @@ const RUN_OPTIONS = {
   network: { type: 'string' },
   record: { type: 'string' },
   replay: { type: 'string' },
+  'html-out': { type: 'string' },
+  'post-comment': { type: 'boolean' },
+  'comment-mode': { type: 'string' },
 } as const;
 
 interface ResolvedModels {
@@ -246,15 +292,24 @@ const runCommand: CommandDefinition = {
   --rubfake-weight <f>      RubFake prior weight alpha in [0,1] (default: 0.25)
   --package <relDir>        Run all candidates in this package (default: route per owning package)
   --confirm <n>             Additional confirmation runs per revision (default: 2)
+  --sandbox <mode>          local (default) | docker (containerized untrusted-PR sandbox)
+  --docker-image <image>    Container image for --sandbox docker (default: node:22-bookworm-slim)
+  --docker-memory <limit>   Docker memory cap (default: 2g)
+  --docker-cpus <n>         Docker CPU cap (default: 2)
+  --docker-pids-limit <n>   Docker PIDs cap (default: 256)
   --clean-install           Force frozen dependency install instead of linking node_modules
+  --allow-install-scripts   Allow package-manager install scripts inside Docker (default: false)
   --strict-fs               Restrict test-worker writes to the candidate's ephemeral directory
-  --network <mode>          loopback-only (default) | none
+  --network <mode>          loopback-only (default for local) | none (default for docker)
   --timeout-ms <ms>         Hard outer Vitest process timeout per run (default: 30000)
   --llm-timeout-ms <ms>     HTTP timeout per LLM request attempt (default: 180000)
   --llm-concurrency <n>     Max concurrent judge LLM calls (default: 4)
   --record <file>           Append every LLM completion to a JSONL recording
   --replay <file>           Serve LLM completions from a JSONL recording (no network)
-  --format <fmt>            text (default) | json | markdown
+  --html-out <file>         Write a self-contained offline HTML execution receipt report
+  --post-comment            Post/update PR comment via GitHub API (requires GITHUB_TOKEN + --github-event)
+  --comment-mode <mode>     sticky (default) | new | none
+  --format <fmt>            text (default) | json | markdown | html
   --fail-on-catch           Exit with code 2 when any catch is surfaced`,
   async run(args, ctx) {
     const { values } = parseArgs({ args: [...args], options: RUN_OPTIONS, strict: true });
@@ -280,9 +335,17 @@ const runCommand: CommandDefinition = {
         `invalid --strategy "${strategy}". Expected dodgy-diff, intent-aware, or both.`,
       );
     }
-    const network: string = values.network ?? config.network ?? 'loopback-only';
+    const sandboxMode = parseSandboxMode(values.sandbox ?? config.sandbox, 'local');
+    const defaultNetwork = sandboxMode === 'docker' ? 'none' : 'loopback-only';
+    const network: string = values.network ?? config.network ?? defaultNetwork;
     if (!isNetworkMode(network)) {
       throw new CliUsageError(`invalid --network "${network}". Expected loopback-only or none.`);
+    }
+    const commentModeRaw = values['comment-mode'] ?? 'sticky';
+    if (!isCommentMode(commentModeRaw)) {
+      throw new CliUsageError(
+        `invalid --comment-mode "${commentModeRaw}". Expected sticky, new, or none.`,
+      );
     }
     const rubFakeConfig: RubFakeConfig | undefined = config.rubfake
       ? {
@@ -294,8 +357,23 @@ const runCommand: CommandDefinition = {
       : undefined;
     if (rubFakeConfig) validateRubFakeConfig(rubFakeConfig);
 
+    const dockerPidsLimit =
+      values['docker-pids-limit'] !== undefined || config.dockerPidsLimit !== undefined
+        ? parseIntOption(
+            'docker-pids-limit',
+            values['docker-pids-limit'],
+            config.dockerPidsLimit ?? 256,
+            32,
+          )
+        : undefined;
+    const dockerImage = values['docker-image'] ?? config.dockerImage;
+    const dockerMemory = values['docker-memory'] ?? config.dockerMemory;
+    const dockerCpus = values['docker-cpus'] ?? config.dockerCpus;
+
     const settings = {
       strategy,
+      sandbox: sandboxMode,
+      ...(sandboxMode === 'docker' && dockerImage !== undefined ? { dockerImage } : {}),
       maxCandidates: parseIntOption(
         'max-candidates',
         values['max-candidates'],
@@ -344,10 +422,11 @@ const runCommand: CommandDefinition = {
         config.rubfakeWeight ?? 0.25,
       ),
       cleanInstall: values['clean-install'] ?? config.cleanInstall ?? false,
-      strictFs: values['strict-fs'] ?? config.strictFs ?? false,
+      allowInstallScripts: values['allow-install-scripts'] ?? config.allowInstallScripts ?? false,
+      strictFs: values['strict-fs'] ?? config.strictFs ?? (sandboxMode === 'docker' ? true : false),
       network,
     };
-    const format = resolveFormat(values.format, values.json, ['text', 'json', 'markdown']);
+    const format = resolveFormat(values.format, values.json, ['text', 'json', 'markdown', 'html']);
 
     const prBody = values['pr-body-file']
       ? await fs.readFile(path.resolve(values['pr-body-file']), 'utf8')
@@ -363,6 +442,12 @@ const runCommand: CommandDefinition = {
       values.record,
       values.replay,
     );
+    const backend = createSandboxBackend(sandboxMode, {
+      ...(dockerImage !== undefined ? { image: dockerImage } : {}),
+      ...(dockerMemory !== undefined ? { memory: dockerMemory } : {}),
+      ...(dockerCpus !== undefined ? { cpus: dockerCpus } : {}),
+      ...(dockerPidsLimit !== undefined ? { pidsLimit: dockerPidsLimit } : {}),
+    });
 
     const report = await runPrVerificationPipeline({
       repoRoot,
@@ -376,8 +461,10 @@ const runCommand: CommandDefinition = {
       maxBaseRepairAttempts: settings.maxBaseRepairs,
       confirmationRuns: settings.confirm,
       cleanInstall: settings.cleanInstall,
+      allowInstallScripts: settings.allowInstallScripts,
       processTimeoutMs: settings.timeoutMs,
       isolation: isolationFrom(settings.strictFs, settings.network),
+      backend,
       generatorClient: models.generatorClient,
       ...(models.generatorModel !== undefined ? { generatorModel: models.generatorModel } : {}),
       ...(config.generationMaxTokens !== undefined
@@ -417,9 +504,40 @@ const runCommand: CommandDefinition = {
     });
 
     if (values.out) await writeOutFile(values.out, report);
+    if (values['html-out']) {
+      const htmlPath = path.resolve(values['html-out']);
+      await fs.mkdir(path.dirname(htmlPath), { recursive: true });
+      await fs.writeFile(htmlPath, renderReportHtml(report), 'utf8');
+    }
+
+    const env = ctx.deps.env ?? process.env;
+    if (env.GITHUB_STEP_SUMMARY) {
+      await appendGitHubStepSummary(env.GITHUB_STEP_SUMMARY, renderReportMarkdown(report));
+    }
+    if (values['post-comment'] && commentModeRaw !== 'none') {
+      const token = env.GITHUB_TOKEN;
+      const repoSlug = event?.repository ?? env.GITHUB_REPOSITORY;
+      const prNum = event?.number;
+      if (!token || !repoSlug || prNum === undefined) {
+        throw new CliUsageError(
+          '--post-comment requires GITHUB_TOKEN, repository slug, and a PR number (via --github-event).',
+        );
+      }
+      const res = await upsertGitHubPrComment({
+        repository: repoSlug,
+        prNumber: prNum,
+        body: renderReportMarkdown(report, { stickyMarker: commentModeRaw === 'sticky' }),
+        token,
+        mode: commentModeRaw,
+        ...(env.GITHUB_API_URL ? { apiBaseUrl: env.GITHUB_API_URL } : {}),
+      });
+      ctx.io.stderr(`GitHub PR comment ${res.action}${res.htmlUrl ? `: ${res.htmlUrl}` : ''}\n`);
+    }
+
     emit(ctx, format, report, {
       text: () => renderReportText(report),
       markdown: () => renderReportMarkdown(report),
+      html: () => renderReportHtml(report),
     });
     return values['fail-on-catch'] && report.surfacedCatches.length > 0 ? 2 : 0;
   },
@@ -557,13 +675,29 @@ const verifyCandidateCommand: CommandDefinition = {
     const candidateId =
       values.id ?? path.basename(candidatePath).replace(/\.test\.[cm]?[jt]sx?$/, '');
 
-    await using session = await openSandboxSession(new LocalWorktreeBackend(), {
+    const sandboxMode = parseSandboxMode(values.sandbox, 'local');
+    const dockerPidsLimit =
+      values['docker-pids-limit'] !== undefined
+        ? parseIntOption('docker-pids-limit', values['docker-pids-limit'], 256, 32)
+        : undefined;
+    const backend = createSandboxBackend(sandboxMode, {
+      ...(values['docker-image'] !== undefined ? { image: values['docker-image'] } : {}),
+      ...(values['docker-memory'] !== undefined ? { memory: values['docker-memory'] } : {}),
+      ...(values['docker-cpus'] !== undefined ? { cpus: values['docker-cpus'] } : {}),
+      ...(dockerPidsLimit !== undefined ? { pidsLimit: dockerPidsLimit } : {}),
+    });
+
+    await using session = await openSandboxSession(backend, {
       repoRoot,
       baseSha,
       headSha,
       packageRelativeDir,
       cleanInstall: values['clean-install'] ?? false,
-      isolation: isolationFrom(values['strict-fs'], undefined),
+      allowInstallScripts: values['allow-install-scripts'] ?? false,
+      isolation: isolationFrom(
+        values['strict-fs'] ?? (sandboxMode === 'docker' ? true : undefined),
+        sandboxMode === 'docker' ? 'none' : undefined,
+      ),
       ...(ctx.deps.signal !== undefined ? { signal: ctx.deps.signal } : {}),
     });
     const receipt = await verifyCandidate({
@@ -633,11 +767,122 @@ const filterCandidateCommand: CommandDefinition = {
   },
 };
 
+// ---------------------------------------------------------------------------------------------
+// report (re-render saved PrVerificationReport JSON as markdown / text / html / json)
+// ---------------------------------------------------------------------------------------------
+
+const reportCommand: CommandDefinition = {
+  summary: 'Render a saved PrVerificationReport JSON as Markdown, HTML, text, or JSON',
+  usage: 'jittest-ts report <report.json> [--format markdown|html|text|json] [options]',
+  help: `  --in <file>            Path to PrVerificationReport JSON (or pass as positional argument)
+  --format <fmt>         markdown (default) | html | text | json
+  --sticky-marker        Include <!-- jittest-ts:sticky-comment --> marker in Markdown
+  --out <file>           Write rendered output to a file (stdout if omitted)`,
+  async run(args, ctx) {
+    const { values, positionals } = parseArgs({
+      args: [...args],
+      strict: true,
+      allowPositionals: true,
+      options: {
+        ...OUTPUT_OPTIONS,
+        in: { type: 'string' },
+        'sticky-marker': { type: 'boolean' },
+      },
+    });
+    if (values.help) return printCommandHelp(ctx, 'report');
+    const inPath = values.in ?? positionals[0];
+    if (!inPath) {
+      throw new CliUsageError(
+        'A report JSON path is required (e.g. "jittest-ts report report.json").',
+      );
+    }
+    const format = resolveFormat(values.format ?? 'markdown', values.json, [
+      'markdown',
+      'html',
+      'text',
+      'json',
+    ]);
+    const raw = await fs.readFile(path.resolve(inPath), 'utf8');
+    const report = PrVerificationReportSchema.parse(JSON.parse(raw));
+
+    const rendered =
+      format === 'json'
+        ? `${JSON.stringify(report, null, 2)}\n`
+        : format === 'html'
+          ? renderReportHtml(report)
+          : format === 'text'
+            ? renderReportText(report)
+            : renderReportMarkdown(report, { stickyMarker: values['sticky-marker'] ?? false });
+
+    if (values.out) {
+      const absOut = path.resolve(values.out);
+      await fs.mkdir(path.dirname(absOut), { recursive: true });
+      await fs.writeFile(absOut, rendered, 'utf8');
+    } else {
+      ctx.io.stdout(rendered);
+    }
+    return 0;
+  },
+};
+
+// ---------------------------------------------------------------------------------------------
+// view (local loopback-only execution receipt viewer)
+// ---------------------------------------------------------------------------------------------
+
+const viewCommand: CommandDefinition = {
+  summary: 'Open a local loopback-only (127.0.0.1) HTML viewer for a report or benchmark run',
+  usage: 'jittest-ts view <report.json | benchmark-run-dir> [--port <n>] [--no-open]',
+  help: `  --port <n>             Loopback port on 127.0.0.1 (default: 0 for ephemeral port)
+  --no-open              Do not auto-open the system browser`,
+  async run(args, ctx) {
+    const { values, positionals } = parseArgs({
+      args: [...args],
+      strict: true,
+      allowPositionals: true,
+      options: {
+        port: { type: 'string' },
+        'no-open': { type: 'boolean' },
+        help: { type: 'boolean', short: 'h' },
+      },
+    });
+    if (values.help) return printCommandHelp(ctx, 'view');
+    const targetPath = positionals[0];
+    if (!targetPath) {
+      throw new CliUsageError(
+        'A report JSON file or benchmark run directory is required (e.g. "jittest-ts view report.json").',
+      );
+    }
+    const port = parseIntOption('port', values.port, 0, 0);
+    const viewer = await startReceiptViewerServer({ targetPath, port });
+    ctx.io.stdout(`jittest-ts receipt viewer (${viewer.mode}) listening at ${viewer.url}\n`);
+    ctx.io.stdout('Press Ctrl+C to stop.\n');
+    if (!values['no-open']) openUrlInBrowser(viewer.url);
+
+    await new Promise<void>((resolve) => {
+      const finish = () => {
+        void viewer.close().finally(resolve);
+      };
+      if (ctx.deps.signal) {
+        if (ctx.deps.signal.aborted) {
+          finish();
+          return;
+        }
+        ctx.deps.signal.addEventListener('abort', finish, { once: true });
+      }
+      process.once('SIGINT', finish);
+      process.once('SIGTERM', finish);
+    });
+    return 0;
+  },
+};
+
 export const COMMANDS: Readonly<Record<string, CommandDefinition>> = {
   run: runCommand,
   'extract-context': extractContextCommand,
   'verify-candidate': verifyCandidateCommand,
   'filter-candidate': filterCandidateCommand,
+  report: reportCommand,
+  view: viewCommand,
   benchmark: benchmarkCommand,
 };
 
