@@ -2,7 +2,7 @@
 
 An open-source **Catching JiTTests** (Just-in-Time Catching Test Generation) verification engine for TypeScript & Vitest pull requests.
 
-Grounded in Meta's FSE 2026 architecture (*Just-in-Time Catching Test Generation at Meta*, Harman et al.), `jittest-ts` verifies pull requests by generating ephemeral differential tests designed to **pass on `base`** and **fail on `head`**, executing them hermetically across both revisions, filtering brittle or hollow candidates with a deterministic rule engine (`RubFake`), and ranking surviving weak catches with a calibrated multi-model assessor ensemble.
+Grounded in Meta's FSE 2026 architecture (_Just-in-Time Catching Test Generation at Meta_, Harman et al.), `jittest-ts` verifies pull requests by generating ephemeral differential tests designed to **pass on `base`** and **fail on `head`**, executing them hermetically across both revisions, filtering brittle or hollow candidates with a deterministic rule engine (`RubFake`), and ranking surviving weak catches with a calibrated multi-model assessor ensemble.
 
 ## Design Principles
 

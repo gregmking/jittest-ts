@@ -20,5 +20,5 @@ LLM-generated catching tests are untrusted code executed automatically. Even ben
 
 ## Threat Model
 
-- `LocalWorktreeBackend` protects against *accidental* LLM side effects (outbound network calls, secret leakage, hangs, repo mutation).
+- `LocalWorktreeBackend` protects against _accidental_ LLM side effects (outbound network calls, secret leakage, hangs, repo mutation).
 - Hostile or untrusted multi-tenant execution requires OS/container isolation via `DockerSandboxBackend`.
