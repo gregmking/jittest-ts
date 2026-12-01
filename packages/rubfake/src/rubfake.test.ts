@@ -8,7 +8,7 @@ import {
   type RubFakeAction,
   type RubFakeRuleId,
 } from '@jittest-ts/core';
-import { evaluateRubFake } from './index.js';
+import { RUBFAKE_RULE_IDS, evaluateRubFake, validateRubFakeConfig } from './index.js';
 
 function makeDiffContext(overrides: Partial<DiffContextBundle> = {}): DiffContextBundle {
   return {
@@ -1224,5 +1224,200 @@ describe('@jittest-ts/rubfake Phase 2 Exit Gate (30+ labeled fixtures)', () => {
       expect(verdict.action).not.toBe('KILL');
       expect(['PASS', 'BOOST']).toContain(verdict.action);
     }
+  });
+});
+
+describe('@jittest-ts/rubfake review fixes', () => {
+  const crash = (message: string): ClassifiedError => ({
+    name: 'TypeError',
+    message,
+    classification: 'SUT_RUNTIME_CRASH',
+    topUserFrame: {
+      filePath: '/repo/src/auth.ts',
+      line: 12,
+      isInsideCandidateTest: false,
+      isNodeModules: false,
+    },
+    rawStack: `TypeError: ${message}\n    at parseToken (/repo/src/auth.ts:12:10)`,
+  });
+
+  const ruleIds = (code: string, receipt = makeReceipt(), diffContext = makeDiffContext()) =>
+    evaluateRubFake({ candidateCode: code, receipt, diffContext }).findings.map((f) => f.ruleId);
+
+  it('B3: sees <any>null angle-bracket casts (TS, not TSX parsing) and kills the crash', () => {
+    const verdict = evaluateRubFake({
+      candidateCode: [
+        "import { expect, it } from 'vitest';",
+        "import { parseToken } from '../src/auth.js';",
+        "it('passes null', () => { expect(parseToken(<any>null)).toBe(null); });",
+      ].join('\n'),
+      receipt: makeReceipt({
+        headOutcome: 'SUT_RUNTIME_CRASH',
+        headErrors: [crash("Cannot read properties of null (reading 'trim')")],
+      }),
+      diffContext: makeDiffContext(),
+    });
+    expect(verdict.metrics.assertionCount).toBe(1);
+    expect(verdict.findings.map((f) => f.ruleId)).toContain('RF_KILL_UNSAFE_CAST_CRASH');
+  });
+
+  it('B9: removed-symbol KILL matches identifiers, not substrings', () => {
+    const diffContext = makeDiffContext({
+      changedSymbols: [
+        ...makeDiffContext().changedSymbols,
+        {
+          name: 'id',
+          qualifiedName: 'id',
+          kind: 'function',
+          filePath: 'src/auth.ts',
+          exported: true,
+          status: 'removed',
+          baseSignature: '() => string',
+          signatureChanged: true,
+          baseRange: { start: 30, end: 32 },
+          eligibleForCatchingTest: false,
+        },
+      ],
+    });
+    const code = [
+      "import { expect, it } from 'vitest';",
+      "import { parseToken } from '../src/auth.js';",
+      "it('parses', () => { expect(parseToken('a.b')).toBe('a'); });",
+    ].join('\n');
+    const receipt = makeReceipt({
+      headOutcome: 'SUT_RUNTIME_CRASH',
+      headErrors: [crash('tokenizer.validate is not a function')],
+    });
+    expect(ruleIds(code, receipt, diffContext)).not.toContain('RF_KILL_REMOVED_SYMBOL_TARGET');
+    const receipt2 = makeReceipt({
+      headOutcome: 'SUT_RUNTIME_CRASH',
+      headErrors: [crash('id is not a function')],
+    });
+    expect(ruleIds(code, receipt2, diffContext)).toContain('RF_KILL_REMOVED_SYMBOL_TARGET');
+  });
+
+  it('B11: a same-named import from an unrelated module does not target the changed symbol', () => {
+    const verdict = evaluateRubFake({
+      candidateCode: [
+        "import { expect, it } from 'vitest';",
+        "import { parseToken } from 'some-other-lib';",
+        "it('uses another parseToken', () => { expect(parseToken('x')).toBe('x'); });",
+      ].join('\n'),
+      receipt: makeReceipt(),
+      diffContext: makeDiffContext(),
+    });
+    expect(verdict.metrics.targetedChangedSymbols).toEqual([]);
+    expect(verdict.findings.map((f) => f.ruleId)).toContain('RF_KILL_NO_DIFF_COUPLING');
+  });
+
+  it('B12: an unrelated relative index import does not count as diff coupling', () => {
+    const verdict = evaluateRubFake({
+      candidateCode: [
+        "import { expect, it } from 'vitest';",
+        "import { fixture } from './fixtures/index.js';",
+        "it('uses a fixture', () => { expect(fixture()).toBe(1); });",
+      ].join('\n'),
+      receipt: makeReceipt(),
+      diffContext: makeDiffContext(),
+    });
+    expect(verdict.findings.map((f) => f.ruleId)).toContain('RF_KILL_NO_DIFF_COUPLING');
+
+    const barrel = evaluateRubFake({
+      candidateCode: [
+        "import { expect, it } from 'vitest';",
+        "import { parseToken } from '../src/index.js';",
+        "it('parses', () => { expect(parseToken('a.b')).toBe('a'); });",
+      ].join('\n'),
+      receipt: makeReceipt(),
+      diffContext: makeDiffContext(),
+    });
+    expect(barrel.findings.map((f) => f.ruleId)).not.toContain('RF_KILL_NO_DIFF_COUPLING');
+  });
+
+  it('B13: .stack on a domain object is not source-text inspection', () => {
+    const code = [
+      "import { expect, it } from 'vitest';",
+      "import { parseToken } from '../src/auth.js';",
+      "it('tracks the token stack', () => {",
+      "  const parser = { stack: [parseToken('a.b')] };",
+      "  expect(parser.stack).toEqual(['a']);",
+      '});',
+    ].join('\n');
+    expect(ruleIds(code)).not.toContain('RF_KILL_SOURCE_TEXT_INSPECTION');
+  });
+
+  it('B14: counts expect.soft, expect.poll, and chai-style assertions', () => {
+    const verdict = evaluateRubFake({
+      candidateCode: [
+        "import { expect, it } from 'vitest';",
+        "import { parseToken } from '../src/auth.js';",
+        "it('parses', async () => {",
+        "  expect.soft(parseToken('a.b')).toBe('a');",
+        "  await expect.poll(() => parseToken('a.b')).toBe('a');",
+        "  expect(parseToken('a.b')).to.deep.equal('a');",
+        "  expect(parseToken('')).to.be.null;",
+        '});',
+      ].join('\n'),
+      receipt: makeReceipt(),
+      diffContext: makeDiffContext(),
+    });
+    expect(verdict.metrics.assertionCount).toBe(4);
+    expect(verdict.metrics.strongAssertionCount).toBe(3);
+  });
+
+  it('R13: @ts-ignore text inside a string literal is not a directive', () => {
+    const verdict = evaluateRubFake({
+      candidateCode: [
+        "import { expect, it } from 'vitest';",
+        "import { parseToken } from '../src/auth.js';",
+        "it('parses', () => { expect(parseToken('// @ts-ignore')).toBe('// @ts-ignore'); });",
+      ].join('\n'),
+      receipt: makeReceipt(),
+      diffContext: makeDiffContext(),
+    });
+    expect(verdict.metrics.typeEscapeHatchCount).toBe(0);
+  });
+
+  it('supports weight overrides and rule ablation via config', () => {
+    const code = [
+      "import { expect, it } from 'vitest';",
+      "import { parseToken } from '../src/auth.js';",
+      "it('parses', () => { expect(parseToken(null as any)).toBe(null); });",
+    ].join('\n');
+    const base = evaluateRubFake({
+      candidateCode: code,
+      receipt: makeReceipt(),
+      diffContext: makeDiffContext(),
+    });
+    expect(base.findings.map((f) => f.ruleId)).toContain('RF_DOWNRANK_TYPE_ESCAPE_HATCH');
+
+    const ablated = evaluateRubFake({
+      candidateCode: code,
+      receipt: makeReceipt(),
+      diffContext: makeDiffContext(),
+      config: { disabledRules: ['RF_DOWNRANK_TYPE_ESCAPE_HATCH'] },
+    });
+    expect(ablated.findings.map((f) => f.ruleId)).not.toContain('RF_DOWNRANK_TYPE_ESCAPE_HATCH');
+
+    const reweighted = evaluateRubFake({
+      candidateCode: code,
+      receipt: makeReceipt(),
+      diffContext: makeDiffContext(),
+      config: { weights: { RF_DOWNRANK_TYPE_ESCAPE_HATCH: -0.5 } },
+    });
+    expect(
+      reweighted.findings.find((f) => f.ruleId === 'RF_DOWNRANK_TYPE_ESCAPE_HATCH')?.weight,
+    ).toBe(-0.5);
+
+    expect(() => {
+      validateRubFakeConfig({ weights: { RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT: -0.1 } });
+    }).toThrow(RangeError);
+    expect(() => {
+      validateRubFakeConfig({ disabledRules: ['RF_NOPE' as RubFakeRuleId] });
+    }).toThrow(RangeError);
+  });
+
+  it('defines every RubFakeRuleId in the declarative registry', () => {
+    expect([...RUBFAKE_RULE_IDS].sort()).toEqual([...RubFakeRuleIdSchema.options].sort());
   });
 });

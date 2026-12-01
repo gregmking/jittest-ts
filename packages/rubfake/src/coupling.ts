@@ -1,34 +1,21 @@
-import type {
-  CandidateVerificationReceipt,
-  ChangedFile,
-  ChangedSymbol,
-  DiffContextBundle,
-  StackFrame,
+import path from 'node:path';
+import {
+  EPHEMERAL_TEST_DIR,
+  joinPosix,
+  isWithin,
+  moduleStem,
+  normalizeFilePath,
+  parseStackFrames,
+  pathEndsWithSegment,
+  stripModuleExtension,
+  trimSlashes,
+  type CandidateVerificationReceipt,
+  type ChangedFile,
+  type ChangedSymbol,
+  type DiffContextBundle,
+  type StackFrame,
 } from '@jittest-ts/core';
 import type { AstAnalysisResult } from './ast-analyzer.js';
-
-export function normalizePosix(p: string): string {
-  return p.replace(/^file:\/\/\/?/i, '').replaceAll('\\', '/');
-}
-
-export function stripSourceExtension(p: string): string {
-  return p.replace(/\.[cm]?[jt]sx?$/, '');
-}
-
-export function getModuleStem(posixPath: string): string {
-  const norm = normalizePosix(posixPath);
-  const base = norm.slice(norm.lastIndexOf('/') + 1);
-  return stripSourceExtension(base);
-}
-
-function isBarrelImportSpecifier(specifier: string): boolean {
-  const norm = normalizePosix(specifier);
-  if (norm === '.' || norm === '..' || norm.endsWith('/.') || norm.endsWith('/..')) {
-    return true;
-  }
-  const stem = getModuleStem(norm).toLowerCase();
-  return stem === 'index';
-}
 
 /**
  * Checks whether an import/mock specifier matches a repository changed source file path
@@ -39,72 +26,107 @@ export function specifierMatchesChangedFile(
   changedFilePath: string,
   packageRelativeDir?: string,
 ): boolean {
-  const normSpec = normalizePosix(specifier);
-  const normChanged = normalizePosix(changedFilePath);
-  const changedNoExt = stripSourceExtension(normChanged).toLowerCase();
-  const specNoExt = stripSourceExtension(normSpec).toLowerCase();
+  const changedNoExt = stripModuleExtension(normalizeFilePath(changedFilePath)).toLowerCase();
+  const specNoExt = stripModuleExtension(normalizeFilePath(specifier)).toLowerCase();
 
   if (specNoExt === changedNoExt) return true;
 
   // Strip leading ./ and ../ segments for suffix matching against repo-relative changed path
   const cleanedSpec = specNoExt.replace(/^(?:\.\.?\/)+/, '');
   if (cleanedSpec.length === 0) return false;
-
   const isBareIndex = cleanedSpec === 'index';
 
-  if (changedNoExt === cleanedSpec || (!isBareIndex && changedNoExt.endsWith(`/${cleanedSpec}`))) {
-    return true;
-  }
+  const matchesWithin = (candidate: string): boolean =>
+    candidate === cleanedSpec || (!isBareIndex && candidate.endsWith(`/${cleanedSpec}`));
 
-  // If packageRelativeDir is provided, try matching relative to package root
+  if (matchesWithin(changedNoExt)) return true;
+
   if (packageRelativeDir) {
-    const pkgPrefix = `${normalizePosix(packageRelativeDir).replace(/\/+$/, '').toLowerCase()}/`;
-    if (changedNoExt.startsWith(pkgPrefix)) {
-      const withinPkg = changedNoExt.slice(pkgPrefix.length);
-      if (withinPkg === cleanedSpec || (!isBareIndex && withinPkg.endsWith(`/${cleanedSpec}`))) {
-        return true;
-      }
-    }
-  }
-
-  return false;
-}
-
-/**
- * Checks whether an import specifier targets an owning package directly (e.g. 'zod' or '@org/pkg/subpath')
- * or a local barrel entry (`../index.js`, `../src/index.js`).
- */
-export function isOwningPackageOrBarrelImport(
-  specifier: string,
-  diffContext: DiffContextBundle,
-): boolean {
-  if (specifier.startsWith('.')) {
-    return isBarrelImportSpecifier(specifier);
-  }
-  for (const pkg of diffContext.owningPackages) {
-    if (!pkg.name) continue;
-    if (specifier === pkg.name || specifier.startsWith(`${pkg.name}/`)) {
+    const pkgPrefix = `${trimSlashes(packageRelativeDir).toLowerCase()}/`;
+    if (changedNoExt.startsWith(pkgPrefix) && matchesWithin(changedNoExt.slice(pkgPrefix.length))) {
       return true;
     }
   }
   return false;
 }
 
+/**
+ * Directory a relative barrel import (`..`, `../src`, `../src/index.js`) resolves to when
+ * imported from `<package>/__ephemeral_catch__/`, as a repo-relative POSIX path; `null` for
+ * non-barrel or out-of-repo specifiers.
+ */
+export function resolveRelativeBarrelDir(
+  specifier: string,
+  packageRelativeDir: string,
+): string | null {
+  if (!specifier.startsWith('.')) return null;
+  const spec = normalizeFilePath(specifier);
+  const fromDir = joinPosix(trimSlashes(packageRelativeDir), EPHEMERAL_TEST_DIR);
+  const resolved = path.posix.normalize(path.posix.join(fromDir, stripModuleExtension(spec)));
+  if (resolved === '..' || resolved.startsWith('../')) return null;
+  const normalized = resolved === '.' ? '' : resolved;
+
+  const isDirectorySpecifier =
+    spec === '.' ||
+    spec === '..' ||
+    spec.endsWith('/.') ||
+    spec.endsWith('/..') ||
+    spec.endsWith('/');
+  if (isDirectorySpecifier) return trimSlashes(normalized);
+  if (moduleStem(spec).toLowerCase() !== 'index') return null;
+  const dir = path.posix.dirname(normalized);
+  return dir === '.' ? '' : dir;
+}
+
+function owningPackageForPackageImport(
+  specifier: string,
+  diffContext: DiffContextBundle,
+): string | null {
+  for (const pkg of diffContext.owningPackages) {
+    if (!pkg.name) continue;
+    if (specifier === pkg.name || specifier.startsWith(`${pkg.name}/`)) return pkg.relativeRootDir;
+  }
+  return null;
+}
+
+/**
+ * Directory scope an import exposes: a relative barrel's directory or an owning package's root.
+ * `null` when the specifier is neither.
+ */
+export function importScopeDir(
+  specifier: string,
+  diffContext: DiffContextBundle,
+  packageRelativeDir: string,
+): string | null {
+  return specifier.startsWith('.')
+    ? resolveRelativeBarrelDir(specifier, packageRelativeDir)
+    : owningPackageForPackageImport(specifier, diffContext);
+}
+
+/**
+ * Checks whether an import specifier targets an owning package directly (e.g. 'zod' or
+ * '@org/pkg/subpath') or a local barrel (`../index.js`, `../src`) whose directory contains at
+ * least one changed source file.
+ */
+export function isOwningPackageOrBarrelImport(
+  specifier: string,
+  diffContext: DiffContextBundle,
+  packageRelativeDir = '',
+): boolean {
+  const scope = importScopeDir(specifier, diffContext, packageRelativeDir);
+  if (scope === null) return false;
+  if (!specifier.startsWith('.')) return true;
+  return diffContext.changedFiles.some((f) => f.category === 'source' && isWithin(scope, f.path));
+}
+
 export function framePathMatchesChangedFile(
   frameFilePath: string,
   changedFilePath: string,
 ): boolean {
-  const normFrame = normalizePosix(frameFilePath).toLowerCase();
-  const normChanged = normalizePosix(changedFilePath).toLowerCase();
-  return normFrame === normChanged || normFrame.endsWith(`/${normChanged}`);
+  return pathEndsWithSegment(frameFilePath, changedFilePath);
 }
 
-const RAW_STACK_FRAME_PATTERNS: readonly RegExp[] = [
-  /^\s*at\s+(?:async\s+)?(.+?)\s+\((.+):(\d+):(\d+)\)\s*$/,
-  /^\s*at\s+(?:async\s+)?(.+):(\d+):(\d+)\s*$/,
-  /^\s*[❯>]\s+(?:(.+?)\s+)?([^\s()]+):(\d+):(\d+)\s*$/,
-];
-
+/** Deduplicated head-failure frames from every error's top frame and raw stack. */
 export function extractHeadErrorFrames(receipt: CandidateVerificationReceipt): StackFrame[] {
   const frames: StackFrame[] = [];
   const headRun = receipt.headRuns[0];
@@ -112,48 +134,18 @@ export function extractHeadErrorFrames(receipt: CandidateVerificationReceipt): S
 
   const seen = new Set<string>();
   const pushFrame = (f: StackFrame): void => {
-    const key = `${normalizePosix(f.filePath).toLowerCase()}:${f.line ?? 0}`;
+    const key = `${normalizeFilePath(f.filePath).toLowerCase()}:${f.line ?? 0}`;
     if (seen.has(key)) return;
     seen.add(key);
     frames.push(f);
   };
 
   for (const err of headRun.errors) {
-    if (err.topUserFrame) {
-      pushFrame(err.topUserFrame);
-    }
-    if (!err.rawStack) continue;
-    for (const rawLine of err.rawStack.split(/\r?\n/)) {
-      const line = rawLine.trimEnd();
-      for (const pattern of RAW_STACK_FRAME_PATTERNS) {
-        const m = pattern.exec(line);
-        if (!m) continue;
-        let fnName: string | undefined;
-        let filePath: string | undefined;
-        let lineNum: number | undefined;
-        if (m.length === 5) {
-          fnName = m[1]?.trim() || undefined;
-          filePath = m[2]?.trim();
-          lineNum = Number.parseInt(m[3]!, 10);
-        } else if (m.length === 4) {
-          filePath = m[1]?.trim();
-          lineNum = Number.parseInt(m[2]!, 10);
-        }
-        if (!filePath) break;
-        const norm = normalizePosix(filePath);
-        if (norm.startsWith('node:') || norm.startsWith('internal/')) break;
-        const lower = norm.toLowerCase();
-        pushFrame({
-          filePath: norm,
-          ...(lineNum !== undefined && Number.isFinite(lineNum) && lineNum >= 1
-            ? { line: lineNum }
-            : {}),
-          ...(fnName !== undefined ? { functionName: fnName } : {}),
-          isInsideCandidateTest:
-            lower.includes('/__ephemeral_catch__/') || lower.startsWith('__ephemeral_catch__/'),
-          isNodeModules: lower.includes('/node_modules/') || lower.startsWith('node_modules/'),
-        });
-        break;
+    if (err.topUserFrame) pushFrame(err.topUserFrame);
+    if (err.rawStack) {
+      for (const frame of parseStackFrames(err.rawStack)) {
+        const { column: _column, ...withoutColumn } = frame;
+        pushFrame(withoutColumn);
       }
     }
   }
@@ -170,21 +162,17 @@ export function isLineInChangedHunkOrSymbol(
   for (const hunk of file.hunks) {
     const start = Math.max(1, hunk.newStart - tolerance);
     const end = Math.max(hunk.newStart, hunk.newStart + Math.max(hunk.newCount, 1) - 1) + tolerance;
-    if (line >= start && line <= end) {
-      return true;
-    }
+    if (line >= start && line <= end) return true;
   }
 
-  for (const sym of changedSymbols) {
-    if (normalizePosix(sym.filePath).toLowerCase() !== normalizePosix(file.path).toLowerCase()) {
-      continue;
-    }
-    if (sym.headRange && line >= sym.headRange.start && line <= sym.headRange.end) {
-      return true;
-    }
-  }
-
-  return false;
+  const filePath = normalizeFilePath(file.path).toLowerCase();
+  return changedSymbols.some(
+    (sym) =>
+      normalizeFilePath(sym.filePath).toLowerCase() === filePath &&
+      sym.headRange !== undefined &&
+      line >= sym.headRange.start &&
+      line <= sym.headRange.end,
+  );
 }
 
 export interface DiffCouplingResult {
@@ -192,14 +180,18 @@ export interface DiffCouplingResult {
   matchedChangedFiles: string[];
   importedChangedFiles: string[];
   hasBarrelOrPackageImport: boolean;
-  /** Changed symbols targeted by the candidate (qualifiedName -> ChangedSymbol). */
+  /** Changed symbols targeted by the candidate. */
   targetedSymbols: ChangedSymbol[];
-  /** Changed symbols directly imported by name (or namespace) from the SUT. */
+  /** Changed symbols imported by name (or via namespace/barrel + reference) from their own module. */
   directlyImportedEligibleSymbols: ChangedSymbol[];
   /** Non-node_modules, non-candidate head failure frames matching a changed source file. */
   headFramesInChangedFiles: { frame: StackFrame; file: ChangedFile }[];
   /** Whether the candidate has any valid coupling to the diff. */
   isCoupledToDiff: boolean;
+}
+
+function isNonSutSpecifier(specifier: string): boolean {
+  return specifier === 'vitest' || specifier.startsWith('node:');
 }
 
 export function analyzeDiffCoupling(
@@ -208,9 +200,11 @@ export function analyzeDiffCoupling(
   diffContext: DiffContextBundle,
   packageRelativeDir?: string,
 ): DiffCouplingResult {
+  const pkgRel = packageRelativeDir ?? diffContext.owningPackages[0]?.relativeRootDir ?? '';
   const changedSourceFiles = diffContext.changedFiles.filter((f) => f.category === 'source');
   const importedChangedFilesSet = new Set<string>();
   const matchedChangedFilesSet = new Set<string>();
+  const importScopes: string[] = [];
   let hasBarrelOrPackageImport = false;
 
   for (const imp of ast.imports) {
@@ -220,14 +214,15 @@ export function analyzeDiffCoupling(
         matchedChangedFilesSet.add(file.path);
       }
     }
-    if (isOwningPackageOrBarrelImport(imp.specifier, diffContext)) {
+    if (isOwningPackageOrBarrelImport(imp.specifier, diffContext, pkgRel)) {
       hasBarrelOrPackageImport = true;
+      const scope = importScopeDir(imp.specifier, diffContext, pkgRel);
+      if (scope !== null) importScopes.push(scope);
     }
   }
 
-  const headFrames = extractHeadErrorFrames(receipt);
   const headFramesInChangedFiles: { frame: StackFrame; file: ChangedFile }[] = [];
-  for (const frame of headFrames) {
+  for (const frame of extractHeadErrorFrames(receipt)) {
     if (frame.isNodeModules || frame.isInsideCandidateTest) continue;
     for (const file of changedSourceFiles) {
       if (framePathMatchesChangedFile(frame.filePath, file.path)) {
@@ -237,16 +232,30 @@ export function analyzeDiffCoupling(
     }
   }
 
-  const namedImportedNames = new Set<string>();
+  // Imported name -> specifiers it was imported from (so a same-named export from an
+  // unrelated module never counts as targeting a changed symbol).
+  const importSpecifiersByName = new Map<string, string[]>();
+  const addImportedName = (name: string, specifier: string): void => {
+    const list = importSpecifiersByName.get(name) ?? [];
+    list.push(specifier);
+    importSpecifiersByName.set(name, list);
+  };
   for (const imp of ast.imports) {
-    if (imp.specifier === 'vitest' || imp.specifier.startsWith('node:')) continue;
-    for (const ni of imp.namedImports) {
-      namedImportedNames.add(ni.imported);
-    }
-    if (imp.defaultLocal) {
-      namedImportedNames.add(imp.defaultLocal);
-    }
+    if (isNonSutSpecifier(imp.specifier)) continue;
+    for (const ni of imp.namedImports) addImportedName(ni.imported, imp.specifier);
+    if (imp.defaultLocal) addImportedName(imp.defaultLocal, imp.specifier);
   }
+
+  const exposesFile = (filePath: string): boolean =>
+    importedChangedFilesSet.has(filePath) ||
+    importScopes.some((scope) => isWithin(scope, filePath));
+  const importedFromSymbolModule = (name: string, sym: ChangedSymbol): boolean =>
+    (importSpecifiersByName.get(name) ?? []).some(
+      (spec) =>
+        specifierMatchesChangedFile(spec, sym.filePath, packageRelativeDir) ||
+        (importScopeDir(spec, diffContext, pkgRel) !== null &&
+          isWithin(importScopeDir(spec, diffContext, pkgRel)!, sym.filePath)),
+    );
 
   const targetedSymbols: ChangedSymbol[] = [];
   const directlyImportedEligibleSymbols: ChangedSymbol[] = [];
@@ -254,35 +263,27 @@ export function analyzeDiffCoupling(
   for (const sym of diffContext.changedSymbols) {
     const dotIdx = sym.qualifiedName.indexOf('.');
     const parentClass = dotIdx !== -1 ? sym.qualifiedName.slice(0, dotIdx) : undefined;
-    const importsThisFileOrBarrel =
-      importedChangedFilesSet.has(sym.filePath) || hasBarrelOrPackageImport;
+    const fileExposed = exposesFile(sym.filePath);
 
     let isDirectlyImported = false;
     let isTargeted = false;
 
     if (parentClass) {
-      const parentImported = namedImportedNames.has(parentClass);
+      const parentImported = importedFromSymbolModule(parentClass, sym);
       const memberReferenced = ast.referencedNames.has(sym.name);
       const parentReferenced = ast.referencedNames.has(parentClass);
       if (parentImported && memberReferenced) {
         isDirectlyImported = true;
         isTargeted = true;
-      } else if (
-        (importsThisFileOrBarrel && memberReferenced) ||
-        (parentImported && parentReferenced)
-      ) {
+      } else if ((fileExposed && memberReferenced) || (parentImported && parentReferenced)) {
         isTargeted = true;
       }
-    } else {
-      const nameImported = namedImportedNames.has(sym.name);
-      const nameReferenced = ast.referencedNames.has(sym.name);
-      if (nameImported) {
-        isDirectlyImported = true;
-        isTargeted = true;
-      } else if (importsThisFileOrBarrel && nameReferenced) {
-        isDirectlyImported = true;
-        isTargeted = true;
-      }
+    } else if (
+      importedFromSymbolModule(sym.name, sym) ||
+      (fileExposed && ast.referencedNames.has(sym.name))
+    ) {
+      isDirectlyImported = true;
+      isTargeted = true;
     }
 
     if (isTargeted) {
