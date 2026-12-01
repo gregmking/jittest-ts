@@ -1,12 +1,28 @@
-export { buildSanitizedEnv, generateNetworkGuardSetupSource } from './env-guard.js';
+export {
+  buildSanitizedEnv,
+  generateNetworkGuardSetupSource,
+  type NetworkGuardOptions,
+} from './env-guard.js';
 export {
   LocalWorktreeBackend,
+  buildPermissionExecArgv,
   shouldUseFastNodeModulesLink,
   type FastLinkDecisionInput,
 } from './local-worktree-backend.js';
-export { generateVitestOverlayConfigSource } from './overlay-config.js';
+export {
+  generateVitestOverlayConfigSource,
+  type GenerateOverlayConfigInput,
+} from './overlay-config.js';
+export {
+  generateStructuredReporterSource,
+  isStructuredVitestReport,
+  type StructuredTestError,
+  type StructuredTestResult,
+  type StructuredVitestReport,
+} from './structured-reporter.js';
 export { verifyCandidate, type VerifyCandidateOptions } from './verifier.js';
 export {
+  classifyStructuredError,
   classifyVitestExecution,
   findTopUserFrame,
   parseStackFrames,

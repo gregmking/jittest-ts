@@ -93,10 +93,39 @@ export type RevisionExecutionReceipt = z.infer<typeof RevisionExecutionReceiptSc
 export const SandboxBackendNameSchema = z.enum(['local-worktree', 'docker']);
 export type SandboxBackendName = z.infer<typeof SandboxBackendNameSchema>;
 
+/**
+ * How dependencies were materialized for the revisions under test. `unfrozen-install` means the
+ * lockfile could not be honored exactly (e.g. package-manager config skew) and resolution may
+ * differ from the committed lockfile.
+ */
+export const InstallStrategySchema = z.enum([
+  'linked-node-modules',
+  'frozen-install',
+  'unfrozen-install',
+]);
+export type InstallStrategy = z.infer<typeof InstallStrategySchema>;
+
+/** Isolation guarantees applied to candidate execution (ADR-002 / ADR-008). */
+export const SandboxIsolationSchema = z.object({
+  /** `loopback-only` blocks non-loopback egress; `none` additionally blocks loopback. */
+  network: z.enum(['loopback-only', 'none']),
+  /** `ephemeral-only` restricts writes to the candidate directory and a per-run temp dir. */
+  fsWrite: z.enum(['unrestricted', 'ephemeral-only']),
+});
+export type SandboxIsolation = z.infer<typeof SandboxIsolationSchema>;
+
+export const SandboxEnvironmentSchema = z.object({
+  installStrategy: InstallStrategySchema,
+  lockfileChanged: z.boolean(),
+  isolation: SandboxIsolationSchema,
+});
+export type SandboxEnvironment = z.infer<typeof SandboxEnvironmentSchema>;
+
 export const CandidateVerificationReceiptSchema = z
   .object({
     schemaVersion: SchemaVersionSchema,
     candidateId: z.string().min(1),
+    /** Logical repo-relative candidate path (each run executes a uniquely suffixed copy). */
     candidateFilePath: z.string().min(1),
     baseSha: z.string().min(1),
     headSha: z.string().min(1),
@@ -111,6 +140,8 @@ export const CandidateVerificationReceiptSchema = z
     baseRuns: z.array(RevisionExecutionReceiptSchema).min(1),
     /** May be empty only when base short-circuited (failed/errored/sandbox-violated before running head). */
     headRuns: z.array(RevisionExecutionReceiptSchema),
+    /** Dependency materialization and isolation in effect for these runs. */
+    environment: SandboxEnvironmentSchema.optional(),
     verifiedAt: z.string().datetime(),
   })
   .superRefine((receipt, ctx) => {

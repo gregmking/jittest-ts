@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { SANDBOX_NET_BLOCKED_CODE } from '@jittest-ts/core';
 import {
   buildSanitizedEnv,
+  classifyStructuredError,
   classifyVitestExecution,
+  generateNetworkGuardSetupSource,
+  generateStructuredReporterSource,
+  generateVitestOverlayConfigSource,
   findTopUserFrame,
   parseStackFrames,
   shouldUseFastNodeModulesLink,
@@ -225,5 +229,127 @@ describe('classifyVitestExecution', () => {
       },
     });
     expect(testBugRes.outcome).toBe('COLLECTION_OR_SETUP_ERROR');
+  });
+});
+
+describe('structured reporter classification', () => {
+  const base = {
+    revision: 'head' as const,
+    sha: 'bbbb',
+    runIndex: 1,
+    exitCode: 1,
+    timedOut: false,
+    durationMs: 10,
+    stdout: '',
+    stderr: '',
+    report: null,
+    candidateCode: 'expect(1)',
+    candidateFileHint: '__ephemeral_catch__/c-r1-abc.test.ts',
+  };
+
+  it('treats an SUT TypeError whose message mimics an assertion as SUT_RUNTIME_CRASH', () => {
+    const receipt = classifyVitestExecution({
+      ...base,
+      structured: {
+        version: 1,
+        suiteErrors: [],
+        unhandledErrors: [],
+        tests: [
+          {
+            fullName: 'parses',
+            state: 'fail',
+            errors: [
+              {
+                name: 'TypeError',
+                message: 'Expected input to be a string',
+                stack:
+                  'TypeError: Expected input to be a string\n    at parse (/w/head/src/a.ts:3:9)\n    at /w/head/__ephemeral_catch__/c-r1-abc.test.ts:4:5',
+              },
+            ],
+          },
+        ],
+      },
+    });
+    expect(receipt.outcome).toBe('SUT_RUNTIME_CRASH');
+    expect(receipt.errors[0]?.topUserFrame?.filePath).toBe('/w/head/src/a.ts');
+  });
+
+  it('uses AssertionError/showDiff metadata and preserves actual/expected', () => {
+    const err = classifyStructuredError({
+      name: 'AssertionError',
+      message: 'expected 1 to be 2',
+      actual: '1',
+      expected: '2',
+      showDiff: true,
+    });
+    expect(err.classification).toBe('ASSERTION_FAILURE');
+    expect(err).toMatchObject({ actual: '1', expected: '2' });
+  });
+
+  it('maps permission-model denials and suite errors appropriately', () => {
+    expect(
+      classifyStructuredError({ name: 'Error', code: 'ERR_ACCESS_DENIED' }).classification,
+    ).toBe('SANDBOX_VIOLATION');
+    const receipt = classifyVitestExecution({
+      ...base,
+      structured: {
+        version: 1,
+        tests: [],
+        suiteErrors: [{ name: 'Error', message: 'Failed to load url ../src/missing.js' }],
+        unhandledErrors: [],
+      },
+    });
+    expect(receipt.outcome).toBe('COLLECTION_OR_SETUP_ERROR');
+    expect(receipt.errors[0]?.message).toContain('Failed to load url');
+  });
+
+  it('counts tests and passes cleanly from structured data', () => {
+    const receipt = classifyVitestExecution({
+      ...base,
+      exitCode: 0,
+      structured: {
+        version: 1,
+        tests: [{ fullName: 'ok', state: 'pass', errors: [] }],
+        suiteErrors: [],
+        unhandledErrors: [],
+      },
+    });
+    expect(receipt.outcome).toBe('PASS');
+    expect(receipt.numTotalTests).toBe(1);
+  });
+});
+
+describe('generated sandbox sources', () => {
+  it('overlay forces determinism-preserving settings and wires the structured reporter', () => {
+    const src = generateVitestOverlayConfigSource({
+      candidateTestAbsPath: '/w/pkg/__ephemeral_catch__/c.test.ts',
+      networkGuardAbsPath: '/w/pkg/__ephemeral_catch__/c.guard.mjs',
+      reporterAbsPath: '/w/pkg/__ephemeral_catch__/c.reporter.mjs',
+      reporterOutputAbsPath: '/w/run/report.json',
+      packageRootAbsPath: '/w/pkg',
+      worktreeRootAbsPath: '/w',
+      callerRepoRootAbsPath: '/repo',
+      testTimeoutMs: 5000,
+      workerExecArgv: ['--permission'],
+    });
+    for (const fragment of [
+      'retry: 0',
+      'allowOnly: false',
+      'enabled: false',
+      'shuffle: false',
+      'projects: undefined',
+      'reporters: [[REPORTER',
+      '"--permission"',
+    ]) {
+      expect(src).toContain(fragment);
+    }
+  });
+
+  it('network guard covers dns and udp and can disable loopback', () => {
+    const src = generateNetworkGuardSetupSource({ allowLoopback: false });
+    expect(src).toContain('const ALLOW_LOOPBACK = false;');
+    expect(src).toContain('guardResolver(dns, name)');
+    expect(src).toContain('dgram.Socket.prototype.send');
+    expect(generateStructuredReporterSource()).toContain('onFinished(files = [], errors = [])');
   });
 });

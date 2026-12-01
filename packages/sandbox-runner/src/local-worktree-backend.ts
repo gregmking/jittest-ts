@@ -1,125 +1,110 @@
 import crypto from 'node:crypto';
-import { execFile, spawn } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import {
+  DEFAULT_SANDBOX_ISOLATION,
   EPHEMERAL_TEST_DIR,
+  LOCKFILES,
+  VITEST_CONFIG_FILENAMES,
+  findLockfile,
+  throwIfAborted,
+  toPosix,
+  toSafeCandidateId,
+  trimSlashes,
+  type InstallStrategy,
+  type LocalWorktreeState,
   type PackageManager,
   type PrepareWorktreesRequest,
   type PreparedRevisions,
+  type Revision,
   type RevisionExecutionReceipt,
   type RunCandidateRequest,
   type SandboxBackend,
+  type SandboxIsolation,
 } from '@jittest-ts/core';
+import {
+  execErrorOutput,
+  execPackageManager,
+  findFirstExisting,
+  linkDirectory,
+  pathExists,
+  runGit,
+  spawnWithTimeout,
+  unlinkIfSymlink,
+} from '@jittest-ts/platform';
 import { buildSanitizedEnv, generateNetworkGuardSetupSource } from './env-guard.js';
 import { generateVitestOverlayConfigSource } from './overlay-config.js';
-import { classifyVitestExecution, type VitestJsonReport } from './vitest-classifier.js';
+import {
+  generateStructuredReporterSource,
+  isStructuredVitestReport,
+  type StructuredVitestReport,
+} from './structured-reporter.js';
+import { classifyVitestExecution } from './vitest-classifier.js';
 
 const execFileAsync = promisify(execFile);
 
-const VITEST_CONFIG_NAMES = [
-  'vitest.config.ts',
-  'vitest.config.mts',
-  'vitest.config.cts',
-  'vitest.config.js',
-  'vitest.config.mjs',
-  'vitest.config.cjs',
-] as const;
-
-const LOCKFILE_CANDIDATES: readonly { file: string; pm: PackageManager }[] = [
-  { file: 'pnpm-lock.yaml', pm: 'pnpm' },
-  { file: 'package-lock.json', pm: 'npm' },
-  { file: 'yarn.lock', pm: 'yarn' },
-];
-
-async function pathExists(p: string): Promise<boolean> {
-  try {
-    await fs.lstat(p);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-async function runGit(repoRoot: string, args: readonly string[]): Promise<string> {
-  const { stdout } = await execFileAsync('git', [...args], {
-    cwd: repoRoot,
-    maxBuffer: 16 * 1024 * 1024,
-    windowsHide: true,
-  });
-  return stdout;
-}
+const RUNS_DIR_NAME = 'jittest-ts-runs';
+const OWNER_FILE = 'owner.json';
+/** Runs whose owning process is gone and that are older than this are swept on `prepare()`. */
+const STALE_RUN_MIN_AGE_MS = 10 * 60 * 1000;
 
 async function hashFileIfExists(filePath: string): Promise<string | null> {
   try {
     // Normalize CRLF -> LF so Windows core.autocrlf never causes spurious lockfile hash mismatches
     const raw = await fs.readFile(filePath, 'utf8');
-    const normalized = raw.replaceAll('\r\n', '\n');
-    return crypto.createHash('sha256').update(normalized, 'utf8').digest('hex');
+    return crypto.createHash('sha256').update(raw.replaceAll('\r\n', '\n'), 'utf8').digest('hex');
   } catch {
     return null;
   }
 }
 
-async function detectPackageManagerInDir(
-  dir: string,
-): Promise<{ pm: PackageManager; lockfile?: string }> {
-  for (const cand of LOCKFILE_CANDIDATES) {
-    if (await pathExists(path.join(dir, cand.file))) {
-      return { pm: cand.pm, lockfile: cand.file };
-    }
-  }
-  return { pm: 'unknown' };
-}
-
-async function findVitestConfig(pkgDir: string, worktreeRoot: string): Promise<string | undefined> {
-  for (const name of VITEST_CONFIG_NAMES) {
-    const p = path.join(pkgDir, name);
-    if (await pathExists(p)) return p;
-  }
-  if (path.resolve(pkgDir) !== path.resolve(worktreeRoot)) {
-    for (const name of VITEST_CONFIG_NAMES) {
-      const p = path.join(worktreeRoot, name);
-      if (await pathExists(p)) return p;
-    }
+/**
+ * Finds the nearest Vitest/Vite config by walking from the package directory up to the
+ * worktree root, honoring Vitest's filename precedence within each directory.
+ */
+async function findNearestVitestConfig(
+  worktreeRoot: string,
+  relPkg: string,
+  hint: string | undefined,
+): Promise<string | undefined> {
+  if (hint && (await pathExists(path.join(worktreeRoot, hint)))) return toPosix(hint);
+  let rel: string | null = relPkg;
+  while (rel !== null) {
+    const found = await findFirstExisting(path.join(worktreeRoot, rel), VITEST_CONFIG_FILENAMES);
+    if (found) return toPosix(path.relative(worktreeRoot, found));
+    rel = rel === '' ? null : rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : '';
   }
   return undefined;
-}
-
-async function linkNodeModulesDir(sourceNm: string, targetNm: string): Promise<boolean> {
-  if (!(await pathExists(sourceNm))) return false;
-  if (await pathExists(targetNm)) return true;
-  await fs.mkdir(path.dirname(targetNm), { recursive: true });
-  const linkType = process.platform === 'win32' ? 'junction' : 'dir';
-  await fs.symlink(sourceNm, targetNm, linkType);
-  return true;
-}
-
-async function unlinkIfSymlink(targetNm: string): Promise<void> {
-  try {
-    const stat = await fs.lstat(targetNm);
-    if (stat.isSymbolicLink()) {
-      await fs.unlink(targetNm);
-    }
-  } catch {
-    // Already removed or does not exist
-  }
 }
 
 async function resolveVitestEntrypoint(
   pkgDir: string,
   worktreeRoot: string,
 ): Promise<string | null> {
-  const candidates = [
-    path.join(pkgDir, 'node_modules', 'vitest', 'vitest.mjs'),
-    path.join(worktreeRoot, 'node_modules', 'vitest', 'vitest.mjs'),
-  ];
-  for (const cand of candidates) {
-    if (await pathExists(cand)) return cand;
+  let dir = pkgDir;
+  for (;;) {
+    const candidate = path.join(dir, 'node_modules', 'vitest', 'vitest.mjs');
+    if (await pathExists(candidate)) return candidate;
+    if (path.resolve(dir) === path.resolve(worktreeRoot)) return null;
+    const parent = path.dirname(dir);
+    if (parent === dir) return null;
+    dir = parent;
   }
-  return null;
+}
+
+async function isWorkspaceRepo(worktreeRoot: string): Promise<boolean> {
+  if (await pathExists(path.join(worktreeRoot, 'pnpm-workspace.yaml'))) return true;
+  try {
+    const pkg = JSON.parse(await fs.readFile(path.join(worktreeRoot, 'package.json'), 'utf8')) as {
+      workspaces?: unknown;
+    };
+    return pkg.workspaces !== undefined;
+  } catch {
+    return false;
+  }
 }
 
 export interface FastLinkDecisionInput {
@@ -129,15 +114,21 @@ export interface FastLinkDecisionInput {
   baseLockfileHash: string | null;
   headLockfileHash: string | null;
   hasLockfile: boolean;
+  /**
+   * True when a workspace diff touches packages other than the target. Linked caller
+   * `node_modules` would resolve those workspace siblings to the caller's checkout.
+   */
+  crossPackageWorkspaceChange?: boolean;
 }
 
 /**
  * Pure decision function determining whether caller `node_modules` can be safely
  * fast-linked into detached `base` and `head` worktrees (ADR-001).
- * Fast linking is only safe when lockfiles match across caller, base, AND head.
+ * Fast linking is only safe when lockfiles match across caller, base, AND head, and the
+ * diff does not span multiple workspace packages.
  */
 export function shouldUseFastNodeModulesLink(input: FastLinkDecisionInput): boolean {
-  if (input.cleanInstall || !input.callerHasNodeModules) {
+  if (input.cleanInstall || !input.callerHasNodeModules || input.crossPackageWorkspaceChange) {
     return false;
   }
   if (!input.hasLockfile) {
@@ -150,156 +141,119 @@ export function shouldUseFastNodeModulesLink(input: FastLinkDecisionInput): bool
   );
 }
 
-async function execPackageManager(
-  cmd: string,
-  args: readonly string[],
-  cwd: string,
-  env: NodeJS.ProcessEnv,
-): Promise<void> {
-  if (process.platform === 'win32') {
-    await execFileAsync('cmd.exe', ['/d', '/s', '/c', cmd, ...args], {
-      cwd,
-      env,
-      maxBuffer: 16 * 1024 * 1024,
-      windowsHide: true,
-    });
-  } else {
-    await execFileAsync(cmd, [...args], {
-      cwd,
-      env,
-      maxBuffer: 16 * 1024 * 1024,
-    });
-  }
-}
+const INSTALL_ENV_OVERRIDES: NodeJS.ProcessEnv = {
+  npm_config_manage_package_manager_versions: 'false',
+  npm_config_strict_dep_builds: 'false',
+  CI: 'true',
+};
 
-async function runFrozenInstall(worktreeDir: string, pm: PackageManager): Promise<void> {
-  const isWin = process.platform === 'win32';
-  const installEnv: NodeJS.ProcessEnv = {
-    ...process.env,
-    npm_config_manage_package_manager_versions: 'false',
-    npm_config_strict_dep_builds: 'false',
-    CI: 'true',
-  };
+async function runFrozenInstall(
+  worktreeDir: string,
+  pm: PackageManager,
+  allowUnfrozen: boolean,
+): Promise<'frozen-install' | 'unfrozen-install'> {
+  // Install scripts are disabled, so the package manager never executes repository code here.
+  const installEnv: NodeJS.ProcessEnv = { ...process.env, ...INSTALL_ENV_OVERRIDES };
 
   if (pm === 'pnpm') {
-    const cmd = isWin ? 'pnpm.cmd' : 'pnpm';
     try {
       await execPackageManager(
-        cmd,
+        'pnpm',
         ['install', '--frozen-lockfile', '--prefer-offline', '--ignore-scripts'],
         worktreeDir,
         installEnv,
       );
-      return;
+      return 'frozen-install';
     } catch (err) {
-      // Handle pnpm major-version lockfile config skew (e.g., pnpm v10 lockfile under pnpm v12)
-      const combined = `${(err as { stdout?: string }).stdout ?? ''}\n${(err as { stderr?: string }).stderr ?? ''}`;
-      if (combined.includes('ERR_PNPM_LOCKFILE_CONFIG_MISMATCH')) {
+      // pnpm major-version lockfile config skew (e.g., a pnpm v10 lockfile under pnpm v12)
+      if (allowUnfrozen && execErrorOutput(err).includes('ERR_PNPM_LOCKFILE_CONFIG_MISMATCH')) {
         await execPackageManager(
-          cmd,
+          'pnpm',
           ['install', '--no-frozen-lockfile', '--prefer-offline', '--ignore-scripts'],
           worktreeDir,
           installEnv,
         );
-        return;
+        return 'unfrozen-install';
       }
       throw err;
     }
   }
 
-  const cmd = pm === 'yarn' ? (isWin ? 'yarn.cmd' : 'yarn') : isWin ? 'npm.cmd' : 'npm';
-  const args =
-    pm === 'yarn'
-      ? ['install', '--frozen-lockfile', '--ignore-scripts']
-      : ['ci', '--ignore-scripts'];
-
-  await execPackageManager(cmd, args, worktreeDir, installEnv);
+  if (pm === 'yarn') {
+    await execPackageManager(
+      'yarn',
+      ['install', '--frozen-lockfile', '--ignore-scripts'],
+      worktreeDir,
+      installEnv,
+    );
+  } else {
+    await execPackageManager('npm', ['ci', '--ignore-scripts'], worktreeDir, installEnv);
+  }
+  return 'frozen-install';
 }
 
-async function killProcessTree(pid: number): Promise<void> {
-  if (process.platform === 'win32') {
-    try {
-      await execFileAsync('taskkill', ['/PID', String(pid), '/T', '/F'], {
-        windowsHide: true,
-      });
-    } catch {
-      // Process may have already exited
-    }
-  } else {
-    try {
-      process.kill(-pid, 'SIGKILL');
-    } catch {
+let permissionFlagPromise: Promise<string | null> | undefined;
+
+/** Detects the Node permission-model flag supported by this runtime (`--permission` on 22.13+). */
+async function detectPermissionFlag(): Promise<string | null> {
+  permissionFlagPromise ??= (async () => {
+    for (const flag of ['--permission', '--experimental-permission']) {
       try {
-        process.kill(pid, 'SIGKILL');
+        await execFileAsync(process.execPath, [flag, '--allow-fs-read=*', '-e', '0'], {
+          windowsHide: true,
+          env: { ...process.env, NODE_OPTIONS: '' },
+        });
+        return flag;
       } catch {
-        // Process may have already exited
+        // try next
       }
     }
+    return null;
+  })();
+  return permissionFlagPromise;
+}
+
+/** Node flags restricting test-worker filesystem writes to the given directories. */
+export async function buildPermissionExecArgv(writableDirs: readonly string[]): Promise<string[]> {
+  const flag = await detectPermissionFlag();
+  if (!flag) {
+    throw new Error(
+      'Strict filesystem isolation requires the Node.js permission model (Node >= 22.13), which this runtime does not support.',
+    );
+  }
+  return [
+    flag,
+    '--allow-fs-read=*',
+    ...writableDirs.flatMap((dir) => [
+      `--allow-fs-write=${dir}`,
+      `--allow-fs-write=${path.join(dir, '*')}`,
+    ]),
+    '--allow-worker',
+  ];
+}
+
+function isProcessAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code === 'EPERM';
   }
 }
 
-interface SpawnResult {
-  exitCode: number | null;
-  timedOut: boolean;
-  durationMs: number;
-  stdout: string;
-  stderr: string;
+interface RunOwnerRecord {
+  pid: number;
+  createdAt: number;
+  repoRoot: string;
 }
 
-async function spawnVitestWithTimeout(
-  args: readonly string[],
-  cwd: string,
-  env: NodeJS.ProcessEnv,
-  timeoutMs: number,
-): Promise<SpawnResult> {
-  const start = performance.now();
-  return new Promise<SpawnResult>((resolve) => {
-    const child = spawn(process.execPath, [...args], {
-      cwd,
-      env,
-      stdio: ['ignore', 'pipe', 'pipe'],
-      windowsHide: true,
-      detached: process.platform !== 'win32',
-    });
-
-    const stdoutChunks: Buffer[] = [];
-    const stderrChunks: Buffer[] = [];
-    let timedOut = false;
-
-    child.stdout.on('data', (chunk: Buffer) => stdoutChunks.push(chunk));
-    child.stderr.on('data', (chunk: Buffer) => stderrChunks.push(chunk));
-
-    const timer = setTimeout(() => {
-      timedOut = true;
-      if (child.pid !== undefined) {
-        void killProcessTree(child.pid);
-      } else {
-        child.kill('SIGKILL');
-      }
-    }, timeoutMs);
-
-    child.on('close', (code) => {
-      clearTimeout(timer);
-      resolve({
-        exitCode: code,
-        timedOut,
-        durationMs: Math.round(performance.now() - start),
-        stdout: Buffer.concat(stdoutChunks).toString('utf8'),
-        stderr: Buffer.concat(stderrChunks).toString('utf8'),
-      });
-    });
-
-    child.on('error', (err) => {
-      clearTimeout(timer);
-      resolve({
-        exitCode: 1,
-        timedOut,
-        durationMs: Math.round(performance.now() - start),
-        stdout: Buffer.concat(stdoutChunks).toString('utf8'),
-        stderr: `${Buffer.concat(stderrChunks).toString('utf8')}\n${err.message}`,
-      });
-    });
-  });
+function localState(prepared: PreparedRevisions): LocalWorktreeState {
+  if (prepared.backendState.backend !== 'local-worktree') {
+    throw new Error(
+      `LocalWorktreeBackend cannot operate on a "${prepared.backendState.backend}" session.`,
+    );
+  }
+  return prepared.backendState;
 }
 
 /**
@@ -310,37 +264,62 @@ export class LocalWorktreeBackend implements SandboxBackend {
   readonly name = 'local-worktree' as const;
 
   async prepare(req: PrepareWorktreesRequest): Promise<PreparedRevisions> {
+    throwIfAborted(req.signal);
     const repoRoot = path.resolve(req.repoRoot);
     const runId = `run-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
     const tempBase = req.tempBaseDir
       ? path.resolve(req.tempBaseDir)
-      : path.join(os.tmpdir(), 'jittest-ts-runs');
+      : path.join(os.tmpdir(), RUNS_DIR_NAME);
     const tempRunDir = path.join(tempBase, runId);
     const baseWorktreeDir = path.join(tempRunDir, 'base');
     const headWorktreeDir = path.join(tempRunDir, 'head');
+    const relPkg = trimSlashes(req.packageRelativeDir);
+    const state: LocalWorktreeState = {
+      backend: 'local-worktree',
+      baseWorktreeDir,
+      headWorktreeDir,
+      tempRunDir,
+    };
 
+    await LocalWorktreeBackend.sweepStaleRuns(tempBase);
     await fs.mkdir(tempRunDir, { recursive: true });
+    const owner: RunOwnerRecord = { pid: process.pid, createdAt: Date.now(), repoRoot };
+    await fs.writeFile(path.join(tempRunDir, OWNER_FILE), JSON.stringify(owner), 'utf8');
 
     try {
-      await runGit(repoRoot, ['worktree', 'add', '--detach', baseWorktreeDir, req.baseSha]);
-      await runGit(repoRoot, ['worktree', 'add', '--detach', headWorktreeDir, req.headSha]);
+      await runGit(repoRoot, ['worktree', 'add', '--detach', baseWorktreeDir, req.baseSha], {
+        ...(req.signal ? { signal: req.signal } : {}),
+      });
+      await runGit(repoRoot, ['worktree', 'add', '--detach', headWorktreeDir, req.headSha], {
+        ...(req.signal ? { signal: req.signal } : {}),
+      });
 
-      const { pm, lockfile } = await detectPackageManagerInDir(headWorktreeDir);
+      const lockfiles = await Promise.all(
+        LOCKFILES.map(async ({ file }) =>
+          (await pathExists(path.join(headWorktreeDir, file))) ? file : null,
+        ),
+      );
+      const headLockfiles = new Set(lockfiles.filter((f): f is string => f !== null));
+      const detected = findLockfile((name) => headLockfiles.has(name));
+      const pm: PackageManager = detected?.pm ?? 'unknown';
+
       let lockfileChanged = false;
       let callerLockfileHash: string | null = null;
       let baseLockfileHash: string | null = null;
       let headLockfileHash: string | null = null;
-
-      if (lockfile) {
+      if (detected) {
         [callerLockfileHash, baseLockfileHash, headLockfileHash] = await Promise.all([
-          hashFileIfExists(path.join(repoRoot, lockfile)),
-          hashFileIfExists(path.join(baseWorktreeDir, lockfile)),
-          hashFileIfExists(path.join(headWorktreeDir, lockfile)),
+          hashFileIfExists(path.join(repoRoot, detected.file)),
+          hashFileIfExists(path.join(baseWorktreeDir, detected.file)),
+          hashFileIfExists(path.join(headWorktreeDir, detected.file)),
         ]);
         lockfileChanged = baseLockfileHash !== headLockfileHash;
       }
 
-      const relPkg = req.packageRelativeDir.replaceAll('\\', '/').replace(/^\/+|\/+$/g, '');
+      const changedDirs = (req.changedPackageDirs ?? []).map(trimSlashes);
+      const crossPackageWorkspaceChange =
+        changedDirs.some((d) => d !== relPkg) && (await isWorkspaceRepo(headWorktreeDir));
+
       const callerRootNm = path.join(repoRoot, 'node_modules');
       const callerPkgNm = relPkg ? path.join(repoRoot, relPkg, 'node_modules') : null;
       const canUseFastLink = shouldUseFastNodeModulesLink({
@@ -349,201 +328,220 @@ export class LocalWorktreeBackend implements SandboxBackend {
         callerLockfileHash,
         baseLockfileHash,
         headLockfileHash,
-        hasLockfile: lockfile !== undefined,
+        hasLockfile: detected !== undefined,
+        crossPackageWorkspaceChange,
       });
 
-      let installStrategy: 'linked-node-modules' | 'frozen-install';
+      let installStrategy: InstallStrategy;
       if (canUseFastLink) {
         installStrategy = 'linked-node-modules';
-        await linkNodeModulesDir(callerRootNm, path.join(baseWorktreeDir, 'node_modules'));
-        await linkNodeModulesDir(callerRootNm, path.join(headWorktreeDir, 'node_modules'));
-        if (callerPkgNm && (await pathExists(callerPkgNm))) {
-          await linkNodeModulesDir(callerPkgNm, path.join(baseWorktreeDir, relPkg, 'node_modules'));
-          await linkNodeModulesDir(callerPkgNm, path.join(headWorktreeDir, relPkg, 'node_modules'));
+        for (const wt of [baseWorktreeDir, headWorktreeDir]) {
+          await linkDirectory(callerRootNm, path.join(wt, 'node_modules'));
+          if (callerPkgNm && (await pathExists(callerPkgNm))) {
+            await linkDirectory(callerPkgNm, path.join(wt, relPkg, 'node_modules'));
+          }
         }
       } else {
-        installStrategy = 'frozen-install';
-        await runFrozenInstall(baseWorktreeDir, pm);
-        await runFrozenInstall(headWorktreeDir, pm);
+        const allowUnfrozen = req.allowUnfrozenInstall ?? true;
+        const results = await Promise.all([
+          runFrozenInstall(baseWorktreeDir, pm, allowUnfrozen),
+          runFrozenInstall(headWorktreeDir, pm, allowUnfrozen),
+        ]);
+        installStrategy = results.includes('unfrozen-install')
+          ? 'unfrozen-install'
+          : 'frozen-install';
       }
+      throwIfAborted(req.signal);
 
-      const headPkgDir = relPkg ? path.join(headWorktreeDir, relPkg) : headWorktreeDir;
-      const vitestConfigPath = await findVitestConfig(headPkgDir, headWorktreeDir);
+      const [baseConfig, headConfig] = await Promise.all([
+        findNearestVitestConfig(baseWorktreeDir, relPkg, req.vitestConfigPath),
+        findNearestVitestConfig(headWorktreeDir, relPkg, req.vitestConfigPath),
+      ]);
+
+      const isolation: SandboxIsolation = { ...DEFAULT_SANDBOX_ISOLATION, ...req.isolation };
+      if (isolation.fsWrite === 'ephemeral-only') {
+        // Fail fast during prepare (not per run) when the runtime cannot enforce it.
+        await buildPermissionExecArgv([tempRunDir]);
+      }
 
       return {
         runId,
         repoRoot,
         baseSha: req.baseSha,
         headSha: req.headSha,
-        baseWorktreeDir,
-        headWorktreeDir,
         packageRelativeDir: relPkg,
         packageManager: pm,
-        ...(vitestConfigPath !== undefined
-          ? {
-              vitestConfigPath: path
-                .relative(headWorktreeDir, vitestConfigPath)
-                .replaceAll('\\', '/'),
-            }
-          : {}),
+        vitestConfigPath: {
+          ...(baseConfig !== undefined ? { base: baseConfig } : {}),
+          ...(headConfig !== undefined ? { head: headConfig } : {}),
+        },
         lockfileChanged,
         installStrategy,
-        tempRunDir,
+        isolation,
+        backendState: state,
       };
     } catch (err) {
       // Ensure partial worktrees are cleaned up if prepare fails midway
-      await this.cleanupPartial(
-        repoRoot,
-        baseWorktreeDir,
-        headWorktreeDir,
-        tempRunDir,
-        req.packageRelativeDir,
-      );
+      await this.cleanupState(repoRoot, state, relPkg);
       throw err;
     }
   }
 
   async runCandidate(req: RunCandidateRequest): Promise<RevisionExecutionReceipt> {
-    const worktreeDir =
-      req.revision === 'base' ? req.prepared.baseWorktreeDir : req.prepared.headWorktreeDir;
-    const sha = req.revision === 'base' ? req.prepared.baseSha : req.prepared.headSha;
+    throwIfAborted(req.signal);
+    const state = localState(req.prepared);
+    const revision: Revision = req.revision;
+    const worktreeDir = revision === 'base' ? state.baseWorktreeDir : state.headWorktreeDir;
+    const sha = revision === 'base' ? req.prepared.baseSha : req.prepared.headSha;
     const pkgDir = req.prepared.packageRelativeDir
       ? path.join(worktreeDir, req.prepared.packageRelativeDir)
       : worktreeDir;
 
-    const safeCandidateId = req.candidateId.replace(/[^a-zA-Z0-9_-]/g, '_');
-    const runNonce = crypto.randomBytes(3).toString('hex');
-    const runStem = `${safeCandidateId}-r${req.runIndex}-${runNonce}`;
+    const runStem = `${toSafeCandidateId(req.candidateId)}-r${req.runIndex}-${crypto.randomBytes(3).toString('hex')}`;
     const ephemeralRoot = path.join(pkgDir, EPHEMERAL_TEST_DIR);
-    await fs.mkdir(ephemeralRoot, { recursive: true });
+    const runTmpDir = path.join(state.tempRunDir, 'tmp', `${revision}-${runStem}`);
+    await Promise.all([
+      fs.mkdir(ephemeralRoot, { recursive: true }),
+      fs.mkdir(runTmpDir, { recursive: true }),
+    ]);
 
     const candidateTestAbsPath = path.join(ephemeralRoot, `${runStem}.test.ts`);
     const networkGuardAbsPath = path.join(ephemeralRoot, `${runStem}.guard.mjs`);
+    const reporterAbsPath = path.join(ephemeralRoot, `${runStem}.reporter.mjs`);
     const overlayConfigAbsPath = path.join(ephemeralRoot, `${runStem}.vitest.overlay.mts`);
-    const jsonOutputAbsPath = path.join(
-      req.prepared.tempRunDir,
-      `vitest-${runStem}-${req.revision}.json`,
-    );
+    const reportOutAbsPath = path.join(state.tempRunDir, `report-${revision}-${runStem}.json`);
+    const candidateFileHint = `${EPHEMERAL_TEST_DIR}/${runStem}.test.ts`;
 
     const testTimeoutMs = req.testTimeoutMs ?? 10_000;
     const processTimeoutMs = req.processTimeoutMs ?? 30_000;
+    const { isolation } = req.prepared;
 
     try {
-      const targetConfigAbsPath = req.prepared.vitestConfigPath
-        ? path.join(worktreeDir, req.prepared.vitestConfigPath)
-        : undefined;
-      const existingTargetConfig =
-        targetConfigAbsPath && (await pathExists(targetConfigAbsPath))
-          ? targetConfigAbsPath
-          : undefined;
+      const configRel = req.prepared.vitestConfigPath[revision];
+      const targetConfigAbsPath = configRel ? path.join(worktreeDir, configRel) : undefined;
+      const workerExecArgv =
+        isolation.fsWrite === 'ephemeral-only'
+          ? await buildPermissionExecArgv([ephemeralRoot, runTmpDir])
+          : [];
 
       await Promise.all([
         fs.writeFile(candidateTestAbsPath, req.candidateCode, 'utf8'),
-        fs.writeFile(networkGuardAbsPath, generateNetworkGuardSetupSource(), 'utf8'),
+        fs.writeFile(
+          networkGuardAbsPath,
+          generateNetworkGuardSetupSource({ allowLoopback: isolation.network !== 'none' }),
+          'utf8',
+        ),
+        fs.writeFile(reporterAbsPath, generateStructuredReporterSource(), 'utf8'),
         fs.writeFile(
           overlayConfigAbsPath,
           generateVitestOverlayConfigSource({
-            ...(existingTargetConfig !== undefined
-              ? { targetVitestConfigAbsPath: existingTargetConfig }
+            ...(targetConfigAbsPath !== undefined
+              ? { targetVitestConfigAbsPath: targetConfigAbsPath }
               : {}),
             candidateTestAbsPath,
             networkGuardAbsPath,
+            reporterAbsPath,
+            reporterOutputAbsPath: reportOutAbsPath,
             packageRootAbsPath: pkgDir,
             worktreeRootAbsPath: worktreeDir,
             callerRepoRootAbsPath: req.prepared.repoRoot,
             testTimeoutMs,
+            workerExecArgv,
           }),
           'utf8',
         ),
       ]);
 
+      const baseClassification = {
+        revision,
+        sha,
+        runIndex: req.runIndex,
+        candidateCode: req.candidateCode,
+        candidateFileHint,
+      };
+
       const vitestEntrypoint = await resolveVitestEntrypoint(pkgDir, worktreeDir);
       if (!vitestEntrypoint) {
         return classifyVitestExecution({
-          revision: req.revision,
-          sha,
-          runIndex: req.runIndex,
+          ...baseClassification,
           exitCode: 1,
           timedOut: false,
           durationMs: 0,
           stdout: '',
-          stderr: `Could not locate vitest/vitest.mjs inside ${pkgDir} or ${worktreeDir}`,
+          stderr: `Could not locate vitest/vitest.mjs between ${pkgDir} and ${worktreeDir}`,
           report: null,
-          candidateCode: req.candidateCode,
-          candidateFileHint: `${EPHEMERAL_TEST_DIR}/${safeCandidateId}.test.ts`,
         });
       }
 
-      const candidateRelToPkg = path.relative(pkgDir, candidateTestAbsPath).replaceAll('\\', '/');
-      const spawnRes = await spawnVitestWithTimeout(
+      const env = buildSanitizedEnv(process.env);
+      env.TMPDIR = runTmpDir;
+      env.TEMP = runTmpDir;
+      env.TMP = runTmpDir;
+
+      const spawnRes = await spawnWithTimeout(
+        process.execPath,
         [
           vitestEntrypoint,
           'run',
           '--config',
           overlayConfigAbsPath,
-          '--reporter=json',
-          '--outputFile',
-          jsonOutputAbsPath,
-          candidateRelToPkg,
+          toPosix(path.relative(pkgDir, candidateTestAbsPath)),
         ],
-        pkgDir,
-        buildSanitizedEnv(process.env),
-        processTimeoutMs,
+        {
+          cwd: pkgDir,
+          env,
+          timeoutMs: processTimeoutMs,
+          ...(req.signal ? { signal: req.signal } : {}),
+        },
       );
+      if (spawnRes.aborted) throwIfAborted(req.signal);
 
-      let report: VitestJsonReport | null = null;
+      let structured: StructuredVitestReport | null = null;
       try {
-        const rawJson = await fs.readFile(jsonOutputAbsPath, 'utf8');
-        report = JSON.parse(rawJson) as VitestJsonReport;
+        const parsed: unknown = JSON.parse(await fs.readFile(reportOutAbsPath, 'utf8'));
+        structured = isStructuredVitestReport(parsed) ? parsed : null;
       } catch {
-        report = null;
+        structured = null;
       }
 
       return classifyVitestExecution({
-        revision: req.revision,
-        sha,
-        runIndex: req.runIndex,
+        ...baseClassification,
         exitCode: spawnRes.exitCode,
         timedOut: spawnRes.timedOut,
         durationMs: spawnRes.durationMs,
         stdout: spawnRes.stdout,
         stderr: spawnRes.stderr,
-        report,
-        candidateCode: req.candidateCode,
-        candidateFileHint: `${EPHEMERAL_TEST_DIR}/${safeCandidateId}.test.ts`,
+        report: null,
+        structured,
       });
     } finally {
-      await Promise.all([
-        fs.rm(candidateTestAbsPath, { force: true }).catch(() => undefined),
-        fs.rm(networkGuardAbsPath, { force: true }).catch(() => undefined),
-        fs.rm(overlayConfigAbsPath, { force: true }).catch(() => undefined),
-        fs.rm(jsonOutputAbsPath, { force: true }).catch(() => undefined),
-      ]);
+      await Promise.all(
+        [
+          candidateTestAbsPath,
+          networkGuardAbsPath,
+          reporterAbsPath,
+          overlayConfigAbsPath,
+          reportOutAbsPath,
+        ].map((p) => fs.rm(p, { force: true }).catch(() => undefined)),
+      );
+      await fs.rm(runTmpDir, { recursive: true, force: true }).catch(() => undefined);
     }
   }
 
   async cleanup(prepared: PreparedRevisions): Promise<void> {
-    await this.cleanupPartial(
-      prepared.repoRoot,
-      prepared.baseWorktreeDir,
-      prepared.headWorktreeDir,
-      prepared.tempRunDir,
-      prepared.packageRelativeDir,
-    );
+    await this.cleanupState(prepared.repoRoot, localState(prepared), prepared.packageRelativeDir);
   }
 
-  private async cleanupPartial(
+  private async cleanupState(
     repoRoot: string,
-    baseWorktreeDir: string,
-    headWorktreeDir: string,
-    tempRunDir: string,
+    state: LocalWorktreeState,
     packageRelativeDir: string,
   ): Promise<void> {
-    const relPkg = packageRelativeDir.replaceAll('\\', '/').replace(/^\/+|\/+$/g, '');
+    const relPkg = trimSlashes(packageRelativeDir);
 
     // Explicitly unlink junctioned/symlinked node_modules BEFORE removing worktrees so
     // caller node_modules is never touched.
-    for (const wt of [baseWorktreeDir, headWorktreeDir]) {
+    for (const wt of [state.baseWorktreeDir, state.headWorktreeDir]) {
       await unlinkIfSymlink(path.join(wt, 'node_modules'));
       if (relPkg) {
         await unlinkIfSymlink(path.join(wt, relPkg, 'node_modules'));
@@ -554,6 +552,51 @@ export class LocalWorktreeBackend implements SandboxBackend {
     }
 
     await runGit(repoRoot, ['worktree', 'prune']).catch(() => undefined);
-    await fs.rm(tempRunDir, { recursive: true, force: true }).catch(() => undefined);
+    await fs.rm(state.tempRunDir, { recursive: true, force: true }).catch(() => undefined);
+  }
+
+  /**
+   * Removes run directories (and their git worktree registrations) left behind by crashed or
+   * interrupted processes: the owning PID is gone and the run is older than a safety margin.
+   */
+  static async sweepStaleRuns(tempBase: string, now = Date.now()): Promise<string[]> {
+    let entries: string[];
+    try {
+      entries = await fs.readdir(tempBase);
+    } catch {
+      return [];
+    }
+    const removed: string[] = [];
+    for (const entry of entries) {
+      if (!entry.startsWith('run-')) continue;
+      const runDir = path.join(tempBase, entry);
+      let owner: RunOwnerRecord | undefined;
+      try {
+        owner = JSON.parse(
+          await fs.readFile(path.join(runDir, OWNER_FILE), 'utf8'),
+        ) as RunOwnerRecord;
+      } catch {
+        owner = undefined;
+      }
+      const createdAt = owner?.createdAt ?? (await fs.stat(runDir).catch(() => undefined))?.mtimeMs;
+      if (createdAt === undefined || now - createdAt < STALE_RUN_MIN_AGE_MS) continue;
+      if (owner && owner.pid !== process.pid && isProcessAlive(owner.pid)) continue;
+
+      for (const side of ['base', 'head']) {
+        const wt = path.join(runDir, side);
+        await unlinkIfSymlink(path.join(wt, 'node_modules'));
+        if (owner && (await pathExists(owner.repoRoot))) {
+          await runGit(owner.repoRoot, ['worktree', 'remove', '--force', wt]).catch(
+            () => undefined,
+          );
+        }
+      }
+      if (owner && (await pathExists(owner.repoRoot))) {
+        await runGit(owner.repoRoot, ['worktree', 'prune']).catch(() => undefined);
+      }
+      await fs.rm(runDir, { recursive: true, force: true }).catch(() => undefined);
+      removed.push(runDir);
+    }
+    return removed;
   }
 }

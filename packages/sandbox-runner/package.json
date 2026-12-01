@@ -16,6 +16,7 @@
     "build": "tsc -b"
   },
   "dependencies": {
-    "@jittest-ts/core": "workspace:*"
+    "@jittest-ts/core": "workspace:*",
+    "@jittest-ts/platform": "workspace:*"
   }
 }
