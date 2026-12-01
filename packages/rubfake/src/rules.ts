@@ -112,15 +112,34 @@ export const RUBFAKE_RULES = {
   RF_KILL_EMPTY_OR_NO_ACTIVE_TESTS: {
     severity: 'KILL',
     weight: 0,
-    evaluate: ({ ast }) => {
-      if (ast.activeTestCount > 0 && !ast.hasExpectAssertionsZero) return undefined;
+    evaluate: ({ ast, receipt }) => {
+      if (ast.hasExpectAssertionsZero) {
+        return {
+          message: 'Candidate calls expect.assertions(0), disabling assertion checks.',
+          ...(ast.expectAssertionsZeroLine !== undefined
+            ? { line: ast.expectAssertionsZeroLine }
+            : {}),
+        };
+      }
+      if (ast.activeTestCount > 0) return undefined;
+      // Dynamic test harnesses (e.g. `@typescript-eslint/rule-tester`'s `ruleTester.run(...)`)
+      // register Vitest cases at runtime without literal `it()`/`test()` calls in the AST.
+      // Allow them when no tests were skipped, the file invokes runtime code, and Vitest
+      // actually executed passing base tests and failing head tests.
+      const baseRun = receipt.baseRuns[0];
+      const headRun = receipt.headRuns[0];
+      const hasRuntimeExecutedTests =
+        ast.skippedOrOnlyCount === 0 &&
+        ast.callLines.size > 0 &&
+        baseRun !== undefined &&
+        baseRun.numTotalTests > 0 &&
+        baseRun.numPassedTests > 0 &&
+        headRun !== undefined &&
+        headRun.numTotalTests > 0 &&
+        headRun.numFailedTests > 0;
+      if (hasRuntimeExecutedTests) return undefined;
       return {
-        message: ast.hasExpectAssertionsZero
-          ? 'Candidate calls expect.assertions(0), disabling assertion checks.'
-          : 'Candidate contains zero active it()/test() blocks.',
-        ...(ast.expectAssertionsZeroLine !== undefined
-          ? { line: ast.expectAssertionsZeroLine }
-          : {}),
+        message: 'Candidate contains zero active it()/test() blocks.',
       };
     },
   },

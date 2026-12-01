@@ -1420,4 +1420,58 @@ describe('@jittest-ts/rubfake review fixes', () => {
   it('defines every RubFakeRuleId in the declarative registry', () => {
     expect([...RUBFAKE_RULE_IDS].sort()).toEqual([...RubFakeRuleIdSchema.options].sort());
   });
+
+  it('allows dynamic test harnesses (e.g. @typescript-eslint/rule-tester) when Vitest executed passing base and failing head tests', () => {
+    const ruleTesterCode = [
+      "import { afterAll, describe, it } from 'vitest';",
+      "import { RuleTester } from '@typescript-eslint/rule-tester';",
+      "import { parseToken } from '../src/auth.js';",
+      'RuleTester.afterAll = afterAll;',
+      'RuleTester.describe = describe;',
+      'RuleTester.it = it;',
+      'const ruleTester = new RuleTester();',
+      "ruleTester.run('parse-token', parseToken, { valid: [], invalid: [{ code: 'x', errors: [{ messageId: \"bad\" }] }] });",
+    ].join('\n');
+
+    const executedReceipt = makeReceipt();
+    // Matches real RuleTester receipts where Vitest executes tests registered dynamically and
+    // static expect() detection flags suspiciousZeroAssertions=true.
+    executedReceipt.baseRuns[0]!.suspiciousZeroAssertions = true;
+    executedReceipt.headRuns[0]!.suspiciousZeroAssertions = true;
+
+    const okVerdict = evaluateRubFake({
+      candidateCode: ruleTesterCode,
+      receipt: executedReceipt,
+      diffContext: makeDiffContext(),
+    });
+    expect(okVerdict.action).not.toBe('KILL');
+    expect(okVerdict.findings.map((f) => f.ruleId)).not.toContain(
+      'RF_KILL_EMPTY_OR_NO_ACTIVE_TESTS',
+    );
+    expect(okVerdict.findings.map((f) => f.ruleId)).toContain('RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT');
+
+    // Guardrail 1: if Vitest actually executed 0 tests, RuleTester call still gets killed.
+    const zeroExecutedReceipt = makeReceipt();
+    zeroExecutedReceipt.baseRuns[0]!.numTotalTests = 0;
+    zeroExecutedReceipt.baseRuns[0]!.numPassedTests = 0;
+    const zeroVerdict = evaluateRubFake({
+      candidateCode: ruleTesterCode,
+      receipt: zeroExecutedReceipt,
+      diffContext: makeDiffContext(),
+    });
+    expect(zeroVerdict.action).toBe('KILL');
+    expect(zeroVerdict.findings.map((f) => f.ruleId)).toContain('RF_KILL_EMPTY_OR_NO_ACTIVE_TESTS');
+
+    // Guardrail 2: a file with zero call expressions (imports only) still gets killed.
+    const importsOnly = "import { parseToken } from '../src/auth.js';\nexport const x = 1;\n";
+    const emptyVerdict = evaluateRubFake({
+      candidateCode: importsOnly,
+      receipt: makeReceipt(),
+      diffContext: makeDiffContext(),
+    });
+    expect(emptyVerdict.action).toBe('KILL');
+    expect(emptyVerdict.findings.map((f) => f.ruleId)).toContain(
+      'RF_KILL_EMPTY_OR_NO_ACTIVE_TESTS',
+    );
+  });
 });
