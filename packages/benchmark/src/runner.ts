@@ -159,8 +159,10 @@ export async function runBenchmark(input: RunBenchmarkInput): Promise<RunBenchma
       }
 
       const repoLimiter = getRepoLimiter(spec.repoId);
-      const entry = await globalLimiter(() =>
-        repoLimiter(async (): Promise<BenchmarkCaseRunEntry> => {
+      // Acquire the per-repo lock BEFORE the global limiter so each repo holds at most one
+      // global concurrency slot instead of starving other repositories behind queued work.
+      const entry = await repoLimiter(() =>
+        globalLimiter(async (): Promise<BenchmarkCaseRunEntry> => {
           throwIfAborted(input.signal);
           const t0 = Date.now();
           const repoSpec = repoById.get(spec.repoId);

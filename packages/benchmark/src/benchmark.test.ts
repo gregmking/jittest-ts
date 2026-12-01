@@ -804,4 +804,125 @@ describe('@jittest-ts/benchmark resumable runner', () => {
     const reloaded = await loadBenchmarkRunReports(manifest, outDir);
     expect(reloaded.size).toBe(4);
   });
+
+  it('runs distinct repos concurrently even when earlier manifest entries share one repo', async () => {
+    const manifest: BenchmarkManifest = {
+      schemaVersion: '1.0',
+      name: 'concurrency-test',
+      repos: [
+        { id: 'repo-a', url: 'https://example.com/a.git' },
+        { id: 'repo-b', url: 'https://example.com/b.git' },
+      ],
+      cases: [
+        {
+          id: 'a-1',
+          repoId: 'repo-a',
+          baseSha: '1111aaa',
+          headSha: '1111bbb',
+          label: 'bug_introducing',
+          constructionMethod: 'reverted_fix_proxy',
+          split: 'dev',
+          prTitle: 'a-1',
+        },
+        {
+          id: 'a-2',
+          repoId: 'repo-a',
+          baseSha: '2222aaa',
+          headSha: '2222bbb',
+          label: 'bug_introducing',
+          constructionMethod: 'reverted_fix_proxy',
+          split: 'dev',
+          prTitle: 'a-2',
+        },
+        {
+          id: 'a-3',
+          repoId: 'repo-a',
+          baseSha: '3333aaa',
+          headSha: '3333bbb',
+          label: 'bug_introducing',
+          constructionMethod: 'reverted_fix_proxy',
+          split: 'dev',
+          prTitle: 'a-3',
+        },
+        {
+          id: 'a-4',
+          repoId: 'repo-a',
+          baseSha: '4444aaa',
+          headSha: '4444bbb',
+          label: 'bug_introducing',
+          constructionMethod: 'reverted_fix_proxy',
+          split: 'dev',
+          prTitle: 'a-4',
+        },
+        {
+          id: 'b-1',
+          repoId: 'repo-b',
+          baseSha: '5555aaa',
+          headSha: '5555bbb',
+          label: 'clean_change',
+          constructionMethod: 'clean_refactor',
+          split: 'dev',
+          prTitle: 'b-1',
+        },
+      ],
+    };
+
+    const reposDir = await makeTempDir('jittest-bench-conc-repos-');
+    const outDir = await makeTempDir('jittest-bench-conc-out-');
+    await fs.mkdir(path.join(reposDir, 'repo-a'));
+    await fs.mkdir(path.join(reposDir, 'repo-b'));
+
+    let globalActive = 0;
+    let maxGlobalOverlap = 0;
+    const activeByRepo = new Map<string, number>();
+    let maxRepoOverlap = 0;
+    let firstRepoACaseSawRepoB = false;
+    let firstRepoAId: string | null = null;
+    let releaseFirstRepoA!: () => void;
+    const firstRepoACanFinish = new Promise<void>((resolve) => {
+      releaseFirstRepoA = resolve;
+    });
+
+    await runBenchmark({
+      manifest,
+      reposDir,
+      outDir,
+      force: true,
+      concurrency: 2,
+      executeCase: async (spec) => {
+        globalActive += 1;
+        maxGlobalOverlap = Math.max(maxGlobalOverlap, globalActive);
+        const repoCount = (activeByRepo.get(spec.repoId) ?? 0) + 1;
+        activeByRepo.set(spec.repoId, repoCount);
+        maxRepoOverlap = Math.max(maxRepoOverlap, repoCount);
+
+        if (spec.repoId === 'repo-a' && firstRepoAId === null) {
+          firstRepoAId = spec.id;
+          const winner = await Promise.race([
+            firstRepoACanFinish.then(() => 'repo-b-overlapped' as const),
+            new Promise<'timed-out'>((r) =>
+              setTimeout(() => {
+                r('timed-out');
+              }, 200),
+            ),
+          ]);
+          firstRepoACaseSawRepoB = winner === 'repo-b-overlapped';
+        } else if (spec.repoId === 'repo-b') {
+          releaseFirstRepoA();
+          await new Promise((r) => setTimeout(r, 15));
+        } else {
+          await new Promise((r) => setTimeout(r, 10));
+        }
+
+        activeByRepo.set(spec.repoId, (activeByRepo.get(spec.repoId) ?? 1) - 1);
+        globalActive -= 1;
+        return makeReportForCase(spec, { candidates: [] });
+      },
+    });
+
+    expect(maxRepoOverlap).toBe(1);
+    expect(maxGlobalOverlap).toBe(2);
+    // The first repo-a case must overlap with repo-b immediately (not starve behind queued repo-a cases)
+    expect(firstRepoACaseSawRepoB).toBe(true);
+  });
 });

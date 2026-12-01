@@ -117,18 +117,19 @@ export default defineConfig(async (configEnv) => {
   });
 
   const test = merged.test ?? {};
-  const forks = test.poolOptions?.forks ?? {};
+  // Strip projects/workspace keys rather than assigning \`undefined\`: Vitest 4 throws a
+  // startup error whenever \`'workspace' in config.test\` is true, even with an undefined value.
+  const { projects: _dropProjects, workspace: _dropWorkspace, ...cleanTest } = test;
+  const forks = cleanTest.poolOptions?.forks ?? {};
   const withWorkerArgs = (existing) => [
     ...(Array.isArray(existing) ? existing : []),
     ...WORKER_EXEC_ARGV,
   ];
   // Overlay settings must strictly win over anything the target config declares.
   merged.test = {
-    ...test,
+    ...cleanTest,
     include: [CANDIDATE],
     exclude: [],
-    projects: undefined,
-    workspace: undefined,
     pool: 'forks',
     isolate: true,
     watch: false,
@@ -138,19 +139,24 @@ export default defineConfig(async (configEnv) => {
     allowOnly: false,
     testTimeout: ${input.testTimeoutMs},
     setupFiles: [GUARD, ...normalizedExistingSetup],
-    coverage: { ...(test.coverage ?? {}), enabled: false },
-    typecheck: { ...(test.typecheck ?? {}), enabled: false },
-    sequence: { ...(test.sequence ?? {}), shuffle: false, concurrent: false },
+    coverage: { ...(cleanTest.coverage ?? {}), enabled: false },
+    typecheck: { ...(cleanTest.typecheck ?? {}), enabled: false },
+    sequence: { ...(cleanTest.sequence ?? {}), shuffle: false, concurrent: false },
     // Structured reporter first; Vitest's JSON reporter is kept as a fallback data source.
     reporters: [[REPORTER, { outputFile: REPORT_OUT }], 'json'],
     outputFile: { json: JSON_REPORT_OUT },
     // Worker Node flags are set in both the Vitest <= 3 location (poolOptions.forks) and the
-    // top-level location used by newer majors; enforcement is verified by a probe at prepare().
-    execArgv: withWorkerArgs(test.execArgv),
-    poolOptions: {
-      ...(test.poolOptions ?? {}),
-      forks: { ...forks, execArgv: withWorkerArgs(forks.execArgv) },
-    },
+    // top-level location used by newer majors; omit both when empty to avoid Vitest 4
+    // deprecation warnings on \`poolOptions\`. Enforcement is verified by a probe at prepare().
+    ...(WORKER_EXEC_ARGV.length > 0
+      ? {
+          execArgv: withWorkerArgs(cleanTest.execArgv),
+          poolOptions: {
+            ...(cleanTest.poolOptions ?? {}),
+            forks: { ...forks, execArgv: withWorkerArgs(forks.execArgv) },
+          },
+        }
+      : {}),
   };
   return merged;
 });

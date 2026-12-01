@@ -346,13 +346,57 @@ describe('generated sandbox sources', () => {
       'allowOnly: false',
       'enabled: false',
       'shuffle: false',
-      'projects: undefined',
       'reporters: [[REPORTER',
       "'json'",
-      'execArgv: withWorkerArgs(test.execArgv)',
       '"--permission"',
     ]) {
       expect(src).toContain(fragment);
+    }
+    expect(src).not.toContain('workspace: undefined');
+    expect(src).not.toContain('projects: undefined');
+  });
+
+  it('overlay omits workspace/projects keys (Vitest 4 compat) and avoids poolOptions unless workerExecArgv is set', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'jt-overlay-'));
+    try {
+      const targetConfig = path.join(dir, 'vitest.config.mjs');
+      await fs.writeFile(
+        targetConfig,
+        `export default { test: { projects: [{ root: '.' }], workspace: ['./a'], globals: true } };\n`,
+        'utf8',
+      );
+
+      const overlayPath = path.join(dir, 'overlay.mjs');
+      await fs.writeFile(
+        overlayPath,
+        generateVitestOverlayConfigSource({
+          targetVitestConfigAbsPath: targetConfig,
+          candidateTestAbsPath: path.join(dir, 'c.test.ts'),
+          networkGuardAbsPath: path.join(dir, 'c.guard.mjs'),
+          reporterAbsPath: path.join(dir, 'c.reporter.mjs'),
+          reporterOutputAbsPath: path.join(dir, 'report.json'),
+          jsonReportOutputAbsPath: path.join(dir, 'vitest.json'),
+          packageRootAbsPath: dir,
+          worktreeRootAbsPath: dir,
+          callerRepoRootAbsPath: dir,
+          testTimeoutMs: 5000,
+        }),
+        'utf8',
+      );
+
+      const mod = (await import(pathToFileURL(overlayPath).href)) as {
+        default: (env: { command: string; mode: string }) => Promise<{
+          test: Record<string, unknown>;
+        }>;
+      };
+      const resolved = await mod.default({ command: 'serve', mode: 'test' });
+      // Vitest 4 throws a startup error if `'workspace' in config.test` is true, even if undefined!
+      expect('workspace' in resolved.test).toBe(false);
+      expect('projects' in resolved.test).toBe(false);
+      expect('poolOptions' in resolved.test).toBe(false);
+      expect(resolved.test.globals).toBe(true);
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
     }
   });
 
