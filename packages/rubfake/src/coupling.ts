@@ -90,7 +90,10 @@ export function isOwningPackageOrBarrelImport(
   return false;
 }
 
-export function framePathMatchesChangedFile(frameFilePath: string, changedFilePath: string): boolean {
+export function framePathMatchesChangedFile(
+  frameFilePath: string,
+  changedFilePath: string,
+): boolean {
   const normFrame = normalizePosix(frameFilePath).toLowerCase();
   const normChanged = normalizePosix(changedFilePath).toLowerCase();
   return normFrame === normChanged || normFrame.endsWith(`/${normChanged}`);

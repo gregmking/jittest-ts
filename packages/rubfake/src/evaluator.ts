@@ -187,12 +187,20 @@ export function evaluateRubFake(input: EvaluateRubFakeInput): RubFakeVerdict {
   }
 
   // RF_KILL_SOURCE_TEXT_INSPECTION
-  const changedStems = new Set(coupling.changedSourceFiles.map((f) => getModuleStem(f.path).toLowerCase()));
-  const changedPathsLower = coupling.changedSourceFiles.map((f) => normalizePosix(f.path).toLowerCase());
+  const changedStems = new Set(
+    coupling.changedSourceFiles.map((f) => getModuleStem(f.path).toLowerCase()),
+  );
+  const changedPathsLower = coupling.changedSourceFiles.map((f) =>
+    normalizePosix(f.path).toLowerCase(),
+  );
   const suspiciousFsRead = ast.fsReadSignals.find((sig) =>
     sig.pathLiterals.some((lit) => {
       const normLit = normalizePosix(lit).toLowerCase();
-      if (changedPathsLower.some((cp) => normLit.endsWith(cp) || cp.endsWith(normLit.replace(/^(?:\.\.?\/)+/, '')))) {
+      if (
+        changedPathsLower.some(
+          (cp) => normLit.endsWith(cp) || cp.endsWith(normLit.replace(/^(?:\.\.?\/)+/, '')),
+        )
+      ) {
         return true;
       }
       if (SOURCE_FILE_EXT_RE.test(normLit)) {
@@ -494,7 +502,7 @@ export function evaluateRubFake(input: EvaluateRubFakeInput): RubFakeVerdict {
   // RF_DOWNRANK_WALL_CLOCK_OR_RANDOM (-0.15)
   const unstubbedTimerOrRandom =
     !ast.hasFakeTimers && !ast.hasClockOrRandomStub
-      ? ast.wallClockOrRandomCalls[0] ?? ast.timerCalls[0]
+      ? (ast.wallClockOrRandomCalls[0] ?? ast.timerCalls[0])
       : undefined;
   const unstubbedEnv = !ast.hasEnvStub ? ast.envReads[0] : undefined;
   if (!killedByTimingAssertion && (unstubbedTimerOrRandom || unstubbedEnv)) {
@@ -527,7 +535,11 @@ export function evaluateRubFake(input: EvaluateRubFakeInput): RubFakeVerdict {
   // ==================== C. BOOST RULES ====================
 
   // RF_BOOST_SUT_CRASH_IN_CHANGED_HUNK (+0.30) / RF_BOOST_SUT_CRASH_IN_CHANGED_FILE (+0.15)
-  if (headOutcome === 'SUT_RUNTIME_CRASH' && !hasTypeEscapeHatch && ast.nullishUnsafeCasts.length === 0) {
+  if (
+    headOutcome === 'SUT_RUNTIME_CRASH' &&
+    !hasTypeEscapeHatch &&
+    ast.nullishUnsafeCasts.length === 0
+  ) {
     if (topFrameInChangedHunk) {
       findings.push(
         makeFinding({
@@ -593,7 +605,8 @@ export function evaluateRubFake(input: EvaluateRubFakeInput): RubFakeVerdict {
 
   // Deterministic ordering: KILL -> DOWNRANK -> BOOST, then ruleId
   findings.sort(
-    (a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity] || a.ruleId.localeCompare(b.ruleId),
+    (a, b) =>
+      SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity] || a.ruleId.localeCompare(b.ruleId),
   );
 
   const scoreDelta = round4(findings.reduce((acc, f) => acc + f.weight, 0));

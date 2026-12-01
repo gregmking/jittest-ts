@@ -153,7 +153,9 @@ export function buildGenerationPrompt(input: BuildGenerationPromptInput): BuiltP
 
   const importLines =
     importHints.length > 0
-      ? importHints.map((h) => `- ${h.sourcePath} => import { ... } from '${h.importSpecifier}';`).join('\n')
+      ? importHints
+          .map((h) => `- ${h.sourcePath} => import { ... } from '${h.importSpecifier}';`)
+          .join('\n')
       : '(use package barrel import)';
 
   const systemPrompt =
@@ -188,10 +190,14 @@ export function buildGenerationPrompt(input: BuildGenerationPromptInput): BuiltP
     }
   }
 
-  sections.push(`## Precomputed Import Paths (from __ephemeral_catch__/<id>.test.ts)\n${importLines}`);
+  sections.push(
+    `## Precomputed Import Paths (from __ephemeral_catch__/<id>.test.ts)\n${importLines}`,
+  );
   sections.push(`## Changed Symbols\n${formatSymbols(diffContext)}`);
   sections.push(`## Changed Source Diff Hunks\n${formatDiffHunks(diffContext)}`);
-  sections.push(`## Referenced TypeScript Types\n\`\`\`ts\n${formatReferencedTypes(diffContext)}\n\`\`\``);
+  sections.push(
+    `## Referenced TypeScript Types\n\`\`\`ts\n${formatReferencedTypes(diffContext)}\n\`\`\``,
+  );
   sections.push(`## Nearby Existing Test Idioms\n${formatRelatedTests(diffContext)}`);
 
   return {

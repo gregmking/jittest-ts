@@ -63,7 +63,10 @@ function createStrategyGenerator(strategy: GenerationStrategy): CandidateGenerat
         jsonMode: true,
       });
 
-      const drafts = parseGeneratedCandidatesResponse(response.content).slice(0, input.maxCandidates);
+      const drafts = parseGeneratedCandidatesResponse(response.content).slice(
+        0,
+        input.maxCandidates,
+      );
       const now = new Date().toISOString();
       const prefix = input.idPrefix ?? strategy;
 

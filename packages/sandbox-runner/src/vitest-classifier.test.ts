@@ -151,7 +151,9 @@ describe('classifyVitestExecution', () => {
               {
                 title: 'checks',
                 status: 'failed',
-                failureMessages: ['AssertionError: expected 1 to be 2\n    at __ephemeral_catch__/c1.test.ts:2:15'],
+                failureMessages: [
+                  'AssertionError: expected 1 to be 2\n    at __ephemeral_catch__/c1.test.ts:2:15',
+                ],
               },
             ],
           },

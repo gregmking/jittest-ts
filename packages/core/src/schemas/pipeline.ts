@@ -1,11 +1,7 @@
 import { z } from 'zod';
 import { DiffContextBundleSchema } from './diff-context.js';
 import { CandidateVerificationReceiptSchema } from './receipt.js';
-import {
-  RubFakeActionSchema,
-  RubFakeRuleIdSchema,
-  RubFakeVerdictSchema,
-} from './rubfake.js';
+import { RubFakeActionSchema, RubFakeRuleIdSchema, RubFakeVerdictSchema } from './rubfake.js';
 
 export const GenerationStrategySchema = z.enum(['dodgy-diff', 'intent-aware']);
 export type GenerationStrategy = z.infer<typeof GenerationStrategySchema>;
@@ -53,11 +49,7 @@ export const JudgeVoteSchema = z.object({
 });
 export type JudgeVote = z.infer<typeof JudgeVoteSchema>;
 
-export const AssessorDecisionSchema = z.enum([
-  'SURFACE_CATCH',
-  'BORDERLINE_REVIEW',
-  'SUPPRESS',
-]);
+export const AssessorDecisionSchema = z.enum(['SURFACE_CATCH', 'BORDERLINE_REVIEW', 'SUPPRESS']);
 export type AssessorDecision = z.infer<typeof AssessorDecisionSchema>;
 
 export const EnsembleStatusSchema = z.enum([

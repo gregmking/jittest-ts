@@ -52,12 +52,9 @@ describe('extractDiffContext (integration on real git repo)', () => {
     await writeFixtureFile(
       repo,
       'packages/billing/src/types.ts',
-      [
-        'export interface DiscountPolicy {',
-        '  percent: number;',
-        '  maxCents?: number;',
-        '}',
-      ].join('\n'),
+      ['export interface DiscountPolicy {', '  percent: number;', '  maxCents?: number;', '}'].join(
+        '\n',
+      ),
     );
     await writeFixtureFile(
       repo,
@@ -214,7 +211,11 @@ describe('extractDiffContext (integration on real git repo)', () => {
     const repo = await initTempGitRepo();
 
     await writeFixtureFile(repo, 'pnpm-lock.yaml', 'lockfileVersion: 9.0\n');
-    await writeFixtureFile(repo, 'package.json', JSON.stringify({ name: 'hist-repo', type: 'module' }));
+    await writeFixtureFile(
+      repo,
+      'package.json',
+      JSON.stringify({ name: 'hist-repo', type: 'module' }),
+    );
     await writeFixtureFile(
       repo,
       'src/model.ts',
@@ -276,7 +277,11 @@ describe('extractDiffContext (integration on real git repo)', () => {
   it('resolves extensionless Vite/Bundler cross-file return types and populates baseSourceExcerpt', async () => {
     const repo = await initTempGitRepo();
 
-    await writeFixtureFile(repo, 'package.json', JSON.stringify({ name: 'bundler-repo', type: 'module' }));
+    await writeFixtureFile(
+      repo,
+      'package.json',
+      JSON.stringify({ name: 'bundler-repo', type: 'module' }),
+    );
     await writeFixtureFile(
       repo,
       'src/errors.ts',

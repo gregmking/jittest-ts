@@ -93,7 +93,8 @@ export const ChangedSymbolSchema = z
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ['eligibleForCatchingTest'],
-          message: 'An added symbol does not exist on base and cannot be directly eligibleForCatchingTest',
+          message:
+            'An added symbol does not exist on base and cannot be directly eligibleForCatchingTest',
         });
       }
       if (sym.baseRange !== undefined) {
@@ -109,7 +110,8 @@ export const ChangedSymbolSchema = z
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ['eligibleForCatchingTest'],
-          message: 'A removed symbol does not exist on head and cannot be directly eligibleForCatchingTest',
+          message:
+            'A removed symbol does not exist on head and cannot be directly eligibleForCatchingTest',
         });
       }
       if (sym.headRange !== undefined) {

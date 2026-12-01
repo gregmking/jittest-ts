@@ -35,7 +35,10 @@ export async function verifyCandidate(
     ? `${options.prepared.packageRelativeDir}/${EPHEMERAL_TEST_DIR}/${safeId}.test.ts`
     : `${EPHEMERAL_TEST_DIR}/${safeId}.test.ts`;
 
-  const runOnce = (revision: 'base' | 'head', runIndex: number): Promise<RevisionExecutionReceipt> =>
+  const runOnce = (
+    revision: 'base' | 'head',
+    runIndex: number,
+  ): Promise<RevisionExecutionReceipt> =>
     options.backend.runCandidate({
       prepared: options.prepared,
       revision,
@@ -71,10 +74,7 @@ export async function verifyCandidate(
         headRuns.push(hRun);
 
         // Early stop on flake or sandbox violation during confirmation
-        if (
-          bRun.outcome !== 'PASS' ||
-          hRun.outcome !== headRun1.outcome
-        ) {
+        if (bRun.outcome !== 'PASS' || hRun.outcome !== headRun1.outcome) {
           break;
         }
       }

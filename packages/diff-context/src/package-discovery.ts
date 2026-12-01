@@ -109,7 +109,8 @@ export async function discoverOwningPackages(
       input.repoFiles,
     );
 
-    const rootDir = relDir === '' ? path.resolve(input.repoRoot) : path.resolve(input.repoRoot, relDir);
+    const rootDir =
+      relDir === '' ? path.resolve(input.repoRoot) : path.resolve(input.repoRoot, relDir);
     results.push({
       ...(pkgName !== undefined ? { name: pkgName } : {}),
       rootDir,

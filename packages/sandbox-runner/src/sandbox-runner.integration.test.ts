@@ -369,6 +369,8 @@ describe('LocalWorktreeBackend + verifyCandidate (end-to-end Vitest & adversaria
     expect(listAfter).not.toContain(ephemeralPrepared.runId);
 
     // Caller's vitest binary inside node_modules must still exist untouched
-    await expect(fs.stat(path.join(WORKSPACE_NODE_MODULES, 'vitest', 'vitest.mjs'))).resolves.toBeDefined();
+    await expect(
+      fs.stat(path.join(WORKSPACE_NODE_MODULES, 'vitest', 'vitest.mjs')),
+    ).resolves.toBeDefined();
   }, 30_000);
 });

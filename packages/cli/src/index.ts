@@ -163,6 +163,10 @@ function formatPrReportSummary(report: PrVerificationReport): string {
   return `${lines.join('\n')}\n`;
 }
 
+function isGenerationStrategyMode(value: string): value is GenerationStrategyMode {
+  return value === 'dodgy-diff' || value === 'intent-aware' || value === 'both';
+}
+
 async function writeOutFile(outPath: string, payload: unknown): Promise<void> {
   const abs = path.resolve(outPath);
   await fs.mkdir(path.dirname(abs), { recursive: true });
@@ -221,12 +225,8 @@ export async function runCli(
         return 1;
       }
 
-      const strategyMode = values.strategy as GenerationStrategyMode;
-      if (
-        strategyMode !== 'dodgy-diff' &&
-        strategyMode !== 'intent-aware' &&
-        strategyMode !== 'both'
-      ) {
+      const strategyMode = values.strategy;
+      if (!isGenerationStrategyMode(strategyMode)) {
         io.stderr(
           `Error: invalid --strategy "${values.strategy}". Expected dodgy-diff, intent-aware, or both.\n`,
         );

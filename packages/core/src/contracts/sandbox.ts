@@ -138,10 +138,7 @@ export function computeWeakCatchVerdict(
   const headOutcome = headRuns[0]!.outcome;
 
   // 4. Collection / setup / test-body crashes invalidate the candidate.
-  if (
-    baseOutcome === 'COLLECTION_OR_SETUP_ERROR' ||
-    headOutcome === 'COLLECTION_OR_SETUP_ERROR'
-  ) {
+  if (baseOutcome === 'COLLECTION_OR_SETUP_ERROR' || headOutcome === 'COLLECTION_OR_SETUP_ERROR') {
     return {
       verdict: 'INVALID_CANDIDATE',
       reason: `Candidate failed collection, compilation, or test-body setup (base: ${baseOutcome}, head: ${headOutcome}).`,

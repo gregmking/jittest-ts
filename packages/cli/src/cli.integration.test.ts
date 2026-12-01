@@ -56,7 +56,11 @@ describe('@jittest-ts/cli', () => {
     await runGit(repoDir, ['config', 'user.email', 'test@example.com']);
 
     await writeFixture(repoDir, 'pnpm-lock.yaml', 'lockfileVersion: 9.0\n');
-    await writeFixture(repoDir, 'package.json', JSON.stringify({ name: 'cli-sut', type: 'module' }));
+    await writeFixture(
+      repoDir,
+      'package.json',
+      JSON.stringify({ name: 'cli-sut', type: 'module' }),
+    );
     await writeFixture(
       repoDir,
       'src/clamp.ts',
@@ -220,9 +224,7 @@ describe('@jittest-ts/cli', () => {
       expect(verdict.findings.map((f) => f.ruleId)).toContain(
         'RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION',
       );
-      expect(verdict.findings.map((f) => f.ruleId)).toContain(
-        'RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT',
-      );
+      expect(verdict.findings.map((f) => f.ruleId)).toContain('RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT');
 
       // Verify missing-required-args returns exit code 1
       const errCap = makeCaptureIo();
@@ -236,7 +238,9 @@ describe('@jittest-ts/cli', () => {
   it('validates provider:model specs cleanly in createLlmClientFromSpec', () => {
     expect(() => createLlmClientFromSpec('badspec', {})).toThrow(/Expected "<provider>:<model>"/);
     expect(() => createLlmClientFromSpec('openai:gpt-5', {})).toThrow(/OPENAI_API_KEY/);
-    expect(() => createLlmClientFromSpec('anthropic:claude-sonnet', {})).toThrow(/ANTHROPIC_API_KEY/);
+    expect(() => createLlmClientFromSpec('anthropic:claude-sonnet', {})).toThrow(
+      /ANTHROPIC_API_KEY/,
+    );
     expect(() => createLlmClientFromSpec('gemini:gemini-2.5-pro', {})).toThrow(/GEMINI_API_KEY/);
 
     const oai = createLlmClientFromSpec('openai:gpt-5', { OPENAI_API_KEY: 'sk-test' });

@@ -77,7 +77,8 @@ function makeItem(
 ): CandidatePipelineItem {
   const rubFakeAction = overrides.rubFakeAction ?? 'BOOST';
   const rubFakePrior =
-    overrides.rubFakePrior ?? (rubFakeAction === 'KILL' ? 0 : rubFakeAction === 'BOOST' ? 0.8 : 0.5);
+    overrides.rubFakePrior ??
+    (rubFakeAction === 'KILL' ? 0 : rubFakeAction === 'BOOST' ? 0.8 : 0.5);
   const headOutcome = overrides.headOutcome ?? 'ASSERTION_FAILURE';
 
   const candidate: GeneratedCandidate = {
@@ -387,7 +388,9 @@ describe('@jittest-ts/assessor', () => {
     const ablateRes = await assessCandidate({
       ...ablateItem,
       diffContext: makeDiffContext(),
-      judges: [makeStaticJudge('openai:j1', { label: 'TRUE_REGRESSION', regressionProbability: 0.8 })],
+      judges: [
+        makeStaticJudge('openai:j1', { label: 'TRUE_REGRESSION', regressionProbability: 0.8 }),
+      ],
       config: { rubFakeWeight: 0 },
     });
     expect(ablateRes.assessment.finalScore).toBe(0.8);

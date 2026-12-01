@@ -32,9 +32,7 @@ const ALLOWED_ENV_KEYS = new Set([
  * Produces a minimal, credential-free environment allowlist for executing
  * untrusted candidate tests inside Vitest child processes (ADR-002).
  */
-export function buildSanitizedEnv(
-  sourceEnv: NodeJS.ProcessEnv = process.env,
-): NodeJS.ProcessEnv {
+export function buildSanitizedEnv(sourceEnv: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
   const sanitized: NodeJS.ProcessEnv = {
     NODE_ENV: 'test',
     CI: 'true',

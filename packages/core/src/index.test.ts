@@ -45,7 +45,11 @@ function makeReceipt(
 describe('computeWeakCatchVerdict', () => {
   it('classifies consistent base=PASS and head=ASSERTION_FAILURE as VERIFIED_WEAK_CATCH', () => {
     const res = computeWeakCatchVerdict(
-      [makeReceipt('base', 'PASS', 1), makeReceipt('base', 'PASS', 2), makeReceipt('base', 'PASS', 3)],
+      [
+        makeReceipt('base', 'PASS', 1),
+        makeReceipt('base', 'PASS', 2),
+        makeReceipt('base', 'PASS', 3),
+      ],
       [
         makeReceipt('head', 'ASSERTION_FAILURE', 1),
         makeReceipt('head', 'ASSERTION_FAILURE', 2),
@@ -91,10 +95,16 @@ describe('computeWeakCatchVerdict', () => {
   });
 
   it('supports short-circuiting headRuns when base fails or violates sandbox', () => {
-    const failedBase = computeWeakCatchVerdict([makeReceipt('base', 'COLLECTION_OR_SETUP_ERROR', 1)], []);
+    const failedBase = computeWeakCatchVerdict(
+      [makeReceipt('base', 'COLLECTION_OR_SETUP_ERROR', 1)],
+      [],
+    );
     expect(failedBase.verdict).toBe('INVALID_CANDIDATE');
 
-    const assertionBase = computeWeakCatchVerdict([makeReceipt('base', 'ASSERTION_FAILURE', 1)], []);
+    const assertionBase = computeWeakCatchVerdict(
+      [makeReceipt('base', 'ASSERTION_FAILURE', 1)],
+      [],
+    );
     expect(assertionBase.verdict).toBe('INVALID_CANDIDATE');
 
     const sandboxBase = computeWeakCatchVerdict([makeReceipt('base', 'SANDBOX_VIOLATION', 1)], []);
@@ -633,7 +643,9 @@ describe('LlmClient adapters', () => {
       defaultModel: 'gemini-test',
       fetchImpl: async (input, init) => {
         gemUrl = String(input);
-        gemApiKeyHeader = String((init?.headers as Record<string, string> | undefined)?.['x-goog-api-key'] ?? '');
+        gemApiKeyHeader = String(
+          (init?.headers as Record<string, string> | undefined)?.['x-goog-api-key'] ?? '',
+        );
         return new Response(
           JSON.stringify({
             candidates: [
@@ -668,7 +680,9 @@ describe('LlmClient adapters', () => {
     });
     await expect(
       abortClient.complete({ model: 'deepseek-test', systemPrompt: 's', userPrompt: 'u' }),
-    ).rejects.toThrow(/\[openrouter:deepseek-test\] LLM request failed after \d+ms: The operation was aborted/);
+    ).rejects.toThrow(
+      /\[openrouter:deepseek-test\] LLM request failed after \d+ms: The operation was aborted/,
+    );
 
     // Body-read timeout (after 200 OK headers) must also be wrapped with provider + model context
     const bodyAbortClient = new OpenAiCompatibleLlmClient({
@@ -687,7 +701,9 @@ describe('LlmClient adapters', () => {
     });
     await expect(
       bodyAbortClient.complete({ model: 'deepseek-test', systemPrompt: 's', userPrompt: 'u' }),
-    ).rejects.toThrow(/\[openrouter:deepseek-test\] LLM request failed after \d+ms: The operation was aborted/);
+    ).rejects.toThrow(
+      /\[openrouter:deepseek-test\] LLM request failed after \d+ms: The operation was aborted/,
+    );
 
     // supportsJsonMode: false omits response_format and extraBody merges custom fields
     let capturedBody = '';
@@ -726,12 +742,12 @@ describe('LlmClient adapters', () => {
     expect(mock.calls).toHaveLength(1);
 
     const replay = new ReplayLlmClient(['first', 'second']);
-    expect((await replay.complete({ model: 'r', systemPrompt: 's', userPrompt: '1' })).content).toBe(
-      'first',
-    );
-    expect((await replay.complete({ model: 'r', systemPrompt: 's', userPrompt: '2' })).content).toBe(
-      'second',
-    );
+    expect(
+      (await replay.complete({ model: 'r', systemPrompt: 's', userPrompt: '1' })).content,
+    ).toBe('first');
+    expect(
+      (await replay.complete({ model: 'r', systemPrompt: 's', userPrompt: '2' })).content,
+    ).toBe('second');
     await expect(
       replay.complete({ model: 'r', systemPrompt: 's', userPrompt: '3' }),
     ).rejects.toThrow(/Exhausted all 2 recorded LLM responses/);

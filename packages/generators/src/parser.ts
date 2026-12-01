@@ -22,11 +22,11 @@ export interface ParsedCandidateDraft {
 function stripOuterJsonFence(raw: string): string {
   const trimmed = raw.trim();
   const taggedJsonFence = /```json\s*\r?\n([\s\S]*?)\r?\n```/i.exec(trimmed);
-  if (taggedJsonFence && taggedJsonFence[1]) {
+  if (taggedJsonFence?.[1]) {
     return taggedJsonFence[1].trim();
   }
   const fenced = /^```(?:json)?\s*\r?\n([\s\S]*?)\r?\n```\s*$/i.exec(trimmed);
-  if (fenced && fenced[1]) {
+  if (fenced?.[1]) {
     return fenced[1].trim();
   }
   const firstBrace = trimmed.indexOf('{');

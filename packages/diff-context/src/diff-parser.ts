@@ -56,10 +56,7 @@ export function classifyFileCategory(posixPath: string): FileCategory {
 function unquoteGitPath(rawPath: string): string {
   const trimmed = rawPath.trim();
   if (trimmed.startsWith('"') && trimmed.endsWith('"')) {
-    return trimmed
-      .slice(1, -1)
-      .replaceAll('\\"', '"')
-      .replaceAll('\\\\', '\\');
+    return trimmed.slice(1, -1).replaceAll('\\"', '"').replaceAll('\\\\', '\\');
   }
   return trimmed;
 }
@@ -111,7 +108,7 @@ export function parseUnifiedDiff(diffText: string): ChangedFile[] {
 
       // Match both unquoted and quoted paths in `diff --git a/... b/...`
       const match = /^diff --git ("[^"]+"|\S+) ("[^"]+"|\S+)$/.exec(line);
-      if (!match || !match[1] || !match[2]) {
+      if (!match?.[1] || !match[2]) {
         continue;
       }
       current = {

@@ -117,7 +117,7 @@ function extractSymbolsFromSourceFile(
       });
 
       for (const member of stmt.members) {
-        if (ts.isMethodDeclaration(member) && member.name) {
+        if (ts.isMethodDeclaration(member)) {
           const mName = member.name.getText(sourceFile);
           symbols.push({
             name: mName,
@@ -128,7 +128,7 @@ function extractSymbolsFromSourceFile(
             range: getLineRange(sourceFile, member),
             node: member,
           });
-        } else if (ts.isGetAccessorDeclaration(member) && member.name) {
+        } else if (ts.isGetAccessorDeclaration(member)) {
           const gName = member.name.getText(sourceFile);
           symbols.push({
             name: gName,
@@ -139,7 +139,7 @@ function extractSymbolsFromSourceFile(
             range: getLineRange(sourceFile, member),
             node: member,
           });
-        } else if (ts.isSetAccessorDeclaration(member) && member.name) {
+        } else if (ts.isSetAccessorDeclaration(member)) {
           const sName = member.name.getText(sourceFile);
           symbols.push({
             name: sName,
@@ -313,7 +313,8 @@ function collectReferencedTypes(
         seen.add(key);
 
         const rawText = decl.getText(sf).trim();
-        const declarationText = rawText.length > 1200 ? `${rawText.slice(0, 1200)}\n// ...truncated` : rawText;
+        const declarationText =
+          rawText.length > 1200 ? `${rawText.slice(0, 1200)}\n// ...truncated` : rawText;
         snippets.push({
           name,
           filePath: relFile,
@@ -557,9 +558,9 @@ export async function findRelatedTestFiles(
     if (!content) continue;
 
     const importsTargetModule = [...targetStems].some((stem) =>
-      new RegExp(`from\\s+['"][^'"]*/?${stem.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\.[cm]?js)?['"]`).test(
-        content,
-      ),
+      new RegExp(
+        `from\\s+['"][^'"]*/?${stem.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\.[cm]?js)?['"]`,
+      ).test(content),
     );
     const lines = content.split(/\r?\n/);
     const excerpt = lines.slice(0, maxExcerptLines).join('\n');

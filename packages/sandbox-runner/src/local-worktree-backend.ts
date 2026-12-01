@@ -63,7 +63,9 @@ async function hashFileIfExists(filePath: string): Promise<string | null> {
   }
 }
 
-async function detectPackageManagerInDir(dir: string): Promise<{ pm: PackageManager; lockfile?: string }> {
+async function detectPackageManagerInDir(
+  dir: string,
+): Promise<{ pm: PackageManager; lockfile?: string }> {
   for (const cand of LOCKFILE_CANDIDATES) {
     if (await pathExists(path.join(dir, cand.file))) {
       return { pm: cand.pm, lockfile: cand.file };
@@ -106,7 +108,10 @@ async function unlinkIfSymlink(targetNm: string): Promise<void> {
   }
 }
 
-async function resolveVitestEntrypoint(pkgDir: string, worktreeRoot: string): Promise<string | null> {
+async function resolveVitestEntrypoint(
+  pkgDir: string,
+  worktreeRoot: string,
+): Promise<string | null> {
   const candidates = [
     path.join(pkgDir, 'node_modules', 'vitest', 'vitest.mjs'),
     path.join(worktreeRoot, 'node_modules', 'vitest', 'vitest.mjs'),
@@ -204,7 +209,9 @@ async function runFrozenInstall(worktreeDir: string, pm: PackageManager): Promis
 
   const cmd = pm === 'yarn' ? (isWin ? 'yarn.cmd' : 'yarn') : isWin ? 'npm.cmd' : 'npm';
   const args =
-    pm === 'yarn' ? ['install', '--frozen-lockfile', '--ignore-scripts'] : ['ci', '--ignore-scripts'];
+    pm === 'yarn'
+      ? ['install', '--frozen-lockfile', '--ignore-scripts']
+      : ['ci', '--ignore-scripts'];
 
   await execPackageManager(cmd, args, worktreeDir, installEnv);
 }
@@ -259,8 +266,8 @@ async function spawnVitestWithTimeout(
     const stderrChunks: Buffer[] = [];
     let timedOut = false;
 
-    child.stdout?.on('data', (chunk: Buffer) => stdoutChunks.push(chunk));
-    child.stderr?.on('data', (chunk: Buffer) => stderrChunks.push(chunk));
+    child.stdout.on('data', (chunk: Buffer) => stdoutChunks.push(chunk));
+    child.stderr.on('data', (chunk: Buffer) => stderrChunks.push(chunk));
 
     const timer = setTimeout(() => {
       timedOut = true;
@@ -373,7 +380,11 @@ export class LocalWorktreeBackend implements SandboxBackend {
         packageRelativeDir: relPkg,
         packageManager: pm,
         ...(vitestConfigPath !== undefined
-          ? { vitestConfigPath: path.relative(headWorktreeDir, vitestConfigPath).replaceAll('\\', '/') }
+          ? {
+              vitestConfigPath: path
+                .relative(headWorktreeDir, vitestConfigPath)
+                .replaceAll('\\', '/'),
+            }
           : {}),
         lockfileChanged,
         installStrategy,
@@ -381,7 +392,13 @@ export class LocalWorktreeBackend implements SandboxBackend {
       };
     } catch (err) {
       // Ensure partial worktrees are cleaned up if prepare fails midway
-      await this.cleanupPartial(repoRoot, baseWorktreeDir, headWorktreeDir, tempRunDir, req.packageRelativeDir);
+      await this.cleanupPartial(
+        repoRoot,
+        baseWorktreeDir,
+        headWorktreeDir,
+        tempRunDir,
+        req.packageRelativeDir,
+      );
       throw err;
     }
   }

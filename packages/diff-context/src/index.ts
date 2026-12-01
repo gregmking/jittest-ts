@@ -12,8 +12,8 @@ import {
   listFilesAtRevision,
   resolveCommitSha,
 } from './git.js';
-import { classifyFileCategory, isLockfilePath, parseUnifiedDiff } from './diff-parser.js';
-import { detectPackageManager, discoverOwningPackages } from './package-discovery.js';
+import { isLockfilePath, parseUnifiedDiff } from './diff-parser.js';
+import { discoverOwningPackages } from './package-discovery.js';
 import { analyzeTypeScriptDiff, findRelatedTestFiles } from './ts-analyzer.js';
 
 export { classifyFileCategory, isLockfilePath, parseUnifiedDiff } from './diff-parser.js';
@@ -60,7 +60,8 @@ export async function extractDiffContext(
 
   const changedFiles = parseUnifiedDiff(rawDiff);
   const lockfileChanged = changedFiles.some(
-    (f) => isLockfilePath(f.path) || (f.previousPath !== undefined && isLockfilePath(f.previousPath)),
+    (f) =>
+      isLockfilePath(f.path) || (f.previousPath !== undefined && isLockfilePath(f.previousPath)),
   );
 
   const headRepoFiles = new Set(headRepoFileList);
@@ -83,10 +84,15 @@ export async function extractDiffContext(
 
   await Promise.all(
     changedSourceFiles.map(async (file) => {
-      const baseRel = file.status === 'renamed' && file.previousPath ? file.previousPath : file.path;
+      const baseRel =
+        file.status === 'renamed' && file.previousPath ? file.previousPath : file.path;
       const [baseContent, headContent] = await Promise.all([
-        file.status === 'added' ? Promise.resolve(undefined) : getFileAtRevision(repoRoot, baseSha, baseRel),
-        file.status === 'deleted' ? Promise.resolve(undefined) : getFileAtRevision(repoRoot, headSha, file.path),
+        file.status === 'added'
+          ? Promise.resolve(undefined)
+          : getFileAtRevision(repoRoot, baseSha, baseRel),
+        file.status === 'deleted'
+          ? Promise.resolve(undefined)
+          : getFileAtRevision(repoRoot, headSha, file.path),
       ]);
       if (baseContent !== undefined) baseFiles.set(baseRel, baseContent);
       if (headContent !== undefined) headFiles.set(file.path, headContent);

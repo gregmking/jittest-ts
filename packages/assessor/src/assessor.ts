@@ -179,9 +179,7 @@ async function runSingleJudge(
 /**
  * Runs the calibrated multi-model judge ensemble on a single candidate (ADR-007).
  */
-export async function assessCandidate(
-  input: AssessCandidateInput,
-): Promise<AssessCandidateResult> {
+export async function assessCandidate(input: AssessCandidateInput): Promise<AssessCandidateResult> {
   const { candidate, receipt, rubFake, diffContext, judges } = input;
   const rubFakeWeight = clamp01(input.config?.rubFakeWeight ?? 0.25);
   const disagreementPenalty = clamp01(input.config?.disagreementPenalty ?? 0.15);
@@ -297,7 +295,9 @@ export async function assessCandidate(
 
   const penalty = disagreementPenalty * Math.max(0, voteSpread - disagreementThreshold);
   const finalScore = clamp01(
-    round4((1 - rubFakeWeight) * meanJudgeProbability + rubFakeWeight * rubFake.priorScore - penalty),
+    round4(
+      (1 - rubFakeWeight) * meanJudgeProbability + rubFakeWeight * rubFake.priorScore - penalty,
+    ),
   );
 
   const decision = decideFromScore(
@@ -349,7 +349,9 @@ export interface AssessAndRankResult {
 function dedupKeyForCatch(item: CandidatePipelineItem): string {
   const primaryFile = item.rubFake.metrics.matchedChangedFiles[0] ?? 'unknown-file';
   const primarySymbol =
-    item.candidate.targetSymbol ?? item.rubFake.metrics.targetedChangedSymbols[0] ?? 'unknown-symbol';
+    item.candidate.targetSymbol ??
+    item.rubFake.metrics.targetedChangedSymbols[0] ??
+    'unknown-symbol';
   const headOutcome = item.receipt.headRuns[0]?.outcome ?? 'NONE';
   return `${primaryFile}::${primarySymbol}::${headOutcome}`;
 }

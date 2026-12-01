@@ -122,9 +122,7 @@ export class OpenAiCompatibleLlmClient implements LlmClient {
 
       if (!res.ok) {
         const errText = await res.text().catch(() => '');
-        throw new Error(
-          `HTTP ${res.status} from /chat/completions: ${errText.slice(0, 400)}`,
-        );
+        throw new Error(`HTTP ${res.status} from /chat/completions: ${errText.slice(0, 400)}`);
       }
 
       data = (await res.json()) as typeof data;
@@ -142,7 +140,7 @@ export class OpenAiCompatibleLlmClient implements LlmClient {
     }
 
     const usage =
-      data.usage?.prompt_tokens !== undefined && data.usage?.completion_tokens !== undefined
+      data.usage?.prompt_tokens !== undefined && data.usage.completion_tokens !== undefined
         ? {
             inputTokens: data.usage.prompt_tokens,
             outputTokens: data.usage.completion_tokens,
@@ -238,7 +236,7 @@ export class AnthropicLlmClient implements LlmClient {
     }
 
     const usage =
-      data.usage?.input_tokens !== undefined && data.usage?.output_tokens !== undefined
+      data.usage?.input_tokens !== undefined && data.usage.output_tokens !== undefined
         ? {
             inputTokens: data.usage.input_tokens,
             outputTokens: data.usage.output_tokens,
@@ -278,9 +276,10 @@ export class GeminiLlmClient implements LlmClient {
   constructor(options: GeminiClientOptions) {
     this.defaultModel = options.defaultModel;
     this.apiKey = options.apiKey;
-    this.baseUrl = (
-      options.baseUrl ?? 'https://generativelanguage.googleapis.com/v1beta'
-    ).replace(/\/+$/, '');
+    this.baseUrl = (options.baseUrl ?? 'https://generativelanguage.googleapis.com/v1beta').replace(
+      /\/+$/,
+      '',
+    );
     this.defaultTimeoutMs = options.defaultTimeoutMs ?? DEFAULT_LLM_TIMEOUT_MS;
     this.fetchImpl = options.fetchImpl ?? fetch;
   }
@@ -340,7 +339,7 @@ export class GeminiLlmClient implements LlmClient {
 
     const usage =
       data.usageMetadata?.promptTokenCount !== undefined &&
-      data.usageMetadata?.candidatesTokenCount !== undefined
+      data.usageMetadata.candidatesTokenCount !== undefined
         ? {
             inputTokens: data.usageMetadata.promptTokenCount,
             outputTokens: data.usageMetadata.candidatesTokenCount,
@@ -372,10 +371,7 @@ export class MockLlmClient implements LlmClient {
   readonly calls: LlmCompletionRequest[] = [];
   private readonly handler: MockLlmHandler;
 
-  constructor(
-    handler: MockLlmHandler,
-    options: { provider?: string; defaultModel?: string } = {},
-  ) {
+  constructor(handler: MockLlmHandler, options: { provider?: string; defaultModel?: string } = {}) {
     this.handler = handler;
     this.provider = options.provider ?? 'mock';
     this.defaultModel = options.defaultModel ?? 'mock-model-v1';
@@ -421,24 +417,26 @@ export class ReplayLlmClient implements LlmClient {
     this.defaultModel = options.defaultModel ?? 'replay-model-v1';
   }
 
-  async complete(request: LlmCompletionRequest): Promise<LlmCompletionResponse> {
+  complete(request: LlmCompletionRequest): Promise<LlmCompletionResponse> {
     this.calls.push(request);
     if (this.cursor >= this.responses.length) {
-      throw new Error(
-        `[replay] Exhausted all ${this.responses.length} recorded LLM responses at call #${this.cursor + 1}.`,
+      return Promise.reject(
+        new Error(
+          `[replay] Exhausted all ${this.responses.length} recorded LLM responses at call #${this.cursor + 1}.`,
+        ),
       );
     }
     const item = this.responses[this.cursor++]!;
     if (typeof item === 'string') {
-      return {
+      return Promise.resolve({
         provider: this.provider,
         model: request.model || this.defaultModel,
         content: item,
         usage: { inputTokens: 100, outputTokens: 50 },
         latencyMs: 1,
         finishReason: 'stop',
-      };
+      });
     }
-    return item;
+    return Promise.resolve(item);
   }
 }

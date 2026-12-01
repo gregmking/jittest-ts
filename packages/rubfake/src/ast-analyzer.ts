@@ -144,7 +144,13 @@ const EQUALITY_MATCHERS = new Set([
 ]);
 
 const FS_MODULE_SPECIFIERS = new Set(['fs', 'node:fs', 'fs/promises', 'node:fs/promises']);
-const TEST_FRAMEWORK_SPECIFIERS = new Set(['vitest', 'node:test', 'node:assert', 'node:assert/strict', 'assert']);
+const TEST_FRAMEWORK_SPECIFIERS = new Set([
+  'vitest',
+  'node:test',
+  'node:assert',
+  'node:assert/strict',
+  'assert',
+]);
 
 function getLine(sf: ts.SourceFile, node: ts.Node): number {
   return sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
@@ -269,7 +275,9 @@ function isAlwaysTrueLiteralMatcher(
   return false;
 }
 
-function extractCalleeChain(expr: ts.Expression): { rootName: string; properties: string[] } | null {
+function extractCalleeChain(
+  expr: ts.Expression,
+): { rootName: string; properties: string[] } | null {
   const props: string[] = [];
   let cur: ts.Expression = unwrapParens(expr);
   while (true) {
@@ -369,7 +377,12 @@ function scanTsDirectiveComments(
   sf: ts.SourceFile,
 ): { directive: string; line: number; isNocheck: boolean }[] {
   const results: { directive: string; line: number; isNocheck: boolean }[] = [];
-  const scanner = ts.createScanner(ts.ScriptTarget.ES2024, false, ts.LanguageVariant.Standard, code);
+  const scanner = ts.createScanner(
+    ts.ScriptTarget.ES2024,
+    false,
+    ts.LanguageVariant.Standard,
+    code,
+  );
 
   while (true) {
     const token = scanner.scan();
@@ -380,10 +393,10 @@ function scanTsDirectiveComments(
     ) {
       const text = scanner.getTokenText();
       const match = /@(ts-ignore|ts-expect-error|ts-nocheck)\b/.exec(text);
-      if (match && match[1]) {
+      if (match?.[1]) {
         results.push({
           directive: `@${match[1]}`,
-          line: getLineFromPos(sf, scanner.getTokenPos()),
+          line: getLineFromPos(sf, scanner.getTokenStart()),
           isNocheck: match[1] === 'ts-nocheck',
         });
       }
@@ -485,7 +498,7 @@ export function analyzeCandidateAst(candidateCode: string): AstAnalysisResult {
     let namespaceLocal: string | undefined;
 
     const clause = stmt.importClause;
-    if (clause && !clause.isTypeOnly) {
+    if (clause && clause.phaseModifier !== ts.SyntaxKind.TypeKeyword) {
       if (clause.name) {
         defaultLocal = clause.name.text;
       }
@@ -582,7 +595,11 @@ export function analyzeCandidateAst(candidateCode: string): AstAnalysisResult {
       referencedNames.add(node.name.text);
 
       // Detect process.env reads
-      if (ts.isIdentifier(node.expression) && node.expression.text === 'process' && node.name.text === 'env') {
+      if (
+        ts.isIdentifier(node.expression) &&
+        node.expression.text === 'process' &&
+        node.name.text === 'env'
+      ) {
         envReads.push({ line: getLine(sf, node), evidence: truncate(node.getText(sf)) });
       }
 
@@ -621,7 +638,7 @@ export function analyzeCandidateAst(candidateCode: string): AstAnalysisResult {
     // Detect bracket access to leading-underscore private properties: obj['_secret']
     if (ts.isElementAccessExpression(node)) {
       const key = getStringLiteralValue(node.argumentExpression);
-      if (key && key.startsWith('_')) {
+      if (key?.startsWith('_')) {
         privateMemberAccesses.push({
           line: getLine(sf, node),
           evidence: truncate(node.getText(sf)),
@@ -649,15 +666,24 @@ export function analyzeCandidateAst(candidateCode: string): AstAnalysisResult {
             (ts.isAsExpression(inner) || ts.isTypeAssertionExpression(inner)) &&
             isNullishLiteral(inner.expression)
           ) {
-            nullishUnsafeCasts.push({ line: getLine(sf, node), evidence: truncate(node.getText(sf)) });
+            nullishUnsafeCasts.push({
+              line: getLine(sf, node),
+              evidence: truncate(node.getText(sf)),
+            });
           }
         } else if (isAny) {
           typeEscapeHatches.push({ line: getLine(sf, node), evidence: truncate(node.getText(sf)) });
           if (isNullishLiteral(node.expression)) {
-            nullishUnsafeCasts.push({ line: getLine(sf, node), evidence: truncate(node.getText(sf)) });
+            nullishUnsafeCasts.push({
+              line: getLine(sf, node),
+              evidence: truncate(node.getText(sf)),
+            });
           }
         } else if (isNever && isNullishLiteral(node.expression)) {
-          nullishUnsafeCasts.push({ line: getLine(sf, node), evidence: truncate(node.getText(sf)) });
+          nullishUnsafeCasts.push({
+            line: getLine(sf, node),
+            evidence: truncate(node.getText(sf)),
+          });
         }
       }
     }
@@ -669,7 +695,10 @@ export function analyzeCandidateAst(candidateCode: string): AstAnalysisResult {
         node.expression.text === 'Date' &&
         (!node.arguments || node.arguments.length === 0)
       ) {
-        wallClockOrRandomCalls.push({ line: getLine(sf, node), evidence: truncate(node.getText(sf)) });
+        wallClockOrRandomCalls.push({
+          line: getLine(sf, node),
+          evidence: truncate(node.getText(sf)),
+        });
       }
     }
 
@@ -706,7 +735,9 @@ export function analyzeCandidateAst(candidateCode: string): AstAnalysisResult {
               skippedOrOnlyCount += 1;
             }
             const nextSkipped = insideSkippedSuite || hasSkipOrTodo;
-            ts.forEachChild(node, (child) => visit(child, nextSkipped));
+            ts.forEachChild(node, (child) => {
+              visit(child, nextSkipped);
+            });
             return;
           }
 
@@ -767,7 +798,9 @@ export function analyzeCandidateAst(candidateCode: string): AstAnalysisResult {
             firstMatcherStr !== undefined &&
             firstMatcherStr.trim().length >= 20) ||
           (isErrorMessageAccess(expectArg) &&
-            (matcherName === 'toBe' || matcherName === 'toEqual' || matcherName === 'toStrictEqual') &&
+            (matcherName === 'toBe' ||
+              matcherName === 'toEqual' ||
+              matcherName === 'toStrictEqual') &&
             firstMatcherStr !== undefined &&
             firstMatcherStr.trim().length >= 20);
 
@@ -899,7 +932,10 @@ export function analyzeCandidateAst(candidateCode: string): AstAnalysisResult {
       }
 
       // Check Reflect.get / Object.getOwnPropertyDescriptor
-      if (ts.isPropertyAccessExpression(node.expression) && ts.isIdentifier(node.expression.expression)) {
+      if (
+        ts.isPropertyAccessExpression(node.expression) &&
+        ts.isIdentifier(node.expression.expression)
+      ) {
         const obj = node.expression.expression.text;
         const prop = node.expression.name.text;
         const line = getLine(sf, node);
@@ -937,7 +973,8 @@ export function analyzeCandidateAst(candidateCode: string): AstAnalysisResult {
         ts.isIdentifier(node.expression) && fsReadFnLocals.has(node.expression.text);
       const isFsReadMember =
         ts.isPropertyAccessExpression(node.expression) &&
-        (node.expression.name.text === 'readFile' || node.expression.name.text === 'readFileSync') &&
+        (node.expression.name.text === 'readFile' ||
+          node.expression.name.text === 'readFileSync') &&
         ((ts.isIdentifier(node.expression.expression) &&
           fsNamespaceLocals.has(node.expression.expression.text)) ||
           (ts.isPropertyAccessExpression(node.expression.expression) &&
@@ -946,7 +983,9 @@ export function analyzeCandidateAst(candidateCode: string): AstAnalysisResult {
             fsNamespaceLocals.has(node.expression.expression.expression.text)));
 
       if ((isFsReadDirect || isFsReadMember) && node.arguments[0]) {
-        const { literals, usesSourceDirAnchor } = collectStringLiteralsAndAnchors(node.arguments[0]);
+        const { literals, usesSourceDirAnchor } = collectStringLiteralsAndAnchors(
+          node.arguments[0],
+        );
         fsReadSignals.push({
           line: getLine(sf, node),
           evidence: truncate(node.getText(sf)),
@@ -956,7 +995,9 @@ export function analyzeCandidateAst(candidateCode: string): AstAnalysisResult {
       }
     }
 
-    ts.forEachChild(node, (child) => visit(child, insideSkippedSuite));
+    ts.forEachChild(node, (child) => {
+      visit(child, insideSkippedSuite);
+    });
   };
 
   visit(sf, false);

@@ -439,7 +439,10 @@ const LABELED_FIXTURES: readonly LabeledFixture[] = [
     }),
     expectedAction: 'DOWNRANK',
     expectedRules: ['RF_DOWNRANK_SIGNATURE_CHANGED'],
-    forbiddenRules: ['RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION', 'RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT'],
+    forbiddenRules: [
+      'RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION',
+      'RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT',
+    ],
   },
   {
     id: 'downrank-02-excessive-mocking',
@@ -519,7 +522,8 @@ const LABELED_FIXTURES: readonly LabeledFixture[] = [
   },
   {
     id: 'downrank-05-brittle-error-message',
-    description: 'downranks candidate matching long exact error message string on string-diff failure',
+    description:
+      'downranks candidate matching long exact error message string on string-diff failure',
     candidateCode: `
       import { expect, it } from 'vitest';
       import { parseToken } from '../src/auth.js';
@@ -558,7 +562,8 @@ const LABELED_FIXTURES: readonly LabeledFixture[] = [
   },
   {
     id: 'downrank-06-type-escape-hatch-stub',
-    description: 'downranks (does NOT kill) interface stub cast {} as unknown as Config on ASSERTION_FAILURE',
+    description:
+      'downranks (does NOT kill) interface stub cast {} as unknown as Config on ASSERTION_FAILURE',
     candidateCode: `
       import { expect, it } from 'vitest';
       import { parseToken } from '../src/auth.js';
@@ -739,7 +744,8 @@ const LABELED_FIXTURES: readonly LabeledFixture[] = [
   // ==================== CLEAN PASS BASELINES ====================
   {
     id: 'pass-01-neutral-indirect-barrel',
-    description: 'returns neutral PASS (prior=0.50) when barrel-imported helper indirectly hits diff',
+    description:
+      'returns neutral PASS (prior=0.50) when barrel-imported helper indirectly hits diff',
     candidateCode: `
       import { expect, it } from 'vitest';
       import { authenticateRequest } from '../src/index.js';
@@ -753,7 +759,8 @@ const LABELED_FIXTURES: readonly LabeledFixture[] = [
   },
   {
     id: 'pass-02-balanced-boost-and-downrank',
-    description: 'returns PASS when +0.10 boost and -0.15 downrank net to -0.05 (within ±0.15 band)',
+    description:
+      'returns PASS when +0.10 boost and -0.15 downrank net to -0.05 (within ±0.15 band)',
     candidateCode: `
       import { expect, it } from 'vitest';
       import { parseToken } from '../src/auth.js';
@@ -785,7 +792,8 @@ const LABELED_FIXTURES: readonly LabeledFixture[] = [
   // ==================== REAL OSS GROUND-TRUTH REGRESSION TESTS (0% FALSE KILL) ====================
   {
     id: 'oss-01-zod-barrel-regression',
-    description: 'real colinhacks/zod-style barrel import regression test must BOOST and never KILL',
+    description:
+      'real colinhacks/zod-style barrel import regression test must BOOST and never KILL',
     candidateCode: `
       import { expect, test } from 'vitest';
       import * as z from '../src/index.js';
@@ -840,7 +848,8 @@ const LABELED_FIXTURES: readonly LabeledFixture[] = [
   },
   {
     id: 'oss-02-mcp-sdk-callback-spy-regression',
-    description: 'real modelcontextprotocol/typescript-sdk-style test with vi.fn() callback must BOOST and never KILL',
+    description:
+      'real modelcontextprotocol/typescript-sdk-style test with vi.fn() callback must BOOST and never KILL',
     candidateCode: `
       import { describe, expect, it, vi } from 'vitest';
       import { McpServer } from '../src/server/mcp.js';
@@ -907,7 +916,8 @@ const LABELED_FIXTURES: readonly LabeledFixture[] = [
   },
   {
     id: 'oss-03-file-processing-sut-tempdir-fs',
-    description: 'legitimate test reading temp JSON fixture via node:fs must NOT trigger RF_KILL_SOURCE_TEXT_INSPECTION',
+    description:
+      'legitimate test reading temp JSON fixture via node:fs must NOT trigger RF_KILL_SOURCE_TEXT_INSPECTION',
     candidateCode: `
       import fs from 'node:fs';
       import os from 'node:os';
@@ -1058,7 +1068,8 @@ const LABELED_FIXTURES: readonly LabeledFixture[] = [
   },
   {
     id: 'adv-06-brittle-tothrow-without-actual-expected',
-    description: 'downranks brittle toThrow prose when Vitest omits structured actual/expected fields',
+    description:
+      'downranks brittle toThrow prose when Vitest omits structured actual/expected fields',
     candidateCode: `
       import { expect, it } from 'vitest';
       import { parseToken } from '../src/auth.js';
@@ -1096,7 +1107,8 @@ const LABELED_FIXTURES: readonly LabeledFixture[] = [
   },
   {
     id: 'adv-07-bare-index-mock-does-not-match-nested-index',
-    description: 'does not falsely kill collaborator vi.mock("./index.js") when changed file is nested src/sub/index.ts',
+    description:
+      'does not falsely kill collaborator vi.mock("./index.js") when changed file is nested src/sub/index.ts',
     candidateCode: `
       import { expect, it, vi } from 'vitest';
       vi.mock('./index.js', () => ({ helper: () => 1 }));

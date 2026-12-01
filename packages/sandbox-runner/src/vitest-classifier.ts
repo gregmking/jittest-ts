@@ -90,7 +90,9 @@ export function parseStackFrames(stackText: string, candidateFileHint?: string):
 
     frames.push({
       filePath: normFile,
-      ...(lineNum !== undefined && Number.isFinite(lineNum) && lineNum >= 1 ? { line: lineNum } : {}),
+      ...(lineNum !== undefined && Number.isFinite(lineNum) && lineNum >= 1
+        ? { line: lineNum }
+        : {}),
       ...(colNum !== undefined && Number.isFinite(colNum) && colNum >= 1 ? { column: colNum } : {}),
       ...(fnName !== undefined ? { functionName: fnName } : {}),
       isInsideCandidateTest,
@@ -101,7 +103,10 @@ export function parseStackFrames(stackText: string, candidateFileHint?: string):
   return frames;
 }
 
-export function findTopUserFrame(stackText: string, candidateFileHint?: string): StackFrame | undefined {
+export function findTopUserFrame(
+  stackText: string,
+  candidateFileHint?: string,
+): StackFrame | undefined {
   const frames = parseStackFrames(stackText, candidateFileHint);
   return frames.find((f) => !f.isNodeModules);
 }
@@ -111,9 +116,13 @@ function detectZeroAssertionsHeuristically(candidateCode: string): boolean {
 }
 
 function extractErrorNameAndMessage(raw: string): { name: string; message: string } {
-  const firstLine = raw.split(/\r?\n/).find((l) => l.trim().length > 0)?.trim() ?? 'Error';
+  const firstLine =
+    raw
+      .split(/\r?\n/)
+      .find((l) => l.trim().length > 0)
+      ?.trim() ?? 'Error';
   const match = /^([A-Za-z_$][\w$]*Error|AssertionError):\s*(.*)$/.exec(firstLine);
-  if (match && match[1]) {
+  if (match?.[1]) {
     return { name: match[1], message: match[2] ?? '' };
   }
   return { name: 'Error', message: firstLine };
@@ -150,8 +159,10 @@ function classifySingleFailure(
   let expected: string | undefined;
   if (detail && typeof detail === 'object') {
     const d = detail as Record<string, unknown>;
-    if (d.actual !== undefined) actual = String(d.actual);
-    if (d.expected !== undefined) expected = String(d.expected);
+    if (d.actual !== undefined)
+      actual = typeof d.actual === 'string' ? d.actual : JSON.stringify(d.actual);
+    if (d.expected !== undefined)
+      expected = typeof d.expected === 'string' ? d.expected : JSON.stringify(d.expected);
   }
 
   let classification: ErrorClassification;
@@ -351,7 +362,11 @@ export function classifyVitestExecution(
   const classes = new Set(classifiedErrors.map((e) => e.classification));
   if (classes.has('SANDBOX_VIOLATION')) {
     outcome = 'SANDBOX_VIOLATION';
-  } else if (classes.has('COLLECTION_OR_SETUP_ERROR') || hasSuiteLevelError || classifiedErrors.length === 0) {
+  } else if (
+    classes.has('COLLECTION_OR_SETUP_ERROR') ||
+    hasSuiteLevelError ||
+    classifiedErrors.length === 0
+  ) {
     outcome = 'COLLECTION_OR_SETUP_ERROR';
   } else if (classes.has('SUT_RUNTIME_CRASH')) {
     outcome = 'SUT_RUNTIME_CRASH';

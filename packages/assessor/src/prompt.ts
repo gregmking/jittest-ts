@@ -140,11 +140,11 @@ const VALID_RUBFAKE_RULES = new Set<string>(RubFakeRuleIdSchema.options);
 function extractJsonObject(raw: string): string {
   const trimmed = raw.trim();
   const taggedJsonFence = /```json\s*\r?\n([\s\S]*?)\r?\n```/i.exec(trimmed);
-  if (taggedJsonFence && taggedJsonFence[1]) {
+  if (taggedJsonFence?.[1]) {
     return taggedJsonFence[1].trim();
   }
   const fenced = /^```(?:json)?\s*\r?\n([\s\S]*?)\r?\n```\s*$/i.exec(trimmed);
-  if (fenced && fenced[1]) {
+  if (fenced?.[1]) {
     return fenced[1].trim();
   }
   const firstBrace = trimmed.indexOf('{');
@@ -160,7 +160,10 @@ export function parseJudgeVoteResponse(rawContent: string): ParsedJudgeVote | nu
     const parsed = RawJudgeResponseSchema.safeParse(JSON.parse(extractJsonObject(rawContent)));
     if (!parsed.success) return null;
 
-    const prob = Math.min(1, Math.max(0, Math.round(parsed.data.regressionProbability * 10_000) / 10_000));
+    const prob = Math.min(
+      1,
+      Math.max(0, Math.round(parsed.data.regressionProbability * 10_000) / 10_000),
+    );
     const cited = (parsed.data.citedRubFakeRules ?? []).filter((r): r is RubFakeRuleId =>
       VALID_RUBFAKE_RULES.has(r),
     );
