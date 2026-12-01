@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   REPORT_SCHEMA_VERSION,
@@ -472,6 +473,21 @@ describe('@jittest-ts/benchmark manifest validation', () => {
     await fs.writeFile(file, JSON.stringify(manifest), 'utf8');
     const loaded = await loadBenchmarkManifest(file);
     expect(loaded.name).toBe('unit-bench-v1');
+  });
+
+  it('validates the committed benchmarks/v1/manifest.json corpus (>= 50 balanced cases, zero warnings)', async () => {
+    const manifestPath = path.resolve(
+      path.dirname(fileURLToPath(import.meta.url)),
+      '../../../benchmarks/v1/manifest.json',
+    );
+    const loaded = await loadBenchmarkManifest(manifestPath);
+    const summary = summarizeManifest(loaded);
+    expect(summary.totalCases).toBeGreaterThanOrEqual(50);
+    expect(summary.warnings).toEqual([]);
+    expect(summary.byLabel.bug_introducing).toBeGreaterThanOrEqual(20);
+    expect(summary.byLabel.clean_change).toBeGreaterThanOrEqual(20);
+    expect(summary.bySplit.dev).toBeGreaterThanOrEqual(15);
+    expect(summary.bySplit.eval).toBeGreaterThanOrEqual(15);
   });
 
   it('rejects label/method mismatch, duplicate IDs, unknown repoId, and dev/eval commit-pair leakage', () => {
