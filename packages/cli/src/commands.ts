@@ -4,7 +4,11 @@ import { parseArgs } from 'node:util';
 import {
   CandidateVerificationReceiptSchema,
   DiffContextBundleSchema,
+  EPHEMERAL_TEST_DIR,
   openSandboxSession,
+  stripModuleExtension,
+  toPosix,
+  type DiffContextBundle,
   type LlmClient,
   type SandboxIsolation,
 } from '@jittest-ts/core';
@@ -24,7 +28,12 @@ import {
   renderReportText,
   renderRubFakeSummary,
 } from '@jittest-ts/report';
-import { evaluateRubFake, validateRubFakeConfig, type RubFakeConfig } from '@jittest-ts/rubfake';
+import {
+  analyzeCandidateAst,
+  evaluateRubFake,
+  validateRubFakeConfig,
+  type RubFakeConfig,
+} from '@jittest-ts/rubfake';
 import { LocalWorktreeBackend, verifyCandidate } from '@jittest-ts/sandbox-runner';
 import { loadJittestConfig, readGitHubPullRequestEvent, type JittestConfig } from './config.js';
 import {
@@ -457,14 +466,45 @@ const extractContextCommand: CommandDefinition = {
 // verify-candidate
 // ---------------------------------------------------------------------------------------------
 
-/** Infers the owning package of a candidate when `--package` is omitted (single-package diffs). */
-async function inferPackageDir(
-  repoRoot: string,
-  baseSha: string,
-  headSha: string,
-): Promise<string> {
-  const bundle = await extractDiffContext({ repoRoot, baseRef: baseSha, headRef: headSha });
-  return bundle.owningPackages[0]?.relativeRootDir ?? '';
+/**
+ * Infers which owning package a candidate belongs to when `--package` is omitted.
+ * Single-package diffs are unambiguous. Otherwise the candidate's imports decide: a relative
+ * specifier must resolve (from `<package>/__ephemeral_catch__/`) to a changed source module of
+ * that package, or a bare specifier must name the package. Ambiguity is a usage error.
+ */
+export function inferCandidatePackage(bundle: DiffContextBundle, candidateCode: string): string {
+  const packages = bundle.owningPackages;
+  if (packages.length <= 1) return packages[0]?.relativeRootDir ?? '';
+
+  const specifiers = analyzeCandidateAst(candidateCode).imports.map((i) => i.specifier);
+  const changedModules = bundle.changedFiles
+    .filter((f) => f.category === 'source')
+    .map((f) => stripModuleExtension(toPosix(f.path)));
+
+  const scored = packages.map((pkg) => {
+    const dir = pkg.relativeRootDir;
+    let score = 0;
+    for (const spec of specifiers) {
+      if (spec.startsWith('.')) {
+        const resolved = path.posix.normalize(
+          path.posix.join(dir || '.', EPHEMERAL_TEST_DIR, stripModuleExtension(toPosix(spec))),
+        );
+        if (changedModules.some((m) => m === resolved || m === `${resolved}/index`)) score++;
+      } else if (pkg.name && (spec === pkg.name || spec.startsWith(`${pkg.name}/`))) {
+        score++;
+      }
+    }
+    return { dir, score };
+  });
+
+  const best = Math.max(...scored.map((s) => s.score));
+  const winners = scored.filter((s) => s.score === best);
+  if (best > 0 && winners.length === 1) return winners[0]!.dir;
+  throw new CliUsageError(
+    `Cannot infer the candidate's package from its imports (diff spans: ${packages
+      .map((p) => p.relativeRootDir || '.')
+      .join(', ')}). Pass --package <relDir>.`,
+  );
 }
 
 const verifyCandidateCommand: CommandDefinition = {
@@ -472,7 +512,7 @@ const verifyCandidateCommand: CommandDefinition = {
   usage:
     'jittest-ts verify-candidate --repo <path> --base <ref> --head <ref> --candidate <file> [options]',
   help: `  --candidate <file>     Path to candidate catching test file (.test.ts)
-  --package <relDir>     Owning package directory (default: inferred from the diff)
+  --package <relDir>     Owning package directory (default: inferred from the candidate's imports)
   --id <name>            Candidate identifier (default: candidate filename stem)
   --confirm <n>          Additional confirmation runs after initial catch (default: 2)
   --clean-install        Force frozen dependency install instead of linking node_modules
@@ -508,7 +548,11 @@ const verifyCandidateCommand: CommandDefinition = {
       fs.readFile(candidatePath, 'utf8'),
     ]);
     const packageRelativeDir =
-      values.package ?? (await inferPackageDir(repoRoot, baseSha, headSha));
+      values.package ??
+      inferCandidatePackage(
+        await extractDiffContext({ repoRoot, baseRef: baseSha, headRef: headSha }),
+        candidateCode,
+      );
     const candidateId =
       values.id ?? path.basename(candidatePath).replace(/\.test\.[cm]?[jt]sx?$/, '');
 

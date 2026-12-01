@@ -5,11 +5,15 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   cliVersion,
   createLlmClientFromSpec,
+  inferCandidatePackage,
   loadJittestConfig,
   readGitHubPullRequestEvent,
   runCli,
+  runPrVerificationPipeline,
   splitBudget,
 } from './index.js';
+import { extractDiffContext } from '@jittest-ts/diff-context';
+import { MockLlmClient } from '@jittest-ts/llm';
 import { runGit } from '@jittest-ts/platform';
 
 function capture() {
@@ -139,5 +143,84 @@ describe('config file and GitHub event inputs', () => {
 
     await fs.writeFile(eventPath, JSON.stringify({ push: {} }));
     await expect(readGitHubPullRequestEvent(eventPath)).rejects.toThrow(/not a pull_request event/);
+  });
+});
+
+describe('multi-package behavior (review nits)', () => {
+  async function makeTwoPackageRepo(): Promise<{ dir: string; base: string; head: string }> {
+    const dir = await tempDir();
+    await runGit(dir, ['init', '-b', 'main']);
+    await runGit(dir, ['config', 'user.name', 'Test Author']);
+    await runGit(dir, ['config', 'user.email', 'test@example.com']);
+    const write = async (rel: string, content: string): Promise<void> => {
+      await fs.mkdir(path.dirname(path.join(dir, rel)), { recursive: true });
+      await fs.writeFile(path.join(dir, rel), content);
+    };
+    await write('package.json', JSON.stringify({ name: 'root', private: true }));
+    await write('packages/a/package.json', JSON.stringify({ name: '@x/a' }));
+    await write('packages/b/package.json', JSON.stringify({ name: '@x/b' }));
+    await write('packages/a/src/a.ts', 'export const a = (n: number) => n + 1;\n');
+    await write('packages/b/src/b.ts', 'export const b = (n: number) => n * 2;\n');
+    await runGit(dir, ['add', '-A']);
+    await runGit(dir, ['commit', '-m', 'base']);
+    const base = (await runGit(dir, ['rev-parse', 'HEAD'])).trim();
+    await write('packages/a/src/a.ts', 'export const a = (n: number) => n + 2;\n');
+    await write('packages/b/src/b.ts', 'export const b = (n: number) => n * 3;\n');
+    await runGit(dir, ['add', '-A']);
+    await runGit(dir, ['commit', '-m', 'head']);
+    const head = (await runGit(dir, ['rev-parse', 'HEAD'])).trim();
+    return { dir, base, head };
+  }
+
+  it('infers the candidate package from its imports and rejects ambiguity', async () => {
+    const { dir, base, head } = await makeTwoPackageRepo();
+    const bundle = await extractDiffContext({ repoRoot: dir, baseRef: base, headRef: head });
+    expect(bundle.owningPackages.map((p) => p.relativeRootDir)).toEqual([
+      'packages/a',
+      'packages/b',
+    ]);
+
+    expect(
+      inferCandidatePackage(bundle, "import { b } from '../src/b.js';\nit('x', () => {});"),
+    ).toBe('packages/b');
+    expect(inferCandidatePackage(bundle, "import { a } from '@x/a';\nit('x', () => {});")).toBe(
+      'packages/a',
+    );
+    expect(() => inferCandidatePackage(bundle, "import { it } from 'vitest';")).toThrow(
+      /Pass --package/,
+    );
+  });
+
+  it('keeps other packages running when one package fails generation, and fails only if all do', async () => {
+    const { dir, base, head } = await makeTwoPackageRepo();
+    const failB = new MockLlmClient((req) => {
+      if (req.userPrompt.includes('packages/b/src/b.ts => import'))
+        throw new Error('HTTP 400 prompt too large');
+      return JSON.stringify({ candidates: [] });
+    });
+    const report = await runPrVerificationPipeline({
+      repoRoot: dir,
+      baseRef: base,
+      headRef: head,
+      generatorClient: failB,
+      judges: [],
+    });
+    expect(report.telemetry.targetPackages).toEqual(['packages/a', 'packages/b']);
+    expect(report.telemetry.packageErrors).toEqual([
+      { packageRelativeDir: 'packages/b', message: 'HTTP 400 prompt too large' },
+    ]);
+
+    const failAll = new MockLlmClient(() => {
+      throw new Error('provider down');
+    });
+    await expect(
+      runPrVerificationPipeline({
+        repoRoot: dir,
+        baseRef: base,
+        headRef: head,
+        generatorClient: failAll,
+        judges: [],
+      }),
+    ).rejects.toThrow(/provider down/);
   });
 });

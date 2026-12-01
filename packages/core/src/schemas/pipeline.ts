@@ -140,6 +140,10 @@ export const PipelineTelemetrySchema = z.object({
     .optional(),
   /** Owning packages candidates were executed in (one sandbox session each). */
   targetPackages: z.array(z.string()).optional(),
+  /** Target packages whose candidate generation failed entirely while other packages still ran. */
+  packageErrors: z
+    .array(z.object({ packageRelativeDir: z.string(), message: z.string() }))
+    .optional(),
 });
 export type PipelineTelemetry = z.infer<typeof PipelineTelemetrySchema>;
 

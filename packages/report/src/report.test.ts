@@ -119,3 +119,19 @@ describe('report renderers', () => {
     expect(text).toContain('intent-aware failed: HTTP 503');
   });
 });
+
+describe('package-level generation failures', () => {
+  it('surfaces packageErrors in Markdown and text', () => {
+    const base = makeReport();
+    const report = makeReport({
+      telemetry: {
+        ...base.telemetry,
+        packageErrors: [{ packageRelativeDir: 'packages/b', message: 'HTTP 400' }],
+      },
+    });
+    expect(renderReportMarkdown(report)).toContain(
+      'Candidate generation failed for package `packages/b`: HTTP 400',
+    );
+    expect(renderReportText(report)).toContain('package packages/b failed: HTTP 400');
+  });
+});

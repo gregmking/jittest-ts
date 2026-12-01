@@ -109,6 +109,17 @@ export async function postJson<S extends z.ZodTypeAny>(
   const start = Date.now();
   const path = new URL(options.url).pathname;
 
+  /** Uniform `[provider:model]` error; cancellations keep the `AbortError` name for callers. */
+  const wrap = (err: unknown): Error => {
+    const msg = err instanceof Error ? err.message : String(err);
+    const wrapped = new Error(
+      `[${options.provider}:${options.model}] LLM request failed after ${Date.now() - start}ms: ${msg}`,
+      { cause: err },
+    );
+    if (err instanceof Error && err.name === 'AbortError') wrapped.name = 'AbortError';
+    return wrapped;
+  };
+
   for (let attempt = 0; ; attempt++) {
     const timeoutSignal =
       options.timeoutMs !== undefined && options.timeoutMs > 0
@@ -142,16 +153,14 @@ export async function postJson<S extends z.ZodTypeAny>(
       return parsed.data as z.infer<S>;
     } catch (err) {
       const canRetry = attempt < policy.maxRetries && isRetryable(err) && !options.signal?.aborted;
-      if (!canRetry) {
-        const msg = err instanceof Error ? err.message : String(err);
-        const wrapped = new Error(
-          `[${options.provider}:${options.model}] LLM request failed after ${Date.now() - start}ms: ${msg}`,
-          { cause: err },
-        );
-        throw wrapped;
-      }
+      if (!canRetry) throw wrap(err);
       const retryAfter = err instanceof LlmHttpError ? err.retryAfterMs : undefined;
-      await sleep(backoffDelay(attempt, policy, retryAfter), options.signal);
+      try {
+        await sleep(backoffDelay(attempt, policy, retryAfter), options.signal);
+      } catch (abortErr) {
+        // Cancelled while backing off: same error shape as every other transport failure.
+        throw wrap(abortErr);
+      }
     }
   }
 }

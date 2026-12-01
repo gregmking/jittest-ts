@@ -353,3 +353,28 @@ describe('record / keyed replay', () => {
     }
   });
 });
+
+describe('cancellation during retry backoff', () => {
+  it('wraps an abort that happens while backing off with provider/model context', async () => {
+    const controller = new AbortController();
+    const client = new OpenAiCompatibleLlmClient({
+      apiKey: 'k',
+      defaultModel: 'gpt-4o',
+      retry: { maxRetries: 3, baseDelayMs: 10_000, maxDelayMs: 10_000 },
+      fetchImpl: async () => {
+        setTimeout(() => {
+          controller.abort(new DOMException('cancelled by user', 'AbortError'));
+        }, 20);
+        return new Response('busy', { status: 503, headers: { 'retry-after': '10' } });
+      },
+    });
+    const err = await client
+      .complete({ model: 'gpt-4o', systemPrompt: 's', userPrompt: 'u', signal: controller.signal })
+      .catch((e: unknown) => e as Error);
+    expect(err).toBeInstanceOf(Error);
+    expect((err as Error).message).toMatch(
+      /^\[openai:gpt-4o\] LLM request failed after \d+ms: cancelled by user/,
+    );
+    expect((err as Error).name).toBe('AbortError');
+  });
+});

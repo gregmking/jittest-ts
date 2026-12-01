@@ -86,6 +86,10 @@ export function renderReportMarkdown(report: PrVerificationReport): string {
   }
 
   const warnings = [
+    ...(report.telemetry.packageErrors ?? []).map(
+      (e) =>
+        `Candidate generation failed for package \`${e.packageRelativeDir || '.'}\`: ${cell(e.message)}`,
+    ),
     ...(report.telemetry.strategyErrors ?? []).map(
       (e) => `Generation strategy \`${e.strategy}\` failed: ${cell(e.message)}`,
     ),

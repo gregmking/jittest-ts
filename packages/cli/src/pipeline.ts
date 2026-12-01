@@ -138,6 +138,7 @@ interface ReportParts {
   funnel: PipelineTelemetry['funnel'];
   strategyErrors: StrategyError[];
   targetPackages: string[];
+  packageErrors: { packageRelativeDir: string; message: string }[];
 }
 
 function emptyParts(diffContext: DiffContextBundle): ReportParts {
@@ -159,6 +160,7 @@ function emptyParts(diffContext: DiffContextBundle): ReportParts {
     },
     strategyErrors: [],
     targetPackages: [],
+    packageErrors: [],
   };
 }
 
@@ -186,6 +188,7 @@ function buildReport(
       funnel: parts.funnel,
       ...(parts.strategyErrors.length > 0 ? { strategyErrors: parts.strategyErrors } : {}),
       ...(parts.targetPackages.length > 0 ? { targetPackages: parts.targetPackages } : {}),
+      ...(parts.packageErrors.length > 0 ? { packageErrors: parts.packageErrors } : {}),
     },
     completedAt: new Date().toISOString(),
   });
@@ -238,20 +241,33 @@ export async function runPrVerificationPipeline(
   // Stage 2: Candidate Test Generation (Dodgy-Diff + Intent-Aware), per target package
   const budgets = splitBudget(input.maxCandidates ?? 6, targetPackages.length);
   const groups: PackageGroup[] = [];
+  let firstGenerationError: unknown;
   for (const [idx, pkg] of targetPackages.entries()) {
-    const gen = await generateCandidates({
-      diffContext,
-      client: input.generatorClient,
-      strategyMode: input.strategyMode ?? 'both',
-      maxCandidates: budgets[idx]!,
-      packageRelativeDir: pkg,
-      ...(targetPackages.length > 1 ? { idPrefix: `p${idx + 1}-` } : {}),
-      ...(input.generatorModel !== undefined ? { model: input.generatorModel } : {}),
-      ...(input.generationMaxOutputTokens !== undefined
-        ? { maxOutputTokens: input.generationMaxOutputTokens }
-        : {}),
-      ...withSignal,
-    });
+    let gen: Awaited<ReturnType<typeof generateCandidates>>;
+    try {
+      gen = await generateCandidates({
+        diffContext,
+        client: input.generatorClient,
+        strategyMode: input.strategyMode ?? 'both',
+        maxCandidates: budgets[idx]!,
+        packageRelativeDir: pkg,
+        ...(targetPackages.length > 1 ? { idPrefix: `p${idx + 1}-` } : {}),
+        ...(input.generatorModel !== undefined ? { model: input.generatorModel } : {}),
+        ...(input.generationMaxOutputTokens !== undefined
+          ? { maxOutputTokens: input.generationMaxOutputTokens }
+          : {}),
+        ...withSignal,
+      });
+    } catch (err) {
+      // One package's failure must not discard the others; only a total failure is fatal.
+      throwIfAborted(signal);
+      firstGenerationError ??= err;
+      parts.packageErrors.push({
+        packageRelativeDir: pkg,
+        message: err instanceof Error ? err.message : String(err),
+      });
+      continue;
+    }
     parts.usage = addUsage(parts.usage, gen.usage);
     parts.strategyErrors.push(...gen.strategyErrors);
     if (gen.candidates.length > 0) {
@@ -261,6 +277,11 @@ export async function runPrVerificationPipeline(
         importHints: gen.importHints,
       });
     }
+  }
+  if (parts.packageErrors.length === targetPackages.length) {
+    throw firstGenerationError instanceof Error
+      ? firstGenerationError
+      : new Error('Candidate generation failed for every target package.');
   }
   if (groups.length === 0) return buildReport(input, parts, start);
 

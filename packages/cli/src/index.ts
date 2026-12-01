@@ -2,7 +2,13 @@ import { readFileSync } from 'node:fs';
 import { COMMANDS, renderGlobalHelp, type CliDeps, type CliIo } from './commands.js';
 import { CliUsageError } from './options.js';
 
-export { COMMANDS, renderGlobalHelp, type CliDeps, type CliIo } from './commands.js';
+export {
+  COMMANDS,
+  inferCandidatePackage,
+  renderGlobalHelp,
+  type CliDeps,
+  type CliIo,
+} from './commands.js';
 export {
   DEFAULT_CONFIG_FILENAME,
   JittestConfigSchema,

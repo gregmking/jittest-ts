@@ -66,6 +66,8 @@ export function renderReportText(report: PrVerificationReport): string {
     `PrVerificationReport (${shortSha(report.baseSha)}..${shortSha(report.headSha)})`,
     `  Funnel    : generated=${f.generated} (repaired=${f.repairedOnBase}) -> weakCatches=${f.verifiedWeakCatches} -> survivedRubFake=${f.survivedRubFake} -> assessed=${f.assessed} -> surfaced=${f.surfaced}`,
     `  Telemetry : duration=${t.totalDurationMs}ms, tokens=${t.inputTokens}in/${t.outputTokens}out`,
+    (t.packageErrors?.length ?? 0) > 0 &&
+      `  Warnings  : ${t.packageErrors?.map((e) => `package ${e.packageRelativeDir || '.'} failed: ${e.message}`).join('; ')}`,
     (t.strategyErrors?.length ?? 0) > 0 &&
       `  Warnings  : ${t.strategyErrors?.map((e) => `${e.strategy} failed: ${e.message}`).join('; ')}`,
     report.provenance?.llm.judgeIsGenerator === true &&
