@@ -6,11 +6,13 @@
 ## Context
 
 Phases 1 and 2 established the zero-LLM verification backbone:
+
 - `@jittest-ts/diff-context` extracts hermetic `(base, head)` hunks, enclosing TypeScript symbols (`signatureChanged`, `eligibleForCatchingTest`), referenced types, and nearby test excerpts.
 - `@jittest-ts/sandbox-runner` verifies candidate tests across isolated detached worktrees with 5-state classification and multi-run flake elimination (`VERIFIED_WEAK_CATCH`).
 - `@jittest-ts/rubfake` deterministically vetoes high-frequency false catches (`KILL`) and computes a bounded prior (`priorScore ∈ [0, 1]`, `DOWNRANK | PASS | BOOST`) with structured AST/trace findings.
 
-Phase 3 completes `v0.1` by adding the two LLM-powered stages from Meta's FSE 2026 Catching JiTTests architecture (*Just-in-Time Catching Test Generation at Meta*, Harman et al.):
+Phase 3 completes `v0.1` by adding the two LLM-powered stages from Meta's FSE 2026 Catching JiTTests architecture (_Just-in-Time Catching Test Generation at Meta_, Harman et al.):
+
 1. **Candidate Generation (`@jittest-ts/generators`):** Dual-strategy catching test generation (`dodgy-diff` and `intent-aware`) with strict `base`-only 1-shot compile/setup repair.
 2. **Semantic Assessment & Ranking (`@jittest-ts/assessor`):** Calibrated multi-model judge ensemble that fuses semantic intent judgment with `RubFake`'s deterministic prior to separate genuine regressions (`TRUE_REGRESSION`) from intentional behavioral changes (`INTENTIONAL_CHANGE`) and residual brittle tests (`BRITTLE_OR_FAKE_TEST`).
 
@@ -63,10 +65,10 @@ Add workspace package `@jittest-ts/generators` depending on `@jittest-ts/core` (
 
 #### A. Two Orthogonal Catching Strategies
 
-| Strategy | Context Provided | Context Withheld | Purpose (Harman et al., FSE 2026) |
-| :--- | :--- | :--- | :--- |
-| `dodgy-diff` | Changed source hunks, `changedSymbols` (prioritizing `eligibleForCatchingTest === true && !signatureChanged`), `referencedTypes`, `relatedTestFiles`, exact ephemeral relative import paths | `changeMetadata` (`prTitle`, `prBody`, `commitMessages`) | Aggressively probes suspicious behavioral deltas (dropped guards, off-by-one, lost defaults, edge-case crashes) without being swayed by optimistic PR prose. |
-| `intent-aware` | Everything in `dodgy-diff` **plus** `changeMetadata` (`prTitle`, `prBody`, `commitMessages`) | None | Distinguishes *intended* PR behavior changes from *unintended side-effect regressions*, improving precision on clean feature/refactor PRs. |
+| Strategy       | Context Provided                                                                                                                                                                            | Context Withheld                                         | Purpose (Harman et al., FSE 2026)                                                                                                                            |
+| :------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dodgy-diff`   | Changed source hunks, `changedSymbols` (prioritizing `eligibleForCatchingTest === true && !signatureChanged`), `referencedTypes`, `relatedTestFiles`, exact ephemeral relative import paths | `changeMetadata` (`prTitle`, `prBody`, `commitMessages`) | Aggressively probes suspicious behavioral deltas (dropped guards, off-by-one, lost defaults, edge-case crashes) without being swayed by optimistic PR prose. |
+| `intent-aware` | Everything in `dodgy-diff` **plus** `changeMetadata` (`prTitle`, `prBody`, `commitMessages`)                                                                                                | None                                                     | Distinguishes _intended_ PR behavior changes from _unintended side-effect regressions_, improving precision on clean feature/refactor PRs.                   |
 
 - Both strategies implement a shared `CandidateGenerator` interface so Phase 4 can run clean `dodgy-diff` vs. `intent-aware` vs. `both` ablations.
 - **Import Path Grounding:** Prompts explicitly state that each candidate will execute at `<owningPackageRoot>/__ephemeral_catch__/<candidateId>.test.ts` and include precomputed relative import paths (e.g., `../src/auth.js`) for every changed source file and package barrel.
@@ -114,6 +116,7 @@ $$\text{finalScore} = \text{clamp}_{[0, 1]}\!\Big((1 - \alpha)\,\bar{p} + \alpha
 ### 4. Shared Zod Schemas (`@jittest-ts/core`)
 
 Add `packages/core/src/schemas/pipeline.ts` exported from `@jittest-ts/core`:
+
 - `GenerationStrategySchema`: `'dodgy-diff' | 'intent-aware'`
 - `GeneratedCandidateSchema`: `{ schemaVersion: '1.0', candidateId, strategy, provider, model, title, targetSymbol?, hypothesis, code, repairAttempts, generatedAt }`
 - `JudgeLabelSchema`: `'TRUE_REGRESSION' | 'INTENTIONAL_CHANGE' | 'BRITTLE_OR_FAKE_TEST' | 'UNCERTAIN'`
@@ -126,6 +129,7 @@ Add `packages/core/src/schemas/pipeline.ts` exported from `@jittest-ts/core`:
 ### 5. CLI End-to-End Entrypoint (`@jittest-ts/cli`)
 
 Add `jittest-ts run --repo <path> --base <ref> --head <ref> [options]` composing all 5 stages:
+
 - `--strategy <dodgy-diff|intent-aware|both>` (default `both`)
 - `--max-candidates <n>` (default `6`)
 - `--max-base-repairs <n>` (default `1`)
@@ -149,3 +153,11 @@ Add `jittest-ts run --repo <path> --base <ref> --head <ref> [options]` composing
 - Delivers a complete, end-to-end, vendor-neutral Catching JiTTests engine (`v0.1`) from git diff to ranked PR verification report.
 - Exposes every ablation knob (`--strategy`, `--judge`, `--rubfake-weight`) cleanly as first-class configuration for Phase 4's reproducible empirical benchmark.
 - Strict `base`-only repair prevents generator reward-hacking against `head`, preserving high precision at the cost of occasionally discarding valid hypotheses that fail to assert on `base` due to subtle fixture mismatches (an intentional precision-first trade-off).
+
+## Addendum (2026-12-01, review remediation)
+
+- **Terminology:** the ensemble is a weighted blend of the mean judge probability and RubFake's prior with a disagreement penalty. It is **not yet calibrated**; Phase 4 will fit calibration parameters on labeled data.
+- **Adapters moved:** provider adapters now live in `@jittest-ts/llm` (retries with backoff and `Retry-After`, Zod-validated responses, per-model capabilities, keyed record/replay). `@jittest-ts/core` keeps only the `LlmClient` contract.
+- **Degraded-mode policy:** if every configured judge fails, the RubFake prior alone caps at `BORDERLINE_REVIEW` unless `allowRubFakeOnlySurfacing` is set; the explicit zero-judge ablation (`--judge none`) still ranks on the prior. RubFake/receipt-gated candidates report `ensembleStatus: 'GATED'`.
+- **Concurrency:** judge calls share a bounded limiter (`llmConcurrency`, default 4).
+- **Trust boundary:** untrusted inputs are fenced per [ADR-009](009-llm-trust-boundary.md).

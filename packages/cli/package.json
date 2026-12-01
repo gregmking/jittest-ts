@@ -12,7 +12,9 @@
       "import": "./dist/index.js"
     }
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsc -b"
   },
@@ -21,7 +23,14 @@
     "@jittest-ts/core": "workspace:*",
     "@jittest-ts/diff-context": "workspace:*",
     "@jittest-ts/generators": "workspace:*",
+    "@jittest-ts/llm": "workspace:*",
+    "@jittest-ts/platform": "workspace:*",
+    "@jittest-ts/report": "workspace:*",
     "@jittest-ts/rubfake": "workspace:*",
-    "@jittest-ts/sandbox-runner": "workspace:*"
+    "@jittest-ts/sandbox-runner": "workspace:*",
+    "zod": "^3.24.2"
+  },
+  "engines": {
+    "node": ">=22.0.0"
   }
 }

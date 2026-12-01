@@ -1,48 +1,37 @@
 import path from 'node:path';
-import type { OwningPackage, PackageManager } from '@jittest-ts/core';
-
-const VITEST_CONFIG_CANDIDATES = [
-  'vitest.config.ts',
-  'vitest.config.mts',
-  'vitest.config.cts',
-  'vitest.config.js',
-  'vitest.config.mjs',
-  'vitest.config.cjs',
-  'vite.config.ts',
-  'vite.config.mts',
-  'vite.config.js',
-] as const;
+import {
+  PACKAGE_JSON_FILENAME,
+  TSCONFIG_FILENAME,
+  VITEST_CONFIG_FILENAMES,
+  detectPackageManager as detectPackageManagerShared,
+  joinPosix,
+  parentPosixDir,
+  posixDirname,
+  toPosix,
+  type OwningPackage,
+  type PackageManager,
+} from '@jittest-ts/core';
 
 export function detectPackageManager(repoFiles: ReadonlySet<string>): PackageManager {
-  if (repoFiles.has('pnpm-lock.yaml')) return 'pnpm';
-  if (repoFiles.has('package-lock.json') || repoFiles.has('npm-shrinkwrap.json')) return 'npm';
-  if (repoFiles.has('yarn.lock')) return 'yarn';
-  return 'unknown';
+  return detectPackageManagerShared((name) => repoFiles.has(name));
 }
 
-function joinPosix(dir: string, file: string): string {
-  return dir === '' ? file : `${dir}/${file}`;
-}
-
-function parentPosixDir(dir: string): string | null {
-  if (dir === '') return null;
-  const idx = dir.lastIndexOf('/');
-  return idx === -1 ? '' : dir.slice(0, idx);
-}
-
-function findConfigInDirOrRoot(
+/**
+ * Finds the nearest config file by walking from `dir` up to the repository root,
+ * honoring `candidates` precedence within each directory.
+ */
+function findNearestConfig(
   dir: string,
   candidates: readonly string[],
   repoFiles: ReadonlySet<string>,
 ): string | undefined {
-  for (const name of candidates) {
-    const localPath = joinPosix(dir, name);
-    if (repoFiles.has(localPath)) return localPath;
-  }
-  if (dir !== '') {
+  let current: string | null = dir;
+  while (current !== null) {
     for (const name of candidates) {
-      if (repoFiles.has(name)) return name;
+      const candidatePath = joinPosix(current, name);
+      if (repoFiles.has(candidatePath)) return candidatePath;
     }
+    current = parentPosixDir(current);
   }
   return undefined;
 }
@@ -54,6 +43,19 @@ export interface DiscoverPackagesInput {
   readRepoFile: (posixRelativePath: string) => Promise<string | undefined>;
 }
 
+/** Nearest directory (walking upward) containing a `package.json`, or `''` for the repo root. */
+export function findOwningPackageDir(
+  posixFilePath: string,
+  repoFiles: ReadonlySet<string>,
+): string {
+  let dir: string | null = posixDirname(toPosix(posixFilePath));
+  while (dir !== null) {
+    if (repoFiles.has(joinPosix(dir, PACKAGE_JSON_FILENAME))) return dir;
+    dir = parentPosixDir(dir);
+  }
+  return '';
+}
+
 /**
  * Discovers the owning package(s) for all changed source files by walking up
  * to the nearest `package.json`, falling back to the repository root.
@@ -62,35 +64,19 @@ export async function discoverOwningPackages(
   input: DiscoverPackagesInput,
 ): Promise<OwningPackage[]> {
   const packageManager = detectPackageManager(input.repoFiles);
-  const discoveredDirs = new Set<string>();
-
-  for (const rawPath of input.changedSourcePaths) {
-    const normalized = rawPath.replaceAll('\\', '/');
-    const lastSlash = normalized.lastIndexOf('/');
-    let dir: string | null = lastSlash === -1 ? '' : normalized.slice(0, lastSlash);
-    let foundDir = '';
-
-    while (dir !== null) {
-      if (input.repoFiles.has(joinPosix(dir, 'package.json'))) {
-        foundDir = dir;
-        break;
-      }
-      dir = parentPosixDir(dir);
-    }
-
-    discoveredDirs.add(foundDir);
-  }
+  const discoveredDirs = new Set<string>(
+    input.changedSourcePaths.map((p) => findOwningPackageDir(p, input.repoFiles)),
+  );
 
   // Always include root package if no source files were changed (e.g., config-only diff).
-  if (discoveredDirs.size === 0 && input.repoFiles.has('package.json')) {
+  if (discoveredDirs.size === 0 && input.repoFiles.has(PACKAGE_JSON_FILENAME)) {
     discoveredDirs.add('');
   }
 
   const results: OwningPackage[] = [];
   for (const relDir of [...discoveredDirs].sort()) {
-    const pkgJsonPath = joinPosix(relDir, 'package.json');
     let pkgName: string | undefined;
-    const pkgRaw = await input.readRepoFile(pkgJsonPath);
+    const pkgRaw = await input.readRepoFile(joinPosix(relDir, PACKAGE_JSON_FILENAME));
     if (pkgRaw) {
       try {
         const parsed = JSON.parse(pkgRaw) as { name?: unknown };
@@ -102,17 +88,12 @@ export async function discoverOwningPackages(
       }
     }
 
-    const tsconfigPath = findConfigInDirOrRoot(relDir, ['tsconfig.json'], input.repoFiles);
-    const vitestConfigPath = findConfigInDirOrRoot(
-      relDir,
-      VITEST_CONFIG_CANDIDATES,
-      input.repoFiles,
-    );
+    const tsconfigPath = findNearestConfig(relDir, [TSCONFIG_FILENAME], input.repoFiles);
+    const vitestConfigPath = findNearestConfig(relDir, VITEST_CONFIG_FILENAMES, input.repoFiles);
 
-    const rootDir = relDir === '' ? path.resolve(input.repoRoot) : path.resolve(input.repoRoot, relDir);
     results.push({
       ...(pkgName !== undefined ? { name: pkgName } : {}),
-      rootDir,
+      rootDir: path.resolve(input.repoRoot, relDir),
       relativeRootDir: relDir,
       packageManager,
       ...(tsconfigPath !== undefined ? { tsconfigPath } : {}),

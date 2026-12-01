@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { LIMITS } from '../util/text.js';
+import { SchemaVersionSchema } from './common.js';
 
 export const LineRangeSchema = z
   .object({
@@ -83,7 +85,7 @@ export const ChangedSymbolSchema = z
     baseRange: LineRangeSchema.optional(),
     headRange: LineRangeSchema.optional(),
     /** Bounded source excerpt of the symbol's BASE declaration for catching-test grounding. */
-    baseSourceExcerpt: z.string().max(4000).optional(),
+    baseSourceExcerpt: z.string().max(LIMITS.baseSourceExcerptMax).optional(),
     /** True only when the symbol exists on both base and head so a direct base=PASS test can target it. */
     eligibleForCatchingTest: z.boolean(),
   })
@@ -93,7 +95,8 @@ export const ChangedSymbolSchema = z
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ['eligibleForCatchingTest'],
-          message: 'An added symbol does not exist on base and cannot be directly eligibleForCatchingTest',
+          message:
+            'An added symbol does not exist on base and cannot be directly eligibleForCatchingTest',
         });
       }
       if (sym.baseRange !== undefined) {
@@ -109,7 +112,8 @@ export const ChangedSymbolSchema = z
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ['eligibleForCatchingTest'],
-          message: 'A removed symbol does not exist on head and cannot be directly eligibleForCatchingTest',
+          message:
+            'A removed symbol does not exist on head and cannot be directly eligibleForCatchingTest',
         });
       }
       if (sym.headRange !== undefined) {
@@ -163,7 +167,7 @@ export const ChangeMetadataSchema = z.object({
 export type ChangeMetadata = z.infer<typeof ChangeMetadataSchema>;
 
 export const DiffContextBundleSchema = z.object({
-  schemaVersion: z.literal('1.0'),
+  schemaVersion: SchemaVersionSchema,
   repoRoot: z.string().min(1),
   baseSha: z.string().min(1),
   headSha: z.string().min(1),

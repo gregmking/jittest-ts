@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-  MockLlmClient,
   type CandidateVerificationReceipt,
   type DiffContextBundle,
   type GeneratedCandidate,
 } from '@jittest-ts/core';
+import { MockLlmClient } from '@jittest-ts/llm';
 import {
   buildGenerationPrompt,
   computeEphemeralImportHints,
@@ -107,7 +107,8 @@ function makeReceipt(
         durationMs: 20,
         numTotalTests: baseOutcome === 'COLLECTION_OR_SETUP_ERROR' ? 0 : 1,
         numPassedTests: baseOutcome === 'PASS' ? 1 : 0,
-        numFailedTests: baseOutcome === 'PASS' || baseOutcome === 'COLLECTION_OR_SETUP_ERROR' ? 0 : 1,
+        numFailedTests:
+          baseOutcome === 'PASS' || baseOutcome === 'COLLECTION_OR_SETUP_ERROR' ? 0 : 1,
         suspiciousZeroAssertions: false,
         errors:
           baseOutcome === 'PASS'
@@ -219,9 +220,9 @@ describe('@jittest-ts/generators', () => {
     expect(fencedOut).toHaveLength(1);
     expect(fencedOut[0]?.code).toContain("it('fenced'");
 
-    expect(parseRepairedCodeResponse('{"code":"it(\'x\', () => { expect(1).toBe(1); })"}')).toContain(
-      "it('x'",
-    );
+    expect(
+      parseRepairedCodeResponse('{"code":"it(\'x\', () => { expect(1).toBe(1); })"}'),
+    ).toContain("it('x'");
     expect(
       parseRepairedCodeResponse("```typescript\nit('fixed', () => { expect(1).toBe(1); });\n```"),
     ).toContain("it('fixed'");
@@ -257,15 +258,18 @@ describe('@jittest-ts/generators', () => {
     const client = new MockLlmClient((req) => {
       if (req.systemPrompt.includes('DODGY-DIFF')) {
         return JSON.stringify({
-          candidates: [
-            { title: 't1', targetSymbol: 'clamp', hypothesis: 'h1', code: dupCode },
-          ],
+          candidates: [{ title: 't1', targetSymbol: 'clamp', hypothesis: 'h1', code: dupCode }],
         });
       }
       return JSON.stringify({
         candidates: [
           // Whitespace/comment duplicate of dupCode -> must be deduped!
-          { title: 't1-dup', targetSymbol: 'clamp', hypothesis: 'h1', code: `// comment\n${dupCode}  ` },
+          {
+            title: 't1-dup',
+            targetSymbol: 'clamp',
+            hypothesis: 'h1',
+            code: `// comment\n${dupCode}  `,
+          },
           { title: 't2', targetSymbol: 'clamp', hypothesis: 'h2', code: uniqueCode },
         ],
       });
@@ -290,7 +294,9 @@ describe('@jittest-ts/generators', () => {
         throw new Error('transient provider length error');
       }
       return JSON.stringify({
-        candidates: [{ title: 'survived', targetSymbol: 'clamp', hypothesis: 'h', code: uniqueCode }],
+        candidates: [
+          { title: 'survived', targetSymbol: 'clamp', hypothesis: 'h', code: uniqueCode },
+        ],
       });
     });
     const partialRes = await generateCandidates({
@@ -330,12 +336,18 @@ describe('@jittest-ts/generators', () => {
     const res = await verifyCandidateWithBaseRepair({
       candidate,
       client,
-      importHints: [{ sourcePath: 'packages/math/src/clamp.ts', importSpecifier: '../src/clamp.js' }],
+      importHints: [
+        { sourcePath: 'packages/math/src/clamp.ts', importSpecifier: '../src/clamp.js' },
+      ],
       maxBaseRepairAttempts: 1,
       verify: async (_id, code) => {
         verifyCalls += 1;
         if (code.includes('clmp.js')) {
-          return makeReceipt('COLLECTION_OR_SETUP_ERROR', undefined, 'Cannot find module "../src/clmp.js"');
+          return makeReceipt(
+            'COLLECTION_OR_SETUP_ERROR',
+            undefined,
+            'Cannot find module "../src/clmp.js"',
+          );
         }
         return makeReceipt('PASS', 'ASSERTION_FAILURE');
       },
@@ -380,8 +392,8 @@ describe('@jittest-ts/generators', () => {
 
     // Still broken after 1 repair attempt -> must stop at repairAttempts === 1
     let attempt = 0;
-    const stillBrokenClient = new MockLlmClient(
-      () => JSON.stringify({ code: `// attempt ${++attempt}\nit('x', () => { expect(1).toBe(1); });` }),
+    const stillBrokenClient = new MockLlmClient(() =>
+      JSON.stringify({ code: `// attempt ${++attempt}\nit('x', () => { expect(1).toBe(1); });` }),
     );
     const capRes = await verifyCandidateWithBaseRepair({
       candidate,

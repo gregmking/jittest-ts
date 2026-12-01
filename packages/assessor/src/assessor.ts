@@ -1,5 +1,15 @@
 import {
   CandidateAssessmentSchema,
+  LIMITS,
+  SCHEMA_VERSION,
+  ZERO_USAGE,
+  addUsage,
+  clamp01,
+  createLimiter,
+  round4,
+  sumUsage,
+  throwIfAborted,
+  truncate,
   type AssessorDecision,
   type CandidateAssessment,
   type CandidateVerificationReceipt,
@@ -8,11 +18,17 @@ import {
   type GeneratedCandidate,
   type JudgeLabel,
   type JudgeVote,
+  type Limiter,
   type LlmClient,
   type LlmTokenUsage,
   type RubFakeVerdict,
 } from '@jittest-ts/core';
 import { buildAssessorPrompt, parseJudgeVoteResponse } from './prompt.js';
+
+/** Default output-token budget for a judge call (adapters clamp to model ceilings). */
+export const DEFAULT_JUDGE_MAX_TOKENS = 6_000;
+/** Default number of concurrent judge LLM calls across all candidates. */
+export const DEFAULT_LLM_CONCURRENCY = 4;
 
 export interface JudgeSpec {
   judgeId: string;
@@ -20,6 +36,7 @@ export interface JudgeSpec {
   model?: string;
   temperature?: number;
   timeoutMs?: number;
+  maxOutputTokens?: number;
 }
 
 export interface AssessorConfig {
@@ -37,6 +54,14 @@ export interface AssessorConfig {
   maxSurfacedPerPr?: number;
   /** Max retries when a judge returns malformed JSON (default 1). */
   maxParseRetries?: number;
+  /** Max concurrent judge calls across all candidates (default 4). */
+  llmConcurrency?: number;
+  /**
+   * When every configured judge fails (outage, bad credentials), RubFake's prior alone may not
+   * surface a catch unless this is true (default false; capped at BORDERLINE_REVIEW). The explicit
+   * zero-judge ablation (`judges: []`) always ranks on the prior.
+   */
+  allowRubFakeOnlySurfacing?: boolean;
 }
 
 export interface AssessCandidateInput {
@@ -46,19 +71,14 @@ export interface AssessCandidateInput {
   diffContext: DiffContextBundle;
   judges: readonly JudgeSpec[];
   config?: AssessorConfig;
+  /** Shared limiter for judge calls (created from `config.llmConcurrency` when omitted). */
+  limiter?: Limiter;
+  signal?: AbortSignal;
 }
 
 export interface AssessCandidateResult {
   assessment: CandidateAssessment;
   usage: LlmTokenUsage;
-}
-
-function round4(n: number): number {
-  return Math.round(n * 10_000) / 10_000;
-}
-
-function clamp01(n: number): number {
-  return Math.min(1, Math.max(0, n));
 }
 
 /**
@@ -75,63 +95,61 @@ const LABEL_TIE_PRIORITY: Record<JudgeLabel, number> = {
 export function computeConservativeMajorityLabel(votes: readonly JudgeVote[]): JudgeLabel {
   if (votes.length === 0) return 'UNCERTAIN';
   const counts = new Map<JudgeLabel, number>();
-  for (const v of votes) {
-    counts.set(v.label, (counts.get(v.label) ?? 0) + 1);
-  }
+  for (const v of votes) counts.set(v.label, (counts.get(v.label) ?? 0) + 1);
   const ranked = [...counts.entries()].sort(
     (a, b) => b[1] - a[1] || LABEL_TIE_PRIORITY[a[0]] - LABEL_TIE_PRIORITY[b[0]],
   );
   return ranked[0]![0];
 }
 
+interface Thresholds {
+  surface: number;
+  borderline: number;
+}
+
 function decideFromScore(
   finalScore: number,
-  majorityLabel: JudgeLabel,
-  judgesRan: boolean,
-  surfaceThreshold: number,
-  borderlineThreshold: number,
+  thresholds: Thresholds,
+  surfaceAllowed: boolean,
 ): AssessorDecision {
-  if (finalScore >= surfaceThreshold && (!judgesRan || majorityLabel === 'TRUE_REGRESSION')) {
-    return 'SURFACE_CATCH';
-  }
-  if (finalScore >= borderlineThreshold) {
-    return 'BORDERLINE_REVIEW';
-  }
+  if (finalScore >= thresholds.surface && surfaceAllowed) return 'SURFACE_CATCH';
+  if (finalScore >= thresholds.borderline) return 'BORDERLINE_REVIEW';
   return 'SUPPRESS';
 }
+
+const RETRY_SUFFIX =
+  '\n\nIMPORTANT: Your previous response was not valid JSON matching the required schema. Respond with STRICT JSON ONLY.';
 
 async function runSingleJudge(
   judge: JudgeSpec,
   systemPrompt: string,
   userPrompt: string,
   maxParseRetries: number,
+  limiter: Limiter,
+  signal: AbortSignal | undefined,
 ): Promise<{ vote: JudgeVote; usage: LlmTokenUsage }> {
   const model = judge.model ?? judge.client.defaultModel;
-  let inputTokens = 0;
-  let outputTokens = 0;
+  let usage: LlmTokenUsage = { ...ZERO_USAGE };
   let totalLatency = 0;
   let lastError = 'Judge returned malformed JSON.';
 
   for (let attempt = 0; attempt <= maxParseRetries; attempt++) {
     const start = Date.now();
     try {
-      const res = await judge.client.complete({
-        model,
-        systemPrompt,
-        userPrompt:
-          attempt === 0
-            ? userPrompt
-            : `${userPrompt}\n\nIMPORTANT: Your previous response was not valid JSON matching the required schema. Respond with STRICT JSON ONLY.`,
-        temperature: judge.temperature ?? 0.0,
-        maxTokens: 6_000,
-        jsonMode: true,
-        ...(judge.timeoutMs !== undefined ? { timeoutMs: judge.timeoutMs } : {}),
-      });
+      const res = await limiter(() =>
+        judge.client.complete({
+          model,
+          systemPrompt,
+          userPrompt: attempt === 0 ? userPrompt : `${userPrompt}${RETRY_SUFFIX}`,
+          temperature: judge.temperature ?? 0.0,
+          maxTokens: judge.maxOutputTokens ?? DEFAULT_JUDGE_MAX_TOKENS,
+          jsonMode: true,
+          ...(judge.timeoutMs !== undefined ? { timeoutMs: judge.timeoutMs } : {}),
+          ...(signal !== undefined ? { signal } : {}),
+        }),
+      );
       totalLatency += Math.max(0, res.latencyMs || Date.now() - start);
-      if (res.usage) {
-        inputTokens += res.usage.inputTokens;
-        outputTokens += res.usage.outputTokens;
-      }
+      usage = addUsage(usage, res.usage);
 
       const parsed = parseJudgeVoteResponse(res.content);
       if (parsed) {
@@ -140,19 +158,16 @@ async function runSingleJudge(
             judgeId: judge.judgeId,
             provider: res.provider,
             model: res.model,
-            label: parsed.label,
-            regressionProbability: parsed.regressionProbability,
-            severity: parsed.severity,
-            rationale: parsed.rationale,
-            citedRubFakeRules: parsed.citedRubFakeRules,
+            ...parsed,
             parseStatus: 'OK',
             latencyMs: totalLatency,
           },
-          usage: { inputTokens, outputTokens },
+          usage,
         };
       }
       lastError = `Malformed JSON response from judge ${judge.judgeId}.`;
     } catch (err) {
+      throwIfAborted(signal);
       totalLatency += Math.max(0, Date.now() - start);
       lastError = err instanceof Error ? err.message : String(err);
       break;
@@ -167,125 +182,119 @@ async function runSingleJudge(
       label: 'UNCERTAIN',
       regressionProbability: 0.5,
       severity: 'LOW',
-      rationale: `Fallback uncertain vote: ${lastError}`.slice(0, 1200),
+      rationale: truncate(`Fallback uncertain vote: ${lastError}`, LIMITS.judgeRationale),
       citedRubFakeRules: [],
       parseStatus: 'FALLBACK_UNCERTAIN',
       latencyMs: totalLatency,
     },
-    usage: { inputTokens, outputTokens },
+    usage,
   };
 }
 
 /**
- * Runs the calibrated multi-model judge ensemble on a single candidate (ADR-007).
+ * Runs the multi-model judge ensemble on a single candidate and fuses it with RubFake's
+ * deterministic prior (ADR-007). The fusion is a weighted blend; it is not statistically
+ * calibrated until Phase 4 fits calibration parameters on labeled data.
  */
-export async function assessCandidate(
-  input: AssessCandidateInput,
-): Promise<AssessCandidateResult> {
+export async function assessCandidate(input: AssessCandidateInput): Promise<AssessCandidateResult> {
   const { candidate, receipt, rubFake, diffContext, judges } = input;
-  const rubFakeWeight = clamp01(input.config?.rubFakeWeight ?? 0.25);
-  const disagreementPenalty = clamp01(input.config?.disagreementPenalty ?? 0.15);
-  const disagreementThreshold = clamp01(input.config?.disagreementThreshold ?? 0.4);
-  const surfaceThreshold = clamp01(input.config?.surfaceThreshold ?? 0.7);
-  const borderlineThreshold = clamp01(input.config?.borderlineThreshold ?? 0.45);
-  const maxParseRetries = Math.max(0, input.config?.maxParseRetries ?? 1);
+  const config = input.config ?? {};
+  const rubFakeWeight = clamp01(config.rubFakeWeight ?? 0.25);
+  const disagreementPenalty = clamp01(config.disagreementPenalty ?? 0.15);
+  const disagreementThreshold = clamp01(config.disagreementThreshold ?? 0.4);
+  const thresholds: Thresholds = {
+    surface: clamp01(config.surfaceThreshold ?? 0.7),
+    borderline: clamp01(config.borderlineThreshold ?? 0.45),
+  };
+  const maxParseRetries = Math.max(0, config.maxParseRetries ?? 1);
+  const limiter = input.limiter ?? createLimiter(config.llmConcurrency ?? DEFAULT_LLM_CONCURRENCY);
   const now = new Date().toISOString();
 
-  // 1. Pipeline gate: RubFake KILL or non-weak-catch receipts are suppressed immediately without LLM calls.
+  const build = (
+    fields: Pick<
+      CandidateAssessment,
+      'decision' | 'finalScore' | 'voteSpread' | 'majorityLabel' | 'ensembleStatus' | 'votes'
+    > &
+      Partial<Pick<CandidateAssessment, 'meanJudgeProbability'>>,
+    usage: LlmTokenUsage,
+  ): AssessCandidateResult => ({
+    assessment: CandidateAssessmentSchema.parse({
+      schemaVersion: SCHEMA_VERSION,
+      candidateId: candidate.candidateId,
+      rubFakeAction: rubFake.action,
+      rubFakePriorScore: rubFake.priorScore,
+      assessedAt: now,
+      ...fields,
+    }),
+    usage,
+  });
+
+  // 1. Pipeline gate: RubFake KILL or non-weak-catch receipts are suppressed without LLM calls.
   if (rubFake.action === 'KILL' || receipt.verdict !== 'VERIFIED_WEAK_CATCH') {
-    return {
-      assessment: CandidateAssessmentSchema.parse({
-        schemaVersion: '1.0',
-        candidateId: candidate.candidateId,
+    return build(
+      {
         decision: 'SUPPRESS',
         finalScore: 0,
         voteSpread: 0,
         majorityLabel: 'BRITTLE_OR_FAKE_TEST',
-        ensembleStatus: 'SKIPPED_RUBFAKE_ONLY',
-        rubFakeAction: rubFake.action,
-        rubFakePriorScore: rubFake.priorScore,
+        ensembleStatus: 'GATED',
         votes: [],
-        assessedAt: now,
-      }),
-      usage: { inputTokens: 0, outputTokens: 0 },
-    };
+      },
+      { ...ZERO_USAGE },
+    );
   }
 
-  // 2. Zero-judge ablation / RubFake-only mode
+  // 2. Explicit zero-judge ablation: rank on the RubFake prior alone.
   if (judges.length === 0) {
     const finalScore = round4(rubFake.priorScore);
-    return {
-      assessment: CandidateAssessmentSchema.parse({
-        schemaVersion: '1.0',
-        candidateId: candidate.candidateId,
-        decision: decideFromScore(
-          finalScore,
-          'UNCERTAIN',
-          false,
-          surfaceThreshold,
-          borderlineThreshold,
-        ),
+    return build(
+      {
+        decision: decideFromScore(finalScore, thresholds, true),
         finalScore,
         voteSpread: 0,
         majorityLabel: 'UNCERTAIN',
         ensembleStatus: 'SKIPPED_RUBFAKE_ONLY',
-        rubFakeAction: rubFake.action,
-        rubFakePriorScore: rubFake.priorScore,
         votes: [],
-        assessedAt: now,
-      }),
-      usage: { inputTokens: 0, outputTokens: 0 },
-    };
+      },
+      { ...ZERO_USAGE },
+    );
   }
 
-  // 3. Parallel multi-judge evaluation
+  // 3. Parallel multi-judge evaluation (bounded by the shared limiter)
   const { systemPrompt, userPrompt } = buildAssessorPrompt({
     candidate,
     receipt,
     rubFake,
     diffContext,
   });
-
   const settled = await Promise.all(
-    judges.map((j) => runSingleJudge(j, systemPrompt, userPrompt, maxParseRetries)),
+    judges.map((j) =>
+      runSingleJudge(j, systemPrompt, userPrompt, maxParseRetries, limiter, input.signal),
+    ),
   );
-
   const votes = settled.map((s) => s.vote);
-  const usage: LlmTokenUsage = settled.reduce(
-    (acc, s) => ({
-      inputTokens: acc.inputTokens + s.usage.inputTokens,
-      outputTokens: acc.outputTokens + s.usage.outputTokens,
-    }),
-    { inputTokens: 0, outputTokens: 0 },
-  );
-
+  const usage = sumUsage(settled.map((s) => s.usage));
   const okVotes = votes.filter((v) => v.parseStatus === 'OK');
 
-  // 4. All judges failed -> degrade cleanly to RubFake priorScore
+  // 4. All judges failed -> degrade to RubFake prior, but never surface on the prior alone
+  //    unless explicitly allowed (precision-first: an outage must not change what is surfaced).
   if (okVotes.length === 0) {
     const finalScore = round4(rubFake.priorScore);
-    return {
-      assessment: CandidateAssessmentSchema.parse({
-        schemaVersion: '1.0',
-        candidateId: candidate.candidateId,
+    return build(
+      {
         decision: decideFromScore(
           finalScore,
-          'UNCERTAIN',
-          false,
-          surfaceThreshold,
-          borderlineThreshold,
+          thresholds,
+          config.allowRubFakeOnlySurfacing ?? false,
         ),
         finalScore,
         voteSpread: 0,
         majorityLabel: 'UNCERTAIN',
         ensembleStatus: 'DEGRADED_RUBFAKE_ONLY',
-        rubFakeAction: rubFake.action,
-        rubFakePriorScore: rubFake.priorScore,
         votes,
-        assessedAt: now,
-      }),
+      },
       usage,
-    };
+    );
   }
 
   const probs = okVotes.map((v) => v.regressionProbability);
@@ -294,37 +303,25 @@ export async function assessCandidate(
   const majorityLabel = computeConservativeMajorityLabel(okVotes);
   const ensembleStatus: EnsembleStatus =
     okVotes.length === judges.length ? 'OK' : 'PARTIAL_DEGRADED';
-
   const penalty = disagreementPenalty * Math.max(0, voteSpread - disagreementThreshold);
   const finalScore = clamp01(
-    round4((1 - rubFakeWeight) * meanJudgeProbability + rubFakeWeight * rubFake.priorScore - penalty),
+    round4(
+      (1 - rubFakeWeight) * meanJudgeProbability + rubFakeWeight * rubFake.priorScore - penalty,
+    ),
   );
 
-  const decision = decideFromScore(
-    finalScore,
-    majorityLabel,
-    true,
-    surfaceThreshold,
-    borderlineThreshold,
-  );
-
-  return {
-    assessment: CandidateAssessmentSchema.parse({
-      schemaVersion: '1.0',
-      candidateId: candidate.candidateId,
-      decision,
+  return build(
+    {
+      decision: decideFromScore(finalScore, thresholds, majorityLabel === 'TRUE_REGRESSION'),
       finalScore,
       meanJudgeProbability,
       voteSpread,
       majorityLabel,
       ensembleStatus,
-      rubFakeAction: rubFake.action,
-      rubFakePriorScore: rubFake.priorScore,
       votes,
-      assessedAt: now,
-    }),
+    },
     usage,
-  };
+  );
 }
 
 export interface CandidatePipelineItem {
@@ -338,6 +335,7 @@ export interface AssessAndRankInput {
   diffContext: DiffContextBundle;
   judges: readonly JudgeSpec[];
   config?: AssessorConfig;
+  signal?: AbortSignal;
 }
 
 export interface AssessAndRankResult {
@@ -349,40 +347,36 @@ export interface AssessAndRankResult {
 function dedupKeyForCatch(item: CandidatePipelineItem): string {
   const primaryFile = item.rubFake.metrics.matchedChangedFiles[0] ?? 'unknown-file';
   const primarySymbol =
-    item.candidate.targetSymbol ?? item.rubFake.metrics.targetedChangedSymbols[0] ?? 'unknown-symbol';
+    item.candidate.targetSymbol ??
+    item.rubFake.metrics.targetedChangedSymbols[0] ??
+    'unknown-symbol';
   const headOutcome = item.receipt.headRuns[0]?.outcome ?? 'NONE';
   return `${primaryFile}::${primarySymbol}::${headOutcome}`;
 }
 
 /**
- * Assesses all verified candidates, ranks deterministically, deduplicates per
- * `(primaryFile, targetSymbol, headOutcome)`, and enforces `maxSurfacedPerPr` (ADR-007).
+ * Assesses all verified candidates (judge calls bounded by `llmConcurrency`), ranks
+ * deterministically, deduplicates per `(primaryFile, targetSymbol, headOutcome)`, and enforces
+ * `maxSurfacedPerPr` (ADR-007).
  */
 export async function assessAndRankCandidates(
   input: AssessAndRankInput,
 ): Promise<AssessAndRankResult> {
   const maxSurfaced = Math.max(0, input.config?.maxSurfacedPerPr ?? 3);
+  const limiter = createLimiter(input.config?.llmConcurrency ?? DEFAULT_LLM_CONCURRENCY);
 
   const results = await Promise.all(
     input.items.map(async (item) => {
       const res = await assessCandidate({
-        candidate: item.candidate,
-        receipt: item.receipt,
-        rubFake: item.rubFake,
+        ...item,
         diffContext: input.diffContext,
         judges: input.judges,
+        limiter,
         ...(input.config !== undefined ? { config: input.config } : {}),
+        ...(input.signal !== undefined ? { signal: input.signal } : {}),
       });
       return { item, ...res };
     }),
-  );
-
-  const usage: LlmTokenUsage = results.reduce(
-    (acc, r) => ({
-      inputTokens: acc.inputTokens + r.usage.inputTokens,
-      outputTokens: acc.outputTokens + r.usage.outputTokens,
-    }),
-    { inputTokens: 0, outputTokens: 0 },
   );
 
   // Deterministic ranking: finalScore desc -> rubFakePriorScore desc -> candidateId asc
@@ -393,10 +387,8 @@ export async function assessAndRankCandidates(
       a.assessment.candidateId.localeCompare(b.assessment.candidateId),
   );
 
-  const assessments = results.map((r) => r.assessment);
   const surfacedCatches: CandidateAssessment[] = [];
   const seenKeys = new Set<string>();
-
   for (const entry of results) {
     if (surfacedCatches.length >= maxSurfaced) break;
     if (entry.assessment.decision !== 'SURFACE_CATCH') continue;
@@ -407,8 +399,8 @@ export async function assessAndRankCandidates(
   }
 
   return {
-    assessments,
+    assessments: results.map((r) => r.assessment),
     surfacedCatches,
-    usage,
+    usage: sumUsage(results.map((r) => r.usage)),
   };
 }

@@ -26,3 +26,9 @@ Importing our own bundled copy of Vitest to run tests inside arbitrary target re
 - Eliminates Vitest version skew across target repositories.
 - Separates genuine SUT crashes from bugs inside generated candidate tests.
 - Guarantees every surfaced weak catch is deterministically reproducible.
+
+## Addendum (2026-12-01, review remediation)
+
+- **Structured reporter:** Vitest's built-in JSON reporter only exposes flattened `failureMessages`, so the original `AssertionError`/`actual`/`expected`/`showDiff` checks never had data and classification fell back to message regexes. A generated reporter implementing both `onTestRunEnd` (Vitest >= 3) and the deprecated `onFinished` (Vitest 1.x–3.x) now records each error's `name`, `actual`, `expected`, `showDiff`, `code`, and `stack`; Vitest's JSON reporter still runs alongside it, and its `failureMessages` (with regex heuristics) are used only when the structured report is missing.
+- **Overlay overrides:** in addition to the original settings, the overlay forces `retry: 0`, disables coverage and typecheck, disables shuffling/concurrent sequencing and `.only`, and collapses Vitest `projects`/`workspace` onto the project that owns the target package. A target `retry` would otherwise hide exactly the flakiness this ADR's confirmation runs are meant to detect.
+- **Reproducible receipts:** worktree, run-directory, and caller-repo paths plus per-run file nonces are replaced with stable placeholders (`<worktree>`, `<run>`, `<repo>`, including realpath spellings such as macOS `/private/var/...`) before classification, so receipts and the prompts built from them are byte-identical across runs.

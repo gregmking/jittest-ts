@@ -1,375 +1,226 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
-  CandidateVerificationReceiptSchema,
-  DiffContextBundleSchema,
-  MockLlmClient,
-  PrVerificationReportSchema,
-  RubFakeVerdictSchema,
-} from '@jittest-ts/core';
-import { runGit } from '@jittest-ts/diff-context';
-import { createLlmClientFromSpec, runCli } from './index.js';
+  cliVersion,
+  createLlmClientFromSpec,
+  inferCandidatePackage,
+  loadJittestConfig,
+  readGitHubPullRequestEvent,
+  runCli,
+  runPrVerificationPipeline,
+  splitBudget,
+} from './index.js';
+import { extractDiffContext } from '@jittest-ts/diff-context';
+import { MockLlmClient } from '@jittest-ts/llm';
+import { runGit } from '@jittest-ts/platform';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const WORKSPACE_NODE_MODULES = path.resolve(__dirname, '../../../node_modules');
-
-async function writeFixture(root: string, relPosix: string, content: string): Promise<void> {
-  const full = path.join(root, ...relPosix.split('/'));
-  await fs.mkdir(path.dirname(full), { recursive: true });
-  await fs.writeFile(full, content, 'utf8');
-}
-
-function makeCaptureIo() {
-  let stdout = '';
-  let stderr = '';
+function capture() {
+  const out = { stdout: '', stderr: '' };
   return {
+    out,
     io: {
       stdout: (s: string) => {
-        stdout += s;
+        out.stdout += s;
       },
       stderr: (s: string) => {
-        stderr += s;
+        out.stderr += s;
       },
-    },
-    get stdout() {
-      return stdout;
-    },
-    get stderr() {
-      return stderr;
     },
   };
 }
 
-describe('@jittest-ts/cli', () => {
-  let repoDir: string;
-  let candidateFile: string;
-  let baseSha: string;
-  let headSha: string;
+const tempDirs: string[] = [];
+async function tempDir(): Promise<string> {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'jittest-cli-unit-'));
+  tempDirs.push(dir);
+  return dir;
+}
+afterEach(async () => {
+  for (const d of tempDirs.splice(0)) await fs.rm(d, { recursive: true, force: true });
+});
 
-  beforeAll(async () => {
-    repoDir = await fs.mkdtemp(path.join(os.tmpdir(), 'jittest-cli-e2e-'));
-    await runGit(repoDir, ['init', '-b', 'main']);
-    await runGit(repoDir, ['config', 'user.name', 'Test Author']);
-    await runGit(repoDir, ['config', 'user.email', 'test@example.com']);
+describe('cli surface', () => {
+  it('prints version and per-command help', async () => {
+    const v = capture();
+    expect(await runCli(['--version'], v.io)).toBe(0);
+    expect(v.out.stdout.trim()).toBe(cliVersion());
+    expect(cliVersion()).toMatch(/^\d+\.\d+\.\d+/);
 
-    await writeFixture(repoDir, 'pnpm-lock.yaml', 'lockfileVersion: 9.0\n');
-    await writeFixture(repoDir, 'package.json', JSON.stringify({ name: 'cli-sut', type: 'module' }));
-    await writeFixture(
-      repoDir,
-      'src/clamp.ts',
-      'export function clamp(val: number, min: number, max: number): number {\n  return Math.min(max, Math.max(min, val));\n}\n',
-    );
-    await runGit(repoDir, ['add', '-A']);
-    await runGit(repoDir, ['commit', '-m', 'feat: initial clamp']);
-    baseSha = (await runGit(repoDir, ['rev-parse', 'HEAD'])).trim();
+    const h = capture();
+    expect(await runCli(['run', '--help'], h.io)).toBe(0);
+    expect(h.out.stdout).toContain('--github-event');
+    expect(h.out.stdout).toContain('--replay');
+    expect(h.out.stdout).not.toContain('filter-candidate');
+  });
 
-    await writeFixture(
-      repoDir,
-      'src/clamp.ts',
-      'export function clamp(val: number, min: number, max: number): number {\n  if (val > max) return max;\n  return val;\n}\n',
-    );
-    await runGit(repoDir, ['add', '-A']);
-    await runGit(repoDir, ['commit', '-m', 'refactor: simplify clamp']);
-    headSha = (await runGit(repoDir, ['rev-parse', 'HEAD'])).trim();
+  it('reports usage errors without stack traces', async () => {
+    const c = capture();
+    expect(
+      await runCli(['run', '--base', 'HEAD', '--head', 'HEAD', '--max-candidates', '0'], c.io),
+    ).toBe(1);
+    expect(c.out.stderr).toContain('invalid --max-candidates "0"');
 
-    const linkType = process.platform === 'win32' ? 'junction' : 'dir';
-    await fs.symlink(WORKSPACE_NODE_MODULES, path.join(repoDir, 'node_modules'), linkType);
+    const r = capture();
+    expect(
+      await runCli(
+        ['run', '--base', 'HEAD', '--head', 'HEAD', '--record', 'x', '--replay', 'y'],
+        r.io,
+      ),
+    ).toBe(1);
+    expect(r.out.stderr).toContain('mutually exclusive');
+  });
 
-    candidateFile = path.join(os.tmpdir(), `jittest-cli-cand-${Date.now()}.test.ts`);
+  it('splits candidate budgets across packages', () => {
+    expect(splitBudget(6, 1)).toEqual([6]);
+    expect(splitBudget(5, 2)).toEqual([3, 2]);
+    expect(splitBudget(1, 3)).toEqual([1, 1, 1]);
+  });
+
+  it('builds provider clients from the provider table', () => {
+    const or = createLlmClientFromSpec('openrouter:deepseek/r1', { OPENROUTER_API_KEY: 'k' });
+    expect(or.client.provider).toBe('openrouter');
+    expect(() => createLlmClientFromSpec('nope:model', {})).toThrow(/Supported providers: openai/);
+    expect(createLlmClientFromSpec('gemini:g', { GOOGLE_API_KEY: 'k' }).provider).toBe('gemini');
+  });
+});
+
+describe('config file and GitHub event inputs', () => {
+  it('loads jittest.config.json from the base revision, never the PR working tree', async () => {
+    const dir = await tempDir();
+    await runGit(dir, ['init', '-b', 'main']);
+    await runGit(dir, ['config', 'user.name', 'Test Author']);
+    await runGit(dir, ['config', 'user.email', 'test@example.com']);
+    await fs.writeFile(path.join(dir, 'README.md'), 'x');
+    await runGit(dir, ['add', '-A']);
+    await runGit(dir, ['commit', '-m', 'no config yet']);
+    expect((await loadJittestConfig(dir, undefined, 'HEAD')).config).toEqual({});
+
     await fs.writeFile(
-      candidateFile,
-      [
-        "import { expect, it } from 'vitest';",
-        "import { clamp } from '../src/clamp.js';",
-        "it('clamps below min', () => {",
-        '  expect(clamp(-5, 0, 10)).toBe(0);',
-        '});',
-      ].join('\n'),
-      'utf8',
-    );
-  });
-
-  afterAll(async () => {
-    await fs.rm(candidateFile, { force: true }).catch(() => undefined);
-    await fs.unlink(path.join(repoDir, 'node_modules')).catch(() => undefined);
-    await fs.rm(repoDir, { recursive: true, force: true }).catch(() => undefined);
-  });
-
-  it('prints help with exit code 0 and rejects unknown commands with exit code 1', async () => {
-    const helpCap = makeCaptureIo();
-    expect(await runCli(['--help'], helpCap.io)).toBe(0);
-    expect(helpCap.stdout).toContain('run');
-    expect(helpCap.stdout).toContain('extract-context');
-    expect(helpCap.stdout).toContain('verify-candidate');
-    expect(helpCap.stdout).toContain('filter-candidate');
-
-    const badCap = makeCaptureIo();
-    expect(await runCli(['nonexistent'], badCap.io)).toBe(1);
-    expect(badCap.stderr).toContain('unknown command');
-  });
-
-  it('runs extract-context --json and emits a valid DiffContextBundle', async () => {
-    const cap = makeCaptureIo();
-    const code = await runCli(
-      ['extract-context', '--repo', repoDir, '--base', baseSha, '--head', headSha, '--json'],
-      cap.io,
-    );
-    expect(code).toBe(0);
-    const parsed = DiffContextBundleSchema.parse(JSON.parse(cap.stdout));
-    expect(parsed.changedSymbols[0]?.qualifiedName).toBe('clamp');
-    expect(parsed.changedSymbols[0]?.eligibleForCatchingTest).toBe(true);
-  });
-
-  it('runs verify-candidate --json --fail-on-catch and returns exit code 2 on VERIFIED_WEAK_CATCH', async () => {
-    const cap = makeCaptureIo();
-    const code = await runCli(
-      [
-        'verify-candidate',
-        '--repo',
-        repoDir,
-        '--base',
-        baseSha,
-        '--head',
-        headSha,
-        '--candidate',
-        candidateFile,
-        '--confirm',
-        '1',
-        '--json',
-        '--fail-on-catch',
-      ],
-      cap.io,
-    );
-    expect(code).toBe(2);
-    const receipt = CandidateVerificationReceiptSchema.parse(JSON.parse(cap.stdout));
-    expect(receipt.verdict).toBe('VERIFIED_WEAK_CATCH');
-    expect(receipt.determinism.runsPerRevision).toBe(2);
-  }, 45_000);
-
-  it('composes extract-context -> verify-candidate -> filter-candidate end to end', async () => {
-    const outDir = await fs.mkdtemp(path.join(os.tmpdir(), 'jittest-cli-filter-'));
-    const contextOut = path.join(outDir, 'context.json');
-    const receiptOut = path.join(outDir, 'receipt.json');
-    const verdictOut = path.join(outDir, 'verdict.json');
-    try {
-      const ctxCap = makeCaptureIo();
-      expect(
-        await runCli(
-          [
-            'extract-context',
-            '--repo',
-            repoDir,
-            '--base',
-            baseSha,
-            '--head',
-            headSha,
-            '--out',
-            contextOut,
-          ],
-          ctxCap.io,
-        ),
-      ).toBe(0);
-
-      const verCap = makeCaptureIo();
-      expect(
-        await runCli(
-          [
-            'verify-candidate',
-            '--repo',
-            repoDir,
-            '--base',
-            baseSha,
-            '--head',
-            headSha,
-            '--candidate',
-            candidateFile,
-            '--confirm',
-            '0',
-            '--out',
-            receiptOut,
-          ],
-          verCap.io,
-        ),
-      ).toBe(0);
-
-      const filCap = makeCaptureIo();
-      expect(
-        await runCli(
-          [
-            'filter-candidate',
-            '--candidate',
-            candidateFile,
-            '--receipt',
-            receiptOut,
-            '--context',
-            contextOut,
-            '--out',
-            verdictOut,
-            '--json',
-          ],
-          filCap.io,
-        ),
-      ).toBe(0);
-
-      const verdict = RubFakeVerdictSchema.parse(JSON.parse(filCap.stdout));
-      expect(verdict.action).toBe('BOOST');
-      expect(verdict.priorScore).toBe(0.8);
-      expect(verdict.findings.map((f) => f.ruleId)).toContain(
-        'RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION',
-      );
-      expect(verdict.findings.map((f) => f.ruleId)).toContain(
-        'RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT',
-      );
-
-      // Verify missing-required-args returns exit code 1
-      const errCap = makeCaptureIo();
-      expect(await runCli(['filter-candidate', '--candidate', candidateFile], errCap.io)).toBe(1);
-      expect(errCap.stderr).toContain('--candidate, --receipt, and --context are required');
-    } finally {
-      await fs.rm(outDir, { recursive: true, force: true }).catch(() => undefined);
-    }
-  }, 45_000);
-
-  it('validates provider:model specs cleanly in createLlmClientFromSpec', () => {
-    expect(() => createLlmClientFromSpec('badspec', {})).toThrow(/Expected "<provider>:<model>"/);
-    expect(() => createLlmClientFromSpec('openai:gpt-5', {})).toThrow(/OPENAI_API_KEY/);
-    expect(() => createLlmClientFromSpec('anthropic:claude-sonnet', {})).toThrow(/ANTHROPIC_API_KEY/);
-    expect(() => createLlmClientFromSpec('gemini:gemini-2.5-pro', {})).toThrow(/GEMINI_API_KEY/);
-
-    const oai = createLlmClientFromSpec('openai:gpt-5', { OPENAI_API_KEY: 'sk-test' });
-    expect(oai.provider).toBe('openai');
-    expect(oai.model).toBe('gpt-5');
-
-    const ollama = createLlmClientFromSpec('ollama:qwen2.5-coder:32b', {});
-    expect(ollama.provider).toBe('ollama');
-    expect(ollama.model).toBe('qwen2.5-coder:32b');
-  });
-
-  it('runs full 5-stage `jittest-ts run` end to end with base-only repair, RubFake KILL gate, and 2-judge ensemble', async () => {
-    const brokenImportTest = [
-      "import { expect, it } from 'vitest';",
-      "import { clamp } from '../src/clmp.js';",
-      "it('clamps below min', () => {",
-      '  expect(clamp(-5, 0, 10)).toBe(0);',
-      '});',
-    ].join('\n');
-
-    const repairedTest = [
-      "import { expect, it } from 'vitest';",
-      "import { clamp } from '../src/clamp.js';",
-      "it('clamps below min', () => {",
-      '  expect(clamp(-5, 0, 10)).toBe(0);',
-      '});',
-    ].join('\n');
-
-    const timingKillTest = [
-      "import { expect, it } from 'vitest';",
-      "import { clamp } from '../src/clamp.js';",
-      "it('checks clamp with unmocked timing threshold', () => {",
-      '  const t0 = performance.now();',
-      '  expect(clamp(-5, 0, 10)).toBe(0);',
-      '  expect(performance.now() - t0).toBeLessThan(10000);',
-      '});',
-    ].join('\n');
-
-    const generatorClient = new MockLlmClient((req) => {
-      if (req.systemPrompt.includes('repairing a TypeScript/Vitest test')) {
-        return JSON.stringify({ code: repairedTest });
-      }
-      if (req.systemPrompt.includes('DODGY-DIFF')) {
-        return JSON.stringify({
-          candidates: [
-            {
-              title: 'clamps below min',
-              targetSymbol: 'clamp',
-              hypothesis: 'head dropped lower bound clamp',
-              code: brokenImportTest,
-            },
-          ],
-        });
-      }
-      return JSON.stringify({
-        candidates: [
-          {
-            title: 'timing threshold test',
-            targetSymbol: 'clamp',
-            hypothesis: 'timing-coupled clamp check',
-            code: timingKillTest,
-          },
-        ],
-      });
-    });
-
-    const judge1Client = new MockLlmClient(() =>
+      path.join(dir, 'jittest.config.json'),
       JSON.stringify({
-        label: 'TRUE_REGRESSION',
-        regressionProbability: 0.92,
-        severity: 'HIGH',
-        rationale: 'Refactor unintentionally dropped the min bound check.',
-        citedRubFakeRules: ['RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION'],
+        maxCandidates: 4,
+        strictFs: true,
+        rubfake: { disabledRules: ['RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT'] },
       }),
     );
-    const judge2Client = new MockLlmClient(() =>
+    await runGit(dir, ['add', '-A']);
+    await runGit(dir, ['commit', '-m', 'trusted config']);
+
+    // A PR edits the config in its checkout to relax verification: it must be ignored.
+    await fs.writeFile(
+      path.join(dir, 'jittest.config.json'),
+      JSON.stringify({ maxCandidates: 1, strictFs: false, surfaceThreshold: 1 }),
+    );
+    const loaded = await loadJittestConfig(dir, undefined, 'HEAD');
+    expect(loaded.config.maxCandidates).toBe(4);
+    expect(loaded.config.strictFs).toBe(true);
+    expect(loaded.source).toBe('HEAD:jittest.config.json');
+    expect((await loadJittestConfig(dir, undefined, undefined)).config).toEqual({});
+
+    const bad = path.join(dir, 'bad.json');
+    await fs.writeFile(bad, JSON.stringify({ maxCandidates: 0, apiKey: 'sk-secret' }));
+    await expect(loadJittestConfig(dir, bad, 'HEAD')).rejects.toThrow(
+      /maxCandidates.*apiKey|Unrecognized key/s,
+    );
+  });
+
+  it('reads PR metadata from a GitHub pull_request event payload', async () => {
+    const dir = await tempDir();
+    const eventPath = path.join(dir, 'event.json');
+    await fs.writeFile(
+      eventPath,
       JSON.stringify({
-        label: 'TRUE_REGRESSION',
-        regressionProbability: 0.88,
-        severity: 'HIGH',
-        rationale: 'Confirmed silent lower-bound regression.',
-        citedRubFakeRules: ['RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT'],
+        pull_request: { title: 'Fix', body: null, base: { sha: 'abc' }, head: { sha: 'def' } },
       }),
     );
-
-    const cap = makeCaptureIo();
-    const exitCode = await runCli(
-      [
-        'run',
-        '--repo',
-        repoDir,
-        '--base',
-        baseSha,
-        '--head',
-        headSha,
-        '--pr-title',
-        'refactor: simplify clamp',
-        '--pr-body',
-        'Pure readability cleanup with no intended behavior changes.',
-        '--confirm',
-        '0',
-        '--max-candidates',
-        '2',
-        '--fail-on-catch',
-        '--json',
-      ],
-      cap.io,
-      {
-        generatorClient,
-        judges: [
-          { judgeId: 'mock:judge-1', client: judge1Client },
-          { judgeId: 'mock:judge-2', client: judge2Client },
-        ],
-      },
-    );
-
-    expect(exitCode).toBe(2);
-    const report = PrVerificationReportSchema.parse(JSON.parse(cap.stdout));
-    expect(report.telemetry.funnel).toEqual({
-      generated: 2,
-      repairedOnBase: 1,
-      verifiedWeakCatches: 2,
-      survivedRubFake: 1,
-      assessed: 1,
-      surfaced: 1,
+    expect(await readGitHubPullRequestEvent(eventPath)).toEqual({
+      title: 'Fix',
+      baseSha: 'abc',
+      headSha: 'def',
     });
-    expect(report.surfacedCatches).toHaveLength(1);
-    expect(report.surfacedCatches[0]?.candidateId).toBe('dodgy-diff-01');
-    expect(report.surfacedCatches[0]?.decision).toBe('SURFACE_CATCH');
-    expect(report.surfacedCatches[0]?.finalScore).toBe(0.875);
 
-    // Confirm RubFake KILL candidate was never sent to LLM judges
-    expect(judge1Client.calls).toHaveLength(1);
-    expect(judge2Client.calls).toHaveLength(1);
-  }, 60_000);
+    await fs.writeFile(eventPath, JSON.stringify({ push: {} }));
+    await expect(readGitHubPullRequestEvent(eventPath)).rejects.toThrow(/not a pull_request event/);
+  });
+});
+
+describe('multi-package behavior (review nits)', () => {
+  async function makeTwoPackageRepo(): Promise<{ dir: string; base: string; head: string }> {
+    const dir = await tempDir();
+    await runGit(dir, ['init', '-b', 'main']);
+    await runGit(dir, ['config', 'user.name', 'Test Author']);
+    await runGit(dir, ['config', 'user.email', 'test@example.com']);
+    const write = async (rel: string, content: string): Promise<void> => {
+      await fs.mkdir(path.dirname(path.join(dir, rel)), { recursive: true });
+      await fs.writeFile(path.join(dir, rel), content);
+    };
+    await write('package.json', JSON.stringify({ name: 'root', private: true }));
+    await write('packages/a/package.json', JSON.stringify({ name: '@x/a' }));
+    await write('packages/b/package.json', JSON.stringify({ name: '@x/b' }));
+    await write('packages/a/src/a.ts', 'export const a = (n: number) => n + 1;\n');
+    await write('packages/b/src/b.ts', 'export const b = (n: number) => n * 2;\n');
+    await runGit(dir, ['add', '-A']);
+    await runGit(dir, ['commit', '-m', 'base']);
+    const base = (await runGit(dir, ['rev-parse', 'HEAD'])).trim();
+    await write('packages/a/src/a.ts', 'export const a = (n: number) => n + 2;\n');
+    await write('packages/b/src/b.ts', 'export const b = (n: number) => n * 3;\n');
+    await runGit(dir, ['add', '-A']);
+    await runGit(dir, ['commit', '-m', 'head']);
+    const head = (await runGit(dir, ['rev-parse', 'HEAD'])).trim();
+    return { dir, base, head };
+  }
+
+  it('infers the candidate package from its imports and rejects ambiguity', async () => {
+    const { dir, base, head } = await makeTwoPackageRepo();
+    const bundle = await extractDiffContext({ repoRoot: dir, baseRef: base, headRef: head });
+    expect(bundle.owningPackages.map((p) => p.relativeRootDir)).toEqual([
+      'packages/a',
+      'packages/b',
+    ]);
+
+    expect(
+      inferCandidatePackage(bundle, "import { b } from '../src/b.js';\nit('x', () => {});"),
+    ).toBe('packages/b');
+    expect(inferCandidatePackage(bundle, "import { a } from '@x/a';\nit('x', () => {});")).toBe(
+      'packages/a',
+    );
+    expect(() => inferCandidatePackage(bundle, "import { it } from 'vitest';")).toThrow(
+      /Pass --package/,
+    );
+  });
+
+  it('keeps other packages running when one package fails generation, and fails only if all do', async () => {
+    const { dir, base, head } = await makeTwoPackageRepo();
+    const failB = new MockLlmClient((req) => {
+      if (req.userPrompt.includes('packages/b/src/b.ts => import'))
+        throw new Error('HTTP 400 prompt too large');
+      return JSON.stringify({ candidates: [] });
+    });
+    const report = await runPrVerificationPipeline({
+      repoRoot: dir,
+      baseRef: base,
+      headRef: head,
+      generatorClient: failB,
+      judges: [],
+    });
+    expect(report.telemetry.targetPackages).toEqual(['packages/a', 'packages/b']);
+    expect(report.telemetry.packageErrors).toEqual([
+      { packageRelativeDir: 'packages/b', message: 'HTTP 400 prompt too large' },
+    ]);
+
+    const failAll = new MockLlmClient(() => {
+      throw new Error('provider down');
+    });
+    await expect(
+      runPrVerificationPipeline({
+        repoRoot: dir,
+        baseRef: base,
+        headRef: head,
+        generatorClient: failAll,
+        judges: [],
+      }),
+    ).rejects.toThrow(/provider down/);
+  });
 });

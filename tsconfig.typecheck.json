@@ -7,9 +7,5 @@
     "declarationMap": false,
     "sourceMap": false
   },
-  "include": [
-    "vitest.config.ts",
-    "packages/*/src/**/*.ts",
-    "packages/*/test/**/*.ts"
-  ]
+  "include": ["vitest.config.ts", "packages/*/src/**/*.ts", "packages/*/test/**/*.ts"]
 }

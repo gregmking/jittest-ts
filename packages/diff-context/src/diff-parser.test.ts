@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { classifyFileCategory, isLockfilePath, parseUnifiedDiff } from './diff-parser.js';
+import {
+  classifyFileCategory,
+  isLockfilePath,
+  parseUnifiedDiff,
+  unquoteGitPath,
+} from './diff-parser.js';
 
 describe('classifyFileCategory & isLockfilePath', () => {
   it('classifies TypeScript source, test, declaration, config, and other files accurately', () => {
@@ -117,5 +122,66 @@ describe('parseUnifiedDiff', () => {
     const files = parseUnifiedDiff(rawDiff);
     expect(files).toHaveLength(1);
     expect(files[0]!.path).toBe('src/my file.ts');
+  });
+
+  it('handles unquoted paths with spaces as git actually emits them (TAB-terminated headers)', () => {
+    const rawDiff = [
+      'diff --git a/src/my file.ts b/src/my file.ts',
+      'index 1111111..2222222 100644',
+      '--- a/src/my file.ts\t',
+      '+++ b/src/my file.ts\t',
+      '@@ -1 +1 @@',
+      '-export const a = 1;',
+      '+export const a = 2;',
+      'diff --git a/src/my file.ts b/src/your file.ts',
+      'similarity index 89%',
+      'rename from src/my file.ts',
+      'rename to src/your file.ts',
+      '--- a/src/my file.ts\t',
+      '+++ b/src/your file.ts\t',
+      '@@ -1,0 +2 @@',
+      '+export const b = 1;',
+    ].join('\n');
+
+    const files = parseUnifiedDiff(rawDiff);
+    expect(files.map((f) => f.path)).toEqual(['src/my file.ts', 'src/your file.ts']);
+    expect(files[0]!.category).toBe('source');
+    expect(files[1]!.previousPath).toBe('src/my file.ts');
+  });
+
+  it('decodes C-quoted octal UTF-8, tab, and quote escapes', () => {
+    expect(unquoteGitPath('"src/caf\\303\\251.ts"')).toBe('src/café.ts');
+    expect(unquoteGitPath('"a/tab\\there.ts"')).toBe('a/tab\there.ts');
+    expect(unquoteGitPath('"a/q\\"x\\\\y.ts"')).toBe('a/q"x\\y.ts');
+    expect(unquoteGitPath('plain.ts')).toBe('plain.ts');
+
+    const rawDiff = [
+      'diff --git "a/src/caf\\303\\251.ts" "b/src/caf\\303\\251.ts"',
+      '--- "a/src/caf\\303\\251.ts"',
+      '+++ "b/src/caf\\303\\251.ts"',
+      '@@ -1 +1 @@',
+      '-export const b = 1;',
+      '+export const b = 2;',
+    ].join('\n');
+    expect(parseUnifiedDiff(rawDiff)[0]!.path).toBe('src/café.ts');
+  });
+
+  it('falls back to the diff --git header for mode-only changes and keeps hunk lines starting with ---', () => {
+    const rawDiff = [
+      'diff --git a/scripts/run me.ts b/scripts/run me.ts',
+      'old mode 100644',
+      'new mode 100755',
+      'diff --git a/src/a.ts b/src/a.ts',
+      '--- a/src/a.ts',
+      '+++ b/src/a.ts',
+      '@@ -3 +3 @@',
+      '--- a comment line that starts with dashes',
+      '+++ replacement starting with pluses',
+    ].join('\n');
+
+    const files = parseUnifiedDiff(rawDiff);
+    expect(files.map((f) => f.path)).toEqual(['scripts/run me.ts', 'src/a.ts']);
+    expect(files[1]!.hunks[0]!.removedLines).toEqual(['-- a comment line that starts with dashes']);
+    expect(files[1]!.hunks[0]!.addedLines).toEqual(['++ replacement starting with pluses']);
   });
 });

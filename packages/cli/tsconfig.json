@@ -7,11 +7,32 @@
   "include": ["src/**/*.ts"],
   "exclude": ["src/**/*.test.ts"],
   "references": [
-    { "path": "../core" },
-    { "path": "../diff-context" },
-    { "path": "../rubfake" },
-    { "path": "../generators" },
-    { "path": "../assessor" },
-    { "path": "../sandbox-runner" }
+    {
+      "path": "../core"
+    },
+    {
+      "path": "../diff-context"
+    },
+    {
+      "path": "../rubfake"
+    },
+    {
+      "path": "../generators"
+    },
+    {
+      "path": "../assessor"
+    },
+    {
+      "path": "../sandbox-runner"
+    },
+    {
+      "path": "../llm"
+    },
+    {
+      "path": "../platform"
+    },
+    {
+      "path": "../report"
+    }
   ]
 }

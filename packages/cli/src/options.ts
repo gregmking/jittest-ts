@@ -1,0 +1,79 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+
+/** A user-facing argument error (printed without a stack, exit code 1). */
+export class CliUsageError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'CliUsageError';
+  }
+}
+
+export function parseIntOption(
+  name: string,
+  raw: string | undefined,
+  fallback: number,
+  min: number,
+): number {
+  if (raw === undefined) return fallback;
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value < min) {
+    throw new CliUsageError(`invalid --${name} "${raw}". Expected an integer >= ${min}.`);
+  }
+  return value;
+}
+
+export function parseUnitOption(name: string, raw: string | undefined, fallback: number): number {
+  if (raw === undefined) return fallback;
+  const value = Number(raw);
+  if (!Number.isFinite(value) || value < 0 || value > 1) {
+    throw new CliUsageError(`invalid --${name} "${raw}". Expected a number in [0, 1].`);
+  }
+  return value;
+}
+
+export type OutputFormat = 'text' | 'json' | 'markdown';
+
+export function resolveFormat(
+  raw: string | undefined,
+  json: boolean | undefined,
+  allowed: readonly OutputFormat[],
+): OutputFormat {
+  if (json) return 'json';
+  if (raw === undefined) return 'text';
+  if (!(allowed as readonly string[]).includes(raw)) {
+    throw new CliUsageError(`invalid --format "${raw}". Expected one of: ${allowed.join(', ')}.`);
+  }
+  return raw as OutputFormat;
+}
+
+export async function writeOutFile(outPath: string, payload: unknown): Promise<void> {
+  const abs = path.resolve(outPath);
+  await fs.mkdir(path.dirname(abs), { recursive: true });
+  await fs.writeFile(abs, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
+}
+
+/** Options shared by every command that writes an artifact. */
+export const OUTPUT_OPTIONS = {
+  out: { type: 'string' },
+  json: { type: 'boolean' },
+  format: { type: 'string' },
+  help: { type: 'boolean', short: 'h' },
+} as const;
+
+/** Options shared by every command that compares two revisions of a repository. */
+export const REVISION_OPTIONS = {
+  repo: { type: 'string' },
+  base: { type: 'string' },
+  head: { type: 'string' },
+} as const;
+
+/** Options shared by commands that execute candidates in the sandbox. */
+export const SANDBOX_OPTIONS = {
+  package: { type: 'string' },
+  confirm: { type: 'string' },
+  'clean-install': { type: 'boolean' },
+  'timeout-ms': { type: 'string' },
+  'strict-fs': { type: 'boolean' },
+  'fail-on-catch': { type: 'boolean' },
+} as const;

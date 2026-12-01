@@ -8,7 +8,7 @@ import {
   type RubFakeAction,
   type RubFakeRuleId,
 } from '@jittest-ts/core';
-import { evaluateRubFake } from './index.js';
+import { RUBFAKE_RULE_IDS, evaluateRubFake, validateRubFakeConfig } from './index.js';
 
 function makeDiffContext(overrides: Partial<DiffContextBundle> = {}): DiffContextBundle {
   return {
@@ -439,7 +439,10 @@ const LABELED_FIXTURES: readonly LabeledFixture[] = [
     }),
     expectedAction: 'DOWNRANK',
     expectedRules: ['RF_DOWNRANK_SIGNATURE_CHANGED'],
-    forbiddenRules: ['RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION', 'RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT'],
+    forbiddenRules: [
+      'RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION',
+      'RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT',
+    ],
   },
   {
     id: 'downrank-02-excessive-mocking',
@@ -519,7 +522,8 @@ const LABELED_FIXTURES: readonly LabeledFixture[] = [
   },
   {
     id: 'downrank-05-brittle-error-message',
-    description: 'downranks candidate matching long exact error message string on string-diff failure',
+    description:
+      'downranks candidate matching long exact error message string on string-diff failure',
     candidateCode: `
       import { expect, it } from 'vitest';
       import { parseToken } from '../src/auth.js';
@@ -558,7 +562,8 @@ const LABELED_FIXTURES: readonly LabeledFixture[] = [
   },
   {
     id: 'downrank-06-type-escape-hatch-stub',
-    description: 'downranks (does NOT kill) interface stub cast {} as unknown as Config on ASSERTION_FAILURE',
+    description:
+      'downranks (does NOT kill) interface stub cast {} as unknown as Config on ASSERTION_FAILURE',
     candidateCode: `
       import { expect, it } from 'vitest';
       import { parseToken } from '../src/auth.js';
@@ -739,7 +744,8 @@ const LABELED_FIXTURES: readonly LabeledFixture[] = [
   // ==================== CLEAN PASS BASELINES ====================
   {
     id: 'pass-01-neutral-indirect-barrel',
-    description: 'returns neutral PASS (prior=0.50) when barrel-imported helper indirectly hits diff',
+    description:
+      'returns neutral PASS (prior=0.50) when barrel-imported helper indirectly hits diff',
     candidateCode: `
       import { expect, it } from 'vitest';
       import { authenticateRequest } from '../src/index.js';
@@ -753,7 +759,8 @@ const LABELED_FIXTURES: readonly LabeledFixture[] = [
   },
   {
     id: 'pass-02-balanced-boost-and-downrank',
-    description: 'returns PASS when +0.10 boost and -0.15 downrank net to -0.05 (within ±0.15 band)',
+    description:
+      'returns PASS when +0.10 boost and -0.15 downrank net to -0.05 (within ±0.15 band)',
     candidateCode: `
       import { expect, it } from 'vitest';
       import { parseToken } from '../src/auth.js';
@@ -785,7 +792,8 @@ const LABELED_FIXTURES: readonly LabeledFixture[] = [
   // ==================== REAL OSS GROUND-TRUTH REGRESSION TESTS (0% FALSE KILL) ====================
   {
     id: 'oss-01-zod-barrel-regression',
-    description: 'real colinhacks/zod-style barrel import regression test must BOOST and never KILL',
+    description:
+      'real colinhacks/zod-style barrel import regression test must BOOST and never KILL',
     candidateCode: `
       import { expect, test } from 'vitest';
       import * as z from '../src/index.js';
@@ -840,7 +848,8 @@ const LABELED_FIXTURES: readonly LabeledFixture[] = [
   },
   {
     id: 'oss-02-mcp-sdk-callback-spy-regression',
-    description: 'real modelcontextprotocol/typescript-sdk-style test with vi.fn() callback must BOOST and never KILL',
+    description:
+      'real modelcontextprotocol/typescript-sdk-style test with vi.fn() callback must BOOST and never KILL',
     candidateCode: `
       import { describe, expect, it, vi } from 'vitest';
       import { McpServer } from '../src/server/mcp.js';
@@ -907,7 +916,8 @@ const LABELED_FIXTURES: readonly LabeledFixture[] = [
   },
   {
     id: 'oss-03-file-processing-sut-tempdir-fs',
-    description: 'legitimate test reading temp JSON fixture via node:fs must NOT trigger RF_KILL_SOURCE_TEXT_INSPECTION',
+    description:
+      'legitimate test reading temp JSON fixture via node:fs must NOT trigger RF_KILL_SOURCE_TEXT_INSPECTION',
     candidateCode: `
       import fs from 'node:fs';
       import os from 'node:os';
@@ -1058,7 +1068,8 @@ const LABELED_FIXTURES: readonly LabeledFixture[] = [
   },
   {
     id: 'adv-06-brittle-tothrow-without-actual-expected',
-    description: 'downranks brittle toThrow prose when Vitest omits structured actual/expected fields',
+    description:
+      'downranks brittle toThrow prose when Vitest omits structured actual/expected fields',
     candidateCode: `
       import { expect, it } from 'vitest';
       import { parseToken } from '../src/auth.js';
@@ -1096,7 +1107,8 @@ const LABELED_FIXTURES: readonly LabeledFixture[] = [
   },
   {
     id: 'adv-07-bare-index-mock-does-not-match-nested-index',
-    description: 'does not falsely kill collaborator vi.mock("./index.js") when changed file is nested src/sub/index.ts',
+    description:
+      'does not falsely kill collaborator vi.mock("./index.js") when changed file is nested src/sub/index.ts',
     candidateCode: `
       import { expect, it, vi } from 'vitest';
       vi.mock('./index.js', () => ({ helper: () => 1 }));
@@ -1212,5 +1224,200 @@ describe('@jittest-ts/rubfake Phase 2 Exit Gate (30+ labeled fixtures)', () => {
       expect(verdict.action).not.toBe('KILL');
       expect(['PASS', 'BOOST']).toContain(verdict.action);
     }
+  });
+});
+
+describe('@jittest-ts/rubfake review fixes', () => {
+  const crash = (message: string): ClassifiedError => ({
+    name: 'TypeError',
+    message,
+    classification: 'SUT_RUNTIME_CRASH',
+    topUserFrame: {
+      filePath: '/repo/src/auth.ts',
+      line: 12,
+      isInsideCandidateTest: false,
+      isNodeModules: false,
+    },
+    rawStack: `TypeError: ${message}\n    at parseToken (/repo/src/auth.ts:12:10)`,
+  });
+
+  const ruleIds = (code: string, receipt = makeReceipt(), diffContext = makeDiffContext()) =>
+    evaluateRubFake({ candidateCode: code, receipt, diffContext }).findings.map((f) => f.ruleId);
+
+  it('B3: sees <any>null angle-bracket casts (TS, not TSX parsing) and kills the crash', () => {
+    const verdict = evaluateRubFake({
+      candidateCode: [
+        "import { expect, it } from 'vitest';",
+        "import { parseToken } from '../src/auth.js';",
+        "it('passes null', () => { expect(parseToken(<any>null)).toBe(null); });",
+      ].join('\n'),
+      receipt: makeReceipt({
+        headOutcome: 'SUT_RUNTIME_CRASH',
+        headErrors: [crash("Cannot read properties of null (reading 'trim')")],
+      }),
+      diffContext: makeDiffContext(),
+    });
+    expect(verdict.metrics.assertionCount).toBe(1);
+    expect(verdict.findings.map((f) => f.ruleId)).toContain('RF_KILL_UNSAFE_CAST_CRASH');
+  });
+
+  it('B9: removed-symbol KILL matches identifiers, not substrings', () => {
+    const diffContext = makeDiffContext({
+      changedSymbols: [
+        ...makeDiffContext().changedSymbols,
+        {
+          name: 'id',
+          qualifiedName: 'id',
+          kind: 'function',
+          filePath: 'src/auth.ts',
+          exported: true,
+          status: 'removed',
+          baseSignature: '() => string',
+          signatureChanged: true,
+          baseRange: { start: 30, end: 32 },
+          eligibleForCatchingTest: false,
+        },
+      ],
+    });
+    const code = [
+      "import { expect, it } from 'vitest';",
+      "import { parseToken } from '../src/auth.js';",
+      "it('parses', () => { expect(parseToken('a.b')).toBe('a'); });",
+    ].join('\n');
+    const receipt = makeReceipt({
+      headOutcome: 'SUT_RUNTIME_CRASH',
+      headErrors: [crash('tokenizer.validate is not a function')],
+    });
+    expect(ruleIds(code, receipt, diffContext)).not.toContain('RF_KILL_REMOVED_SYMBOL_TARGET');
+    const receipt2 = makeReceipt({
+      headOutcome: 'SUT_RUNTIME_CRASH',
+      headErrors: [crash('id is not a function')],
+    });
+    expect(ruleIds(code, receipt2, diffContext)).toContain('RF_KILL_REMOVED_SYMBOL_TARGET');
+  });
+
+  it('B11: a same-named import from an unrelated module does not target the changed symbol', () => {
+    const verdict = evaluateRubFake({
+      candidateCode: [
+        "import { expect, it } from 'vitest';",
+        "import { parseToken } from 'some-other-lib';",
+        "it('uses another parseToken', () => { expect(parseToken('x')).toBe('x'); });",
+      ].join('\n'),
+      receipt: makeReceipt(),
+      diffContext: makeDiffContext(),
+    });
+    expect(verdict.metrics.targetedChangedSymbols).toEqual([]);
+    expect(verdict.findings.map((f) => f.ruleId)).toContain('RF_KILL_NO_DIFF_COUPLING');
+  });
+
+  it('B12: an unrelated relative index import does not count as diff coupling', () => {
+    const verdict = evaluateRubFake({
+      candidateCode: [
+        "import { expect, it } from 'vitest';",
+        "import { fixture } from './fixtures/index.js';",
+        "it('uses a fixture', () => { expect(fixture()).toBe(1); });",
+      ].join('\n'),
+      receipt: makeReceipt(),
+      diffContext: makeDiffContext(),
+    });
+    expect(verdict.findings.map((f) => f.ruleId)).toContain('RF_KILL_NO_DIFF_COUPLING');
+
+    const barrel = evaluateRubFake({
+      candidateCode: [
+        "import { expect, it } from 'vitest';",
+        "import { parseToken } from '../src/index.js';",
+        "it('parses', () => { expect(parseToken('a.b')).toBe('a'); });",
+      ].join('\n'),
+      receipt: makeReceipt(),
+      diffContext: makeDiffContext(),
+    });
+    expect(barrel.findings.map((f) => f.ruleId)).not.toContain('RF_KILL_NO_DIFF_COUPLING');
+  });
+
+  it('B13: .stack on a domain object is not source-text inspection', () => {
+    const code = [
+      "import { expect, it } from 'vitest';",
+      "import { parseToken } from '../src/auth.js';",
+      "it('tracks the token stack', () => {",
+      "  const parser = { stack: [parseToken('a.b')] };",
+      "  expect(parser.stack).toEqual(['a']);",
+      '});',
+    ].join('\n');
+    expect(ruleIds(code)).not.toContain('RF_KILL_SOURCE_TEXT_INSPECTION');
+  });
+
+  it('B14: counts expect.soft, expect.poll, and chai-style assertions', () => {
+    const verdict = evaluateRubFake({
+      candidateCode: [
+        "import { expect, it } from 'vitest';",
+        "import { parseToken } from '../src/auth.js';",
+        "it('parses', async () => {",
+        "  expect.soft(parseToken('a.b')).toBe('a');",
+        "  await expect.poll(() => parseToken('a.b')).toBe('a');",
+        "  expect(parseToken('a.b')).to.deep.equal('a');",
+        "  expect(parseToken('')).to.be.null;",
+        '});',
+      ].join('\n'),
+      receipt: makeReceipt(),
+      diffContext: makeDiffContext(),
+    });
+    expect(verdict.metrics.assertionCount).toBe(4);
+    expect(verdict.metrics.strongAssertionCount).toBe(3);
+  });
+
+  it('R13: @ts-ignore text inside a string literal is not a directive', () => {
+    const verdict = evaluateRubFake({
+      candidateCode: [
+        "import { expect, it } from 'vitest';",
+        "import { parseToken } from '../src/auth.js';",
+        "it('parses', () => { expect(parseToken('// @ts-ignore')).toBe('// @ts-ignore'); });",
+      ].join('\n'),
+      receipt: makeReceipt(),
+      diffContext: makeDiffContext(),
+    });
+    expect(verdict.metrics.typeEscapeHatchCount).toBe(0);
+  });
+
+  it('supports weight overrides and rule ablation via config', () => {
+    const code = [
+      "import { expect, it } from 'vitest';",
+      "import { parseToken } from '../src/auth.js';",
+      "it('parses', () => { expect(parseToken(null as any)).toBe(null); });",
+    ].join('\n');
+    const base = evaluateRubFake({
+      candidateCode: code,
+      receipt: makeReceipt(),
+      diffContext: makeDiffContext(),
+    });
+    expect(base.findings.map((f) => f.ruleId)).toContain('RF_DOWNRANK_TYPE_ESCAPE_HATCH');
+
+    const ablated = evaluateRubFake({
+      candidateCode: code,
+      receipt: makeReceipt(),
+      diffContext: makeDiffContext(),
+      config: { disabledRules: ['RF_DOWNRANK_TYPE_ESCAPE_HATCH'] },
+    });
+    expect(ablated.findings.map((f) => f.ruleId)).not.toContain('RF_DOWNRANK_TYPE_ESCAPE_HATCH');
+
+    const reweighted = evaluateRubFake({
+      candidateCode: code,
+      receipt: makeReceipt(),
+      diffContext: makeDiffContext(),
+      config: { weights: { RF_DOWNRANK_TYPE_ESCAPE_HATCH: -0.5 } },
+    });
+    expect(
+      reweighted.findings.find((f) => f.ruleId === 'RF_DOWNRANK_TYPE_ESCAPE_HATCH')?.weight,
+    ).toBe(-0.5);
+
+    expect(() => {
+      validateRubFakeConfig({ weights: { RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT: -0.1 } });
+    }).toThrow(RangeError);
+    expect(() => {
+      validateRubFakeConfig({ disabledRules: ['RF_NOPE' as RubFakeRuleId] });
+    }).toThrow(RangeError);
+  });
+
+  it('defines every RubFakeRuleId in the declarative registry', () => {
+    expect([...RUBFAKE_RULE_IDS].sort()).toEqual([...RubFakeRuleIdSchema.options].sort());
   });
 });

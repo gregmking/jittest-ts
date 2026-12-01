@@ -5,6 +5,8 @@ export {
   type ParsedJudgeVote,
 } from './prompt.js';
 export {
+  DEFAULT_JUDGE_MAX_TOKENS,
+  DEFAULT_LLM_CONCURRENCY,
   assessAndRankCandidates,
   assessCandidate,
   computeConservativeMajorityLabel,

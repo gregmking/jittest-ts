@@ -1,5 +1,11 @@
 import {
   GeneratedCandidateSchema,
+  LIMITS,
+  SCHEMA_VERSION,
+  ZERO_USAGE,
+  addUsage,
+  sumUsage,
+  truncate,
   type CandidateVerificationReceipt,
   type DiffContextBundle,
   type GeneratedCandidate,
@@ -19,6 +25,11 @@ import {
   type EphemeralImportHint,
 } from './prompts.js';
 
+/** Default output-token budget for a generation call (adapters clamp to model ceilings). */
+export const DEFAULT_GENERATION_MAX_TOKENS = 16_000;
+/** Default output-token budget for a base-only repair call. */
+export const DEFAULT_REPAIR_MAX_TOKENS = 8_000;
+
 export interface GenerateStrategyInput {
   diffContext: DiffContextBundle;
   client: LlmClient;
@@ -27,6 +38,8 @@ export interface GenerateStrategyInput {
   packageRelativeDir?: string;
   temperature?: number;
   idPrefix?: string;
+  maxOutputTokens?: number;
+  signal?: AbortSignal;
 }
 
 export interface GenerateStrategyResult {
@@ -59,17 +72,21 @@ function createStrategyGenerator(strategy: GenerationStrategy): CandidateGenerat
         systemPrompt: built.systemPrompt,
         userPrompt: built.userPrompt,
         temperature: input.temperature ?? 0.2,
-        maxTokens: 24_000,
+        maxTokens: input.maxOutputTokens ?? DEFAULT_GENERATION_MAX_TOKENS,
         jsonMode: true,
+        ...(input.signal !== undefined ? { signal: input.signal } : {}),
       });
 
-      const drafts = parseGeneratedCandidatesResponse(response.content).slice(0, input.maxCandidates);
+      const drafts = parseGeneratedCandidatesResponse(response.content).slice(
+        0,
+        input.maxCandidates,
+      );
       const now = new Date().toISOString();
       const prefix = input.idPrefix ?? strategy;
 
       const candidates = drafts.map((draft, idx) =>
         GeneratedCandidateSchema.parse({
-          schemaVersion: '1.0',
+          schemaVersion: SCHEMA_VERSION,
           candidateId: `${prefix}-${String(idx + 1).padStart(2, '0')}`,
           strategy,
           provider: response.provider,
@@ -85,7 +102,7 @@ function createStrategyGenerator(strategy: GenerationStrategy): CandidateGenerat
 
       return {
         candidates,
-        usage: response.usage ?? { inputTokens: 0, outputTokens: 0 },
+        usage: response.usage ?? { ...ZERO_USAGE },
         latencyMs: response.latencyMs,
       };
     },
@@ -97,6 +114,10 @@ export const IntentAwareGenerator: CandidateGenerator = createStrategyGenerator(
 
 export type GenerationStrategyMode = GenerationStrategy | 'both';
 
+export function isGenerationStrategyMode(value: string): value is GenerationStrategyMode {
+  return value === 'dodgy-diff' || value === 'intent-aware' || value === 'both';
+}
+
 export interface GenerateCandidatesInput {
   diffContext: DiffContextBundle;
   client: LlmClient;
@@ -105,6 +126,15 @@ export interface GenerateCandidatesInput {
   maxCandidates?: number;
   packageRelativeDir?: string;
   temperature?: number;
+  maxOutputTokens?: number;
+  /** Prefix for candidate ids (e.g. a package index when generating for several packages). */
+  idPrefix?: string;
+  signal?: AbortSignal;
+}
+
+export interface StrategyError {
+  strategy: GenerationStrategy;
+  message: string;
 }
 
 export interface GenerateCandidatesResult {
@@ -112,6 +142,8 @@ export interface GenerateCandidatesResult {
   usage: LlmTokenUsage;
   latencyMs: number;
   importHints: EphemeralImportHint[];
+  /** Strategies that failed while at least one other strategy succeeded. */
+  strategyErrors: StrategyError[];
 }
 
 /**
@@ -128,13 +160,16 @@ export async function generateCandidates(
   const strategies: { generator: CandidateGenerator; budget: number }[] = [];
   if (mode === 'both') {
     const dodgyBudget = Math.ceil(totalBudget / 2);
-    const intentBudget = Math.max(1, totalBudget - dodgyBudget);
     strategies.push({ generator: DodgyDiffGenerator, budget: dodgyBudget });
-    strategies.push({ generator: IntentAwareGenerator, budget: intentBudget });
-  } else if (mode === 'dodgy-diff') {
-    strategies.push({ generator: DodgyDiffGenerator, budget: totalBudget });
+    strategies.push({
+      generator: IntentAwareGenerator,
+      budget: Math.max(1, totalBudget - dodgyBudget),
+    });
   } else {
-    strategies.push({ generator: IntentAwareGenerator, budget: totalBudget });
+    strategies.push({
+      generator: mode === 'dodgy-diff' ? DodgyDiffGenerator : IntentAwareGenerator,
+      budget: totalBudget,
+    });
   }
 
   const settled = await Promise.allSettled(
@@ -143,41 +178,46 @@ export async function generateCandidates(
         diffContext: input.diffContext,
         client: input.client,
         maxCandidates: budget,
+        ...(input.idPrefix !== undefined
+          ? { idPrefix: `${input.idPrefix}${generator.strategy}` }
+          : {}),
         ...(input.model !== undefined ? { model: input.model } : {}),
         ...(input.packageRelativeDir !== undefined
           ? { packageRelativeDir: input.packageRelativeDir }
           : {}),
         ...(input.temperature !== undefined ? { temperature: input.temperature } : {}),
+        ...(input.maxOutputTokens !== undefined ? { maxOutputTokens: input.maxOutputTokens } : {}),
+        ...(input.signal !== undefined ? { signal: input.signal } : {}),
       }),
     ),
   );
 
-  const results = settled
-    .filter((s): s is PromiseFulfilledResult<GenerateStrategyResult> => s.status === 'fulfilled')
-    .map((s) => s.value);
+  const results: GenerateStrategyResult[] = [];
+  const strategyErrors: StrategyError[] = [];
+  settled.forEach((s, idx) => {
+    if (s.status === 'fulfilled') {
+      results.push(s.value);
+    } else {
+      strategyErrors.push({
+        strategy: strategies[idx]!.generator.strategy,
+        message: s.reason instanceof Error ? s.reason.message : String(s.reason),
+      });
+    }
+  });
 
   if (results.length === 0) {
     const firstErr = settled.find((s): s is PromiseRejectedResult => s.status === 'rejected');
-    throw firstErr?.reason ?? new Error('All candidate generation strategies failed.');
+    throw firstErr?.reason instanceof Error
+      ? firstErr.reason
+      : new Error('All candidate generation strategies failed.');
   }
 
-  const allCandidates = results.flatMap((r) => r.candidates);
-  const deduped = deduplicateCandidates(allCandidates).slice(0, totalBudget);
-
-  const usage: LlmTokenUsage = results.reduce(
-    (acc, r) => ({
-      inputTokens: acc.inputTokens + r.usage.inputTokens,
-      outputTokens: acc.outputTokens + r.usage.outputTokens,
-    }),
-    { inputTokens: 0, outputTokens: 0 },
-  );
-  const latencyMs = results.reduce((acc, r) => Math.max(acc, r.latencyMs), 0);
-
   return {
-    candidates: deduped,
-    usage,
-    latencyMs,
+    candidates: deduplicateCandidates(results.flatMap((r) => r.candidates)).slice(0, totalBudget),
+    usage: sumUsage(results.map((r) => r.usage)),
+    latencyMs: results.reduce((acc, r) => Math.max(acc, r.latencyMs), 0),
     importHints,
+    strategyErrors,
   };
 }
 
@@ -188,6 +228,8 @@ export interface VerifyWithBaseRepairInput {
   importHints: readonly EphemeralImportHint[];
   /** Maximum compile/setup repair attempts on BASE only (default 1). */
   maxBaseRepairAttempts?: number;
+  maxOutputTokens?: number;
+  signal?: AbortSignal;
   verify: (candidateId: string, candidateCode: string) => Promise<CandidateVerificationReceipt>;
 }
 
@@ -208,7 +250,10 @@ function extractBaseErrorExcerpt(receipt: CandidateVerificationReceipt): string 
   }
   if (parts.length === 0 && baseRun.stderrExcerpt) parts.push(baseRun.stderrExcerpt);
   if (parts.length === 0 && baseRun.stdoutExcerpt) parts.push(baseRun.stdoutExcerpt);
-  return parts.join('\n').slice(0, 3000) || 'BASE failed collection or compilation.';
+  return (
+    truncate(parts.join('\n'), LIMITS.repairErrorExcerpt) ||
+    'BASE failed collection or compilation.'
+  );
 }
 
 /**
@@ -225,18 +270,16 @@ export async function verifyCandidateWithBaseRepair(
   const maxAttempts = Math.max(0, input.maxBaseRepairAttempts ?? 1);
   let currentCandidate = input.candidate;
   let receipt = await input.verify(currentCandidate.candidateId, currentCandidate.code);
-  let inputTokens = 0;
-  let outputTokens = 0;
+  let usage: LlmTokenUsage = { ...ZERO_USAGE };
 
   while (
     currentCandidate.repairAttempts < maxAttempts &&
     receipt.baseRuns[0]?.outcome === 'COLLECTION_OR_SETUP_ERROR'
   ) {
     // Strictly extract error context from baseRuns[0] ONLY — never read headRuns.
-    const baseErrorExcerpt = extractBaseErrorExcerpt(receipt);
     const prompt = buildBaseCompileRepairPrompt({
       candidateCode: currentCandidate.code,
-      baseErrorExcerpt,
+      baseErrorExcerpt: extractBaseErrorExcerpt(receipt),
       importHints: input.importHints,
     });
 
@@ -245,26 +288,20 @@ export async function verifyCandidateWithBaseRepair(
       systemPrompt: prompt.systemPrompt,
       userPrompt: prompt.userPrompt,
       temperature: 0.1,
-      maxTokens: 8_000,
+      maxTokens: input.maxOutputTokens ?? DEFAULT_REPAIR_MAX_TOKENS,
       jsonMode: true,
+      ...(input.signal !== undefined ? { signal: input.signal } : {}),
     });
-
-    if (repairRes.usage) {
-      inputTokens += repairRes.usage.inputTokens;
-      outputTokens += repairRes.usage.outputTokens;
-    }
+    usage = addUsage(usage, repairRes.usage);
 
     const repairedCode = parseRepairedCodeResponse(repairRes.content);
-    if (!repairedCode || repairedCode === currentCandidate.code) {
-      break;
-    }
+    if (!repairedCode || repairedCode === currentCandidate.code) break;
 
     currentCandidate = GeneratedCandidateSchema.parse({
       ...currentCandidate,
       code: repairedCode,
       repairAttempts: currentCandidate.repairAttempts + 1,
     });
-
     receipt = await input.verify(currentCandidate.candidateId, currentCandidate.code);
   }
 
@@ -272,6 +309,6 @@ export async function verifyCandidateWithBaseRepair(
     candidate: currentCandidate,
     receipt,
     repaired: currentCandidate.repairAttempts > input.candidate.repairAttempts,
-    usage: { inputTokens, outputTokens },
+    usage,
   };
 }

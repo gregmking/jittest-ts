@@ -9,12 +9,15 @@
       "import": "./dist/index.js"
     }
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsc -b"
   },
   "dependencies": {
     "@jittest-ts/core": "workspace:*",
+    "@jittest-ts/platform": "workspace:*",
     "typescript": "^5.8.2"
   }
 }

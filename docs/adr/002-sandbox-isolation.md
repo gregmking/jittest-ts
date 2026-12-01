@@ -20,5 +20,12 @@ LLM-generated catching tests are untrusted code executed automatically. Even ben
 
 ## Threat Model
 
-- `LocalWorktreeBackend` protects against *accidental* LLM side effects (outbound network calls, secret leakage, hangs, repo mutation).
+- `LocalWorktreeBackend` protects against _accidental_ LLM side effects (outbound network calls, secret leakage, hangs, repo mutation).
 - Hostile or untrusted multi-tenant execution requires OS/container isolation via `DockerSandboxBackend`.
+
+## Addendum (2026-12-01, review remediation)
+
+- **Node permission model (opt-in) implemented:** `isolation.fsWrite: 'ephemeral-only'` (CLI `--strict-fs`) adds `--permission --allow-fs-read=* --allow-fs-write=<candidate dir> --allow-fs-write=<per-run tmp> --allow-worker` to Vitest fork workers (capability-probed; `prepare()` fails fast on runtimes without it). Worker flags are set in both the `poolOptions.forks.execArgv` and top-level `execArgv` locations, and `prepare()` runs a probe candidate that must observe `ERR_ACCESS_DENIED` when writing outside its directory, so a Vitest version that ignores the flags fails closed instead of running unrestricted. Denials classify as `SANDBOX_VIOLATION` only while strict mode is active (otherwise `ERR_ACCESS_DENIED` is ordinary SUT behavior). It stays opt-in until the Phase 4 benchmark measures how many target repos break under it.
+- **Network guard extended:** UDP (`dgram`) and DNS resolution of non-loopback hosts are blocked; `isolation.network: 'none'` also blocks loopback.
+- **Bounded output:** stdout/stderr capture keeps head/tail windows so runaway output cannot exhaust host memory.
+- The isolation contract itself is generalized in [ADR-008](008-sandbox-contract-and-isolation.md); the remaining local-backend limitations are listed in [SECURITY.md](../../SECURITY.md).

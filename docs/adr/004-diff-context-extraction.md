@@ -23,3 +23,10 @@ LLM test generators fail to compile on `base` when given only raw `git diff` pat
 
 - Generators know upfront which symbols exist on `base` and whether public signatures changed.
 - `RubFake` (Phase 2) can deterministically filter signature-mismatch false positives using `signatureChanged`.
+
+## Addendum (2026-12-01, review remediation)
+
+- **Revision tsconfig implemented:** each owning package's `tsconfig.json` (following `extends`) is read from the revision under analysis, so `paths`/`baseUrl`/`jsx`/module settings resolve types; Bundler-resolution defaults fill only the gaps.
+- **Hermetic, batched reads:** `fileExists`/`directoryExists` are answered from per-revision `git ls-tree` file sets, and package sources are prefetched through one `git cat-file --batch` process instead of a synchronous `git show` per module-resolution probe.
+- **Canonical diffs:** git runs with `core.quotePath=false`, explicit `a/`/`b/` prefixes, and `--no-relative`; paths come from `---`/`+++`/`rename` lines (fully C-unquoted), fixing dropped spaced paths and escaped non-ASCII paths.
+- **Related tests:** up to 4 nearby test files are extracted into the bundle; generators embed the first 2 in prompts.

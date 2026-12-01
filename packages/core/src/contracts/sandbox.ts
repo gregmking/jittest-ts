@@ -1,13 +1,21 @@
 import type { PackageManager } from '../schemas/diff-context.js';
 import type {
+  InstallStrategy,
+  Revision,
   RevisionExecutionReceipt,
-  RevisionOutcome,
   SandboxBackendName,
-  WeakCatchVerdict,
+  SandboxIsolation,
 } from '../schemas/receipt.js';
 
 export const SANDBOX_NET_BLOCKED_CODE = 'ERR_SANDBOX_NET_BLOCKED' as const;
+/** Error code Node's permission model raises for denied filesystem/process access. */
+export const NODE_ACCESS_DENIED_CODE = 'ERR_ACCESS_DENIED' as const;
 export const EPHEMERAL_TEST_DIR = '__ephemeral_catch__' as const;
+
+export const DEFAULT_SANDBOX_ISOLATION: Readonly<SandboxIsolation> = Object.freeze({
+  network: 'loopback-only',
+  fsWrite: 'unrestricted',
+});
 
 export interface PrepareWorktreesRequest {
   repoRoot: string;
@@ -17,28 +25,63 @@ export interface PrepareWorktreesRequest {
   packageRelativeDir: string;
   /** Force clean frozen install even when lockfiles match. */
   cleanInstall?: boolean;
-  /** Optional root directory for temporary worktrees (defaults to os.tmpdir()). */
+  /** Optional root directory for temporary worktrees/containers (defaults to os.tmpdir()). */
   tempBaseDir?: string;
+  /**
+   * Repo-relative Vitest config path already discovered by diff-context (a hint; each
+   * revision is still checked independently because the PR may add/rename/delete it).
+   */
+  vitestConfigPath?: string;
+  /**
+   * Repo-relative directories of every workspace package touched by the diff. When a
+   * workspace diff spans packages beyond the target, dependencies are installed per
+   * revision instead of linking the caller's `node_modules` (whose workspace symlinks
+   * would resolve to the caller's checkout rather than the revision under test).
+   */
+  changedPackageDirs?: readonly string[];
+  /** Allow falling back to a non-frozen install on lockfile/config skew (recorded in receipts). */
+  allowUnfrozenInstall?: boolean;
+  /** Isolation applied to every candidate run in this session. */
+  isolation?: Partial<SandboxIsolation>;
+  signal?: AbortSignal;
 }
 
+/** Backend-specific session state for the local git-worktree backend. */
+export interface LocalWorktreeState {
+  backend: 'local-worktree';
+  baseWorktreeDir: string;
+  headWorktreeDir: string;
+  tempRunDir: string;
+}
+
+/** Backend-specific session state reserved for the planned container backend (ADR-008). */
+export interface DockerSandboxState {
+  backend: 'docker';
+  image: string;
+  volumes: Record<Revision, string>;
+}
+
+export type SandboxBackendState = LocalWorktreeState | DockerSandboxState;
+
+/** Backend-neutral description of a prepared dual-revision sandbox session. */
 export interface PreparedRevisions {
   runId: string;
   repoRoot: string;
   baseSha: string;
   headSha: string;
-  baseWorktreeDir: string;
-  headWorktreeDir: string;
   packageRelativeDir: string;
   packageManager: PackageManager;
-  vitestConfigPath?: string;
+  /** Repo-relative Vitest config path resolved independently per revision. */
+  vitestConfigPath: Partial<Record<Revision, string>>;
   lockfileChanged: boolean;
-  installStrategy: 'linked-node-modules' | 'frozen-install';
-  tempRunDir: string;
+  installStrategy: InstallStrategy;
+  isolation: SandboxIsolation;
+  backendState: SandboxBackendState;
 }
 
 export interface RunCandidateRequest {
   prepared: PreparedRevisions;
-  revision: 'base' | 'head';
+  revision: Revision;
   candidateId: string;
   candidateCode: string;
   runIndex: number;
@@ -46,8 +89,7 @@ export interface RunCandidateRequest {
   testTimeoutMs?: number;
   /** Hard outer process-tree timeout in milliseconds (default 30_000). */
   processTimeoutMs?: number;
-  /** Enable Node --permission flag when supported (default false). */
-  strictNodePermissions?: boolean;
+  signal?: AbortSignal;
 }
 
 export interface SandboxBackend {
@@ -57,123 +99,35 @@ export interface SandboxBackend {
   cleanup(prepared: PreparedRevisions): Promise<void>;
 }
 
-const VALID_HEAD_CATCH_OUTCOMES: ReadonlySet<RevisionOutcome> = new Set([
-  'ASSERTION_FAILURE',
-  'SUT_RUNTIME_CRASH',
-]);
-
-export interface VerdictResult {
-  verdict: WeakCatchVerdict;
-  reason: string;
-  baseConsistent: boolean;
-  headConsistent: boolean;
+/** A prepared session that cleans itself up via `await using`. */
+export interface SandboxSession extends AsyncDisposable {
+  readonly backend: SandboxBackend;
+  readonly prepared: PreparedRevisions;
 }
 
-/**
- * Pure, deterministic state machine mapping base & head execution receipts
- * into a final WeakCatchVerdict (ADR-003).
- *
- * Supports early short-circuiting: `headRuns` may be empty if `baseRuns` already
- * failed, errored, or triggered a sandbox violation. If `baseRuns` passed,
- * `headRuns` must be non-empty.
- */
-export function computeWeakCatchVerdict(
-  baseRuns: readonly RevisionExecutionReceipt[],
-  headRuns: readonly RevisionExecutionReceipt[],
-): VerdictResult {
-  if (baseRuns.length === 0) {
-    throw new Error('computeWeakCatchVerdict requires at least one base run');
-  }
-  for (const run of baseRuns) {
-    if (run.revision !== 'base') {
-      throw new Error(`Expected revision "base" in baseRuns, received "${run.revision}"`);
-    }
-  }
-  for (const run of headRuns) {
-    if (run.revision !== 'head') {
-      throw new Error(`Expected revision "head" in headRuns, received "${run.revision}"`);
-    }
-  }
-
-  const baseOutcomes = new Set(baseRuns.map((r) => r.outcome));
-  const headOutcomes = new Set(headRuns.map((r) => r.outcome));
-  const baseConsistent = baseOutcomes.size === 1;
-  const headConsistent = headRuns.length === 0 ? true : headOutcomes.size === 1;
-
-  // 1. Sandbox violations take highest precedence on any run.
-  if (baseOutcomes.has('SANDBOX_VIOLATION') || headOutcomes.has('SANDBOX_VIOLATION')) {
-    return {
-      verdict: 'SANDBOX_VIOLATION',
-      reason: 'Candidate triggered a sandbox violation (blocked network access or hard timeout).',
-      baseConsistent,
-      headConsistent,
-    };
-  }
-
-  // 2. Any outcome flip across confirmation runs marks the candidate flaky.
-  if (!baseConsistent || !headConsistent) {
-    return {
-      verdict: 'FLAKY',
-      reason: `Non-deterministic execution across runs (base: [${[...baseOutcomes].join(', ')}], head: [${[...headOutcomes].join(', ')}]).`,
-      baseConsistent,
-      headConsistent,
-    };
-  }
-
-  const baseOutcome = baseRuns[0]!.outcome;
-
-  // 3. Handle short-circuit when base did not pass (headRuns may be empty).
-  if (headRuns.length === 0) {
-    if (baseOutcome === 'PASS') {
-      throw new Error('computeWeakCatchVerdict requires at least one head run when base passed');
-    }
-    return {
-      verdict: 'INVALID_CANDIDATE',
-      reason: `Candidate did not pass on base (base: ${baseOutcome}); head execution short-circuited.`,
-      baseConsistent,
-      headConsistent,
-    };
-  }
-
-  const headOutcome = headRuns[0]!.outcome;
-
-  // 4. Collection / setup / test-body crashes invalidate the candidate.
-  if (
-    baseOutcome === 'COLLECTION_OR_SETUP_ERROR' ||
-    headOutcome === 'COLLECTION_OR_SETUP_ERROR'
-  ) {
-    return {
-      verdict: 'INVALID_CANDIDATE',
-      reason: `Candidate failed collection, compilation, or test-body setup (base: ${baseOutcome}, head: ${headOutcome}).`,
-      baseConsistent,
-      headConsistent,
-    };
-  }
-
-  // 5. Base must pass cleanly for a valid catching test.
-  if (baseOutcome !== 'PASS') {
-    return {
-      verdict: 'INVALID_CANDIDATE',
-      reason: `Candidate did not pass on base (base: ${baseOutcome}, head: ${headOutcome}).`,
-      baseConsistent,
-      headConsistent,
-    };
-  }
-
-  // 6. Verified weak catch: passes cleanly on base and fails cleanly (assertion or SUT crash) on head.
-  if (VALID_HEAD_CATCH_OUTCOMES.has(headOutcome)) {
-    return {
-      verdict: 'VERIFIED_WEAK_CATCH',
-      reason: `Passed on base (${baseRuns.length}/${baseRuns.length}) and failed on head with ${headOutcome} (${headRuns.length}/${headRuns.length}).`,
-      baseConsistent,
-      headConsistent,
-    };
-  }
-
+/** Prepares a sandbox session whose cleanup runs automatically when disposed. */
+export async function openSandboxSession(
+  backend: SandboxBackend,
+  req: PrepareWorktreesRequest,
+): Promise<SandboxSession> {
+  const prepared = await backend.prepare(req);
+  let disposed = false;
   return {
-    verdict: 'NO_CATCH',
-    reason: `Candidate passed on both base and head (${baseRuns.length}/${baseRuns.length}).`,
-    baseConsistent,
-    headConsistent,
+    backend,
+    prepared,
+    async [Symbol.asyncDispose]() {
+      if (disposed) return;
+      disposed = true;
+      await backend.cleanup(prepared);
+    },
   };
+}
+
+/** Throws the signal's reason (or an AbortError) when the signal has been aborted. */
+export function throwIfAborted(signal: AbortSignal | undefined): void {
+  if (signal?.aborted) {
+    throw signal.reason instanceof Error
+      ? signal.reason
+      : new DOMException('The operation was aborted.', 'AbortError');
+  }
 }

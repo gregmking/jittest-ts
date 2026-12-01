@@ -1,7 +1,9 @@
 export {
+  PROMPT_RELATED_TEST_COUNT,
   buildBaseCompileRepairPrompt,
   buildGenerationPrompt,
   computeEphemeralImportHints,
+  formatImportHints,
   type BuildBaseCompileRepairPromptInput,
   type BuildGenerationPromptInput,
   type BuiltPrompt,
@@ -12,12 +14,16 @@ export {
   normalizeCodeForDedup,
   parseGeneratedCandidatesResponse,
   parseRepairedCodeResponse,
+  stripComments,
   type ParsedCandidateDraft,
 } from './parser.js';
 export {
+  DEFAULT_GENERATION_MAX_TOKENS,
+  DEFAULT_REPAIR_MAX_TOKENS,
   DodgyDiffGenerator,
   IntentAwareGenerator,
   generateCandidates,
+  isGenerationStrategyMode,
   verifyCandidateWithBaseRepair,
   type CandidateGenerator,
   type GenerateCandidatesInput,
@@ -25,6 +31,7 @@ export {
   type GenerateStrategyInput,
   type GenerateStrategyResult,
   type GenerationStrategyMode,
+  type StrategyError,
   type VerifyWithBaseRepairInput,
   type VerifyWithBaseRepairResult,
 } from './generator.js';
