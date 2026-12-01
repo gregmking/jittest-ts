@@ -246,12 +246,18 @@ importers:
       '@jittest-ts/platform':
         specifier: workspace:*
         version: link:../platform
+      '@jittest-ts/report':
+        specifier: workspace:*
+        version: link:../report
       '@jittest-ts/rubfake':
         specifier: workspace:*
         version: link:../rubfake
       '@jittest-ts/sandbox-runner':
         specifier: workspace:*
         version: link:../sandbox-runner
+      zod:
+        specifier: ^3.24.2
+        version: 3.25.76
 
   packages/core:
     dependencies:
@@ -294,6 +300,12 @@ importers:
         version: 3.25.76
 
   packages/platform: {}
+
+  packages/report:
+    dependencies:
+      '@jittest-ts/core':
+        specifier: workspace:*
+        version: link:../core
 
   packages/rubfake:
     dependencies:

@@ -127,6 +127,8 @@ export interface GenerateCandidatesInput {
   packageRelativeDir?: string;
   temperature?: number;
   maxOutputTokens?: number;
+  /** Prefix for candidate ids (e.g. a package index when generating for several packages). */
+  idPrefix?: string;
   signal?: AbortSignal;
 }
 
@@ -176,6 +178,9 @@ export async function generateCandidates(
         diffContext: input.diffContext,
         client: input.client,
         maxCandidates: budget,
+        ...(input.idPrefix !== undefined
+          ? { idPrefix: `${input.idPrefix}${generator.strategy}` }
+          : {}),
         ...(input.model !== undefined ? { model: input.model } : {}),
         ...(input.packageRelativeDir !== undefined
           ? { packageRelativeDir: input.packageRelativeDir }

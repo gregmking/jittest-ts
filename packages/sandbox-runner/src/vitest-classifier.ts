@@ -182,6 +182,75 @@ export interface ClassifyVitestExecutionInput {
   candidateCode: string;
   /** Path suffix of the executed candidate file, used to tag candidate stack frames. */
   candidateFileHint?: string;
+  /** Run-specific absolute paths to replace with stable placeholders before classification. */
+  pathRedactions?: readonly PathRedaction[];
+}
+
+export interface PathRedaction {
+  /** Absolute filesystem path to replace (any separator style, optional file:// prefix). */
+  path: string;
+  /** Stable placeholder, e.g. `<worktree>`. */
+  placeholder: string;
+}
+
+/**
+ * Returns a function replacing every spelling of each path (native, POSIX, `file:///` URL) with
+ * its placeholder. Longer paths are replaced first so nested paths win over their parents.
+ */
+export function createPathRedactor(redactions: readonly PathRedaction[]): (text: string) => string {
+  const rules = [...redactions]
+    .filter((r) => r.path.length > 0)
+    .sort((a, b) => b.path.length - a.path.length)
+    .flatMap((r) => {
+      const posix = r.path.replaceAll('\\', '/');
+      const variants = new Set([`file:///${posix.replace(/^\//, '')}`, posix, r.path]);
+      return [...variants].map((v) => ({ from: v, to: r.placeholder }));
+    });
+  return (text) => {
+    let out = text;
+    for (const { from, to } of rules) out = out.split(from).join(to);
+    return out;
+  };
+}
+
+/**
+ * Removes run-specific absolute paths (temp worktrees, caller repo) from raw execution output
+ * so receipts, and the prompts derived from them, are reproducible across runs (record/replay).
+ */
+function redactExecutionInput(input: ClassifyVitestExecutionInput): ClassifyVitestExecutionInput {
+  if (!input.pathRedactions || input.pathRedactions.length === 0) return input;
+  const scrub = createPathRedactor(input.pathRedactions);
+  const scrubError = (e: StructuredTestError): StructuredTestError => ({
+    ...e,
+    ...(e.message !== undefined ? { message: scrub(e.message) } : {}),
+    ...(e.stack !== undefined ? { stack: scrub(e.stack) } : {}),
+  });
+  return {
+    ...input,
+    stdout: scrub(input.stdout),
+    stderr: scrub(input.stderr),
+    structured: input.structured
+      ? {
+          ...input.structured,
+          tests: input.structured.tests.map((t) => ({ ...t, errors: t.errors.map(scrubError) })),
+          suiteErrors: input.structured.suiteErrors.map(scrubError),
+          unhandledErrors: input.structured.unhandledErrors.map(scrubError),
+        }
+      : null,
+    report: input.report
+      ? {
+          ...input.report,
+          testResults: (input.report.testResults ?? []).map((r) => ({
+            ...r,
+            ...(r.message !== undefined ? { message: scrub(r.message) } : {}),
+            assertionResults: (r.assertionResults ?? []).map((a) => ({
+              ...a,
+              failureMessages: (a.failureMessages ?? []).map(scrub),
+            })),
+          })),
+        }
+      : null,
+  };
 }
 
 interface CollectedFailures {
@@ -286,8 +355,9 @@ function collectFromJson(report: VitestJsonReport, hint: string | undefined): Co
  * and reporter data into a validated RevisionExecutionReceipt (ADR-003).
  */
 export function classifyVitestExecution(
-  input: ClassifyVitestExecutionInput,
+  rawInput: ClassifyVitestExecutionInput,
 ): RevisionExecutionReceipt {
+  const input = redactExecutionInput(rawInput);
   const stdoutExcerpt = truncate(input.stdout, LIMITS.processOutputExcerpt);
   const stderrExcerpt = truncate(input.stderr, LIMITS.processOutputExcerpt);
 

@@ -54,11 +54,18 @@ export type JudgeVote = z.infer<typeof JudgeVoteSchema>;
 export const AssessorDecisionSchema = z.enum(['SURFACE_CATCH', 'BORDERLINE_REVIEW', 'SUPPRESS']);
 export type AssessorDecision = z.infer<typeof AssessorDecisionSchema>;
 
+/**
+ * - `OK` / `PARTIAL_DEGRADED`: all / some judges returned parseable votes.
+ * - `DEGRADED_RUBFAKE_ONLY`: judges were configured but every call failed.
+ * - `SKIPPED_RUBFAKE_ONLY`: no judges configured (explicit RubFake-only ablation).
+ * - `GATED`: never sent to judges (RubFake KILL or receipt was not a verified weak catch).
+ */
 export const EnsembleStatusSchema = z.enum([
   'OK',
   'PARTIAL_DEGRADED',
   'DEGRADED_RUBFAKE_ONLY',
   'SKIPPED_RUBFAKE_ONLY',
+  'GATED',
 ]);
 export type EnsembleStatus = z.infer<typeof EnsembleStatusSchema>;
 
@@ -97,6 +104,13 @@ export const CandidateAssessmentSchema = z
         message: 'SURFACE_CATCH requires majorityLabel === "TRUE_REGRESSION" when judges ran',
       });
     }
+    if (assessment.ensembleStatus === 'GATED' && assessment.decision !== 'SUPPRESS') {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['decision'],
+        message: 'A GATED candidate must have decision === "SUPPRESS"',
+      });
+    }
     const okVotes = assessment.votes.filter((v) => v.parseStatus === 'OK');
     if (assessment.ensembleStatus === 'OK' && okVotes.length === 0) {
       ctx.addIssue({
@@ -120,21 +134,63 @@ export const PipelineTelemetrySchema = z.object({
     assessed: z.number().int().min(0),
     surfaced: z.number().int().min(0),
   }),
+  /** Generation strategies that failed while others succeeded. */
+  strategyErrors: z
+    .array(z.object({ strategy: GenerationStrategySchema, message: z.string() }))
+    .optional(),
+  /** Owning packages candidates were executed in (one sandbox session each). */
+  targetPackages: z.array(z.string()).optional(),
 });
 export type PipelineTelemetry = z.infer<typeof PipelineTelemetrySchema>;
 
-export const PrVerificationReportSchema = z.object({
-  schemaVersion: SchemaVersionSchema,
-  repoRoot: z.string().min(1),
-  baseSha: z.string().min(1),
-  headSha: z.string().min(1),
-  diffContext: DiffContextBundleSchema,
-  candidates: z.array(GeneratedCandidateSchema),
-  receipts: z.array(CandidateVerificationReceiptSchema),
-  rubFakeVerdicts: z.array(RubFakeVerdictSchema),
-  assessments: z.array(CandidateAssessmentSchema),
-  surfacedCatches: z.array(CandidateAssessmentSchema),
-  telemetry: PipelineTelemetrySchema,
-  completedAt: z.string().datetime(),
+/** Report schema version. 1.1 adds `provenance` (required) and optional telemetry fields. */
+export const REPORT_SCHEMA_VERSION = '1.1' as const;
+
+export const ModelRefSchema = z.object({
+  provider: z.string().min(1),
+  model: z.string().min(1),
 });
+
+export const ReportProvenanceSchema = z.object({
+  toolVersion: z.string().min(1),
+  nodeVersion: z.string().min(1),
+  platform: z.string().min(1),
+  /** Effective, secret-free run configuration (strategy, thresholds, weights, budgets, ...). */
+  config: z.record(z.unknown()),
+  llm: z.object({
+    generator: ModelRefSchema,
+    judges: z.array(ModelRefSchema.extend({ judgeId: z.string().min(1) })),
+    /** True when a judge is the same provider:model as the generator (self-preference risk). */
+    judgeIsGenerator: z.boolean(),
+  }),
+  /** True when LLM responses were served from a recording instead of live providers. */
+  replay: z.boolean(),
+});
+export type ReportProvenance = z.infer<typeof ReportProvenanceSchema>;
+
+export const PrVerificationReportSchema = z
+  .object({
+    schemaVersion: z.enum(['1.0', REPORT_SCHEMA_VERSION]),
+    provenance: ReportProvenanceSchema.optional(),
+    repoRoot: z.string().min(1),
+    baseSha: z.string().min(1),
+    headSha: z.string().min(1),
+    diffContext: DiffContextBundleSchema,
+    candidates: z.array(GeneratedCandidateSchema),
+    receipts: z.array(CandidateVerificationReceiptSchema),
+    rubFakeVerdicts: z.array(RubFakeVerdictSchema),
+    assessments: z.array(CandidateAssessmentSchema),
+    surfacedCatches: z.array(CandidateAssessmentSchema),
+    telemetry: PipelineTelemetrySchema,
+    completedAt: z.string().datetime(),
+  })
+  .superRefine((report, ctx) => {
+    if (report.schemaVersion === REPORT_SCHEMA_VERSION && report.provenance === undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['provenance'],
+        message: `Report schemaVersion ${REPORT_SCHEMA_VERSION} requires provenance`,
+      });
+    }
+  });
 export type PrVerificationReport = z.infer<typeof PrVerificationReportSchema>;

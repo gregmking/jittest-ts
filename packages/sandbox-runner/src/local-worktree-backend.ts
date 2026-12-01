@@ -410,7 +410,6 @@ export class LocalWorktreeBackend implements SandboxBackend {
     const reporterAbsPath = path.join(ephemeralRoot, `${runStem}.reporter.mjs`);
     const overlayConfigAbsPath = path.join(ephemeralRoot, `${runStem}.vitest.overlay.mts`);
     const reportOutAbsPath = path.join(state.tempRunDir, `report-${revision}-${runStem}.json`);
-    const candidateFileHint = `${EPHEMERAL_TEST_DIR}/${runStem}.test.ts`;
 
     const testTimeoutMs = req.testTimeoutMs ?? 10_000;
     const processTimeoutMs = req.processTimeoutMs ?? 30_000;
@@ -452,12 +451,21 @@ export class LocalWorktreeBackend implements SandboxBackend {
         ),
       ]);
 
+      // Run-specific paths and nonces are replaced with stable placeholders so receipts (and the
+      // prompts built from them) are identical across runs, which keyed LLM replay relies on.
+      const stableStem = `${toSafeCandidateId(req.candidateId)}-r${req.runIndex}`;
       const baseClassification = {
         revision,
         sha,
         runIndex: req.runIndex,
         candidateCode: req.candidateCode,
-        candidateFileHint,
+        candidateFileHint: `${EPHEMERAL_TEST_DIR}/${stableStem}.test.ts`,
+        pathRedactions: [
+          { path: worktreeDir, placeholder: '<worktree>' },
+          { path: state.tempRunDir, placeholder: '<run>' },
+          { path: req.prepared.repoRoot, placeholder: '<repo>' },
+          { path: runStem, placeholder: stableStem },
+        ],
       };
 
       const vitestEntrypoint = await resolveVitestEntrypoint(pkgDir, worktreeDir);

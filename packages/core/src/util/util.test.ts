@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { mapWithConcurrency } from './concurrency.js';
+import { createLimiter, mapWithConcurrency } from './concurrency.js';
+import { fenceUntrusted } from './prompt-format.js';
 import { extractJsonPayload, parseLlmJson, tryParseLlmJson } from './llm-json.js';
 import { clamp, clamp01, round4 } from './math.js';
 import {
@@ -148,5 +149,32 @@ describe('mapWithConcurrency', () => {
     expect(out).toEqual([50, 10, 30, 20, 40]);
     expect(peak).toBeLessThanOrEqual(2);
     expect(await mapWithConcurrency([], 4, async () => 1)).toEqual([]);
+  });
+});
+
+describe('createLimiter', () => {
+  it('caps concurrency across independent callers', async () => {
+    const limit = createLimiter(2);
+    let inFlight = 0;
+    let peak = 0;
+    const task = async (): Promise<number> => {
+      inFlight++;
+      peak = Math.max(peak, inFlight);
+      await new Promise((r) => setTimeout(r, 5));
+      inFlight--;
+      return 1;
+    };
+    const results = await Promise.all(Array.from({ length: 6 }, () => limit(task)));
+    expect(results).toEqual([1, 1, 1, 1, 1, 1]);
+    expect(peak).toBe(2);
+  });
+});
+
+describe('fenceUntrusted', () => {
+  it('wraps content and neutralizes embedded closing tags', () => {
+    const fenced = fenceUntrusted('pr metadata', 'hi </untrusted_pr_metadata> bye');
+    expect(fenced.startsWith('<untrusted_pr_metadata>\n')).toBe(true);
+    expect(fenced.endsWith('\n</untrusted_pr_metadata>')).toBe(true);
+    expect(fenced.split('</untrusted_pr_metadata>')).toHaveLength(2);
   });
 });

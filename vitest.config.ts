@@ -24,7 +24,7 @@ export default defineConfig({
       exclude: ['packages/*/src/**/*.test.ts', 'packages/cli/src/bin.ts'],
       reporter: ['text-summary', 'html'],
       // Unit-test floor (integration suites exercise the sandbox/CLI paths separately).
-      thresholds: { statements: 55, branches: 70, functions: 75, lines: 55 },
+      thresholds: { statements: 65, branches: 75, functions: 72, lines: 65 },
     },
     projects: [
       {

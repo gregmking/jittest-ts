@@ -26,6 +26,9 @@
       "path": "./packages/assessor"
     },
     {
+      "path": "./packages/report"
+    },
+    {
       "path": "./packages/cli"
     }
   ]

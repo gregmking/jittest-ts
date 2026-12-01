@@ -24,9 +24,11 @@ export { verifyCandidate, type VerifyCandidateOptions } from './verifier.js';
 export {
   classifyStructuredError,
   classifyVitestExecution,
+  createPathRedactor,
   findTopUserFrame,
   parseStackFrames,
   type ClassifyVitestExecutionInput,
+  type PathRedaction,
   type VitestJsonAssertionResult,
   type VitestJsonReport,
   type VitestJsonTestResult,

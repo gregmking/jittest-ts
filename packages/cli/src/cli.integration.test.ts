@@ -326,6 +326,8 @@ describe('@jittest-ts/cli', () => {
       }),
     );
 
+    const recordDir = await fs.mkdtemp(path.join(os.tmpdir(), 'jittest-cli-record-'));
+    const recordFile = path.join(recordDir, 'llm.jsonl');
     const cap = makeCaptureIo();
     const exitCode = await runCli(
       [
@@ -346,6 +348,8 @@ describe('@jittest-ts/cli', () => {
         '2',
         '--fail-on-catch',
         '--json',
+        '--record',
+        recordFile,
       ],
       cap.io,
       {
@@ -375,5 +379,51 @@ describe('@jittest-ts/cli', () => {
     // Confirm RubFake KILL candidate was never sent to LLM judges
     expect(judge1Client.calls).toHaveLength(1);
     expect(judge2Client.calls).toHaveLength(1);
-  }, 60_000);
+    expect(report.schemaVersion).toBe('1.1');
+    expect(report.provenance?.llm.judges).toHaveLength(2);
+    expect(report.provenance?.replay).toBe(false);
+
+    // Replay the recorded LLM traffic offline (no clients injected, no network) and render Markdown.
+    try {
+      const replayCap = makeCaptureIo();
+      const replayExit = await runCli(
+        [
+          'run',
+          '--repo',
+          repoDir,
+          '--base',
+          baseSha,
+          '--head',
+          headSha,
+          '--pr-title',
+          'refactor: simplify clamp',
+          '--pr-body',
+          'Pure readability cleanup with no intended behavior changes.',
+          '--confirm',
+          '0',
+          '--max-candidates',
+          '2',
+          '--generator-model',
+          'mock:mock-model-v1',
+          '--judge',
+          'mock:mock-model-v1',
+          '--judge',
+          'mock:mock-model-v1',
+          '--replay',
+          recordFile,
+          '--format',
+          'markdown',
+          '--fail-on-catch',
+        ],
+        replayCap.io,
+      );
+      expect(replayCap.stderr).not.toContain('Error');
+      expect(replayExit).toBe(2);
+      expect(replayCap.stdout).toContain('## jittest-ts: 1 likely regression caught');
+      expect(replayCap.stdout).toContain('dodgy-diff-01');
+      expect(replayCap.stdout).toContain('LLM responses were replayed from a recording.');
+    } finally {
+      await fs.rm(recordDir, { recursive: true, force: true }).catch(() => undefined);
+    }
+  }, 90_000);
 });

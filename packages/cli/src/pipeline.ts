@@ -1,11 +1,23 @@
+import process from 'node:process';
 import {
   PrVerificationReportSchema,
+  REPORT_SCHEMA_VERSION,
+  ZERO_USAGE,
+  addUsage,
+  isWithin,
+  openSandboxSession,
+  throwIfAborted,
   type CandidateVerificationReceipt,
+  type DiffContextBundle,
   type GeneratedCandidate,
   type LlmClient,
+  type LlmTokenUsage,
+  type PipelineTelemetry,
   type PrVerificationReport,
+  type ReportProvenance,
   type RubFakeVerdict,
   type SandboxBackend,
+  type SandboxIsolation,
 } from '@jittest-ts/core';
 import {
   assessAndRankCandidates,
@@ -17,143 +29,21 @@ import { extractDiffContext } from '@jittest-ts/diff-context';
 import {
   generateCandidates,
   verifyCandidateWithBaseRepair,
+  type EphemeralImportHint,
   type GenerationStrategyMode,
+  type StrategyError,
 } from '@jittest-ts/generators';
-import { AnthropicLlmClient, GeminiLlmClient, OpenAiCompatibleLlmClient } from '@jittest-ts/llm';
-import { evaluateRubFake } from '@jittest-ts/rubfake';
+import { evaluateRubFake, type RubFakeConfig } from '@jittest-ts/rubfake';
 import { LocalWorktreeBackend, verifyCandidate } from '@jittest-ts/sandbox-runner';
 
-export interface ResolvedModelSpec {
-  judgeId: string;
-  provider: string;
-  model: string;
-  client: LlmClient;
-}
-
-/**
- * Parses a `<provider>:<model>` CLI specification and instantiates the matching
- * zero-dependency native-fetch `LlmClient` using environment variables.
- */
-export function createLlmClientFromSpec(
-  spec: string,
-  env: NodeJS.ProcessEnv = process.env,
-  options: { defaultTimeoutMs?: number } = {},
-): ResolvedModelSpec {
-  const timeoutOpt =
-    options.defaultTimeoutMs !== undefined ? { defaultTimeoutMs: options.defaultTimeoutMs } : {};
-  const colonIdx = spec.indexOf(':');
-  if (colonIdx === -1) {
-    throw new Error(
-      `Invalid model spec "${spec}". Expected "<provider>:<model>" (e.g. "openai:gpt-5", "anthropic:claude-sonnet-4-5", "gemini:gemini-2.5-pro", "ollama:qwen2.5-coder:32b").`,
-    );
-  }
-  const provider = spec.slice(0, colonIdx).trim().toLowerCase();
-  const model = spec.slice(colonIdx + 1).trim();
-  if (!provider || !model) {
-    throw new Error(`Invalid model spec "${spec}". Both provider and model must be non-empty.`);
-  }
-
-  if (provider === 'openai') {
-    const apiKey = env.OPENAI_API_KEY;
-    if (!apiKey)
-      throw new Error('OPENAI_API_KEY environment variable is required for openai models.');
-    return {
-      judgeId: `${provider}:${model}`,
-      provider,
-      model,
-      client: new OpenAiCompatibleLlmClient({
-        apiKey,
-        defaultModel: model,
-        providerName: 'openai',
-        ...(env.OPENAI_BASE_URL ? { baseUrl: env.OPENAI_BASE_URL } : {}),
-        ...timeoutOpt,
-      }),
-    };
-  }
-
-  if (provider === 'openrouter') {
-    const apiKey = env.OPENROUTER_API_KEY;
-    if (!apiKey) {
-      throw new Error('OPENROUTER_API_KEY environment variable is required for openrouter models.');
-    }
-    return {
-      judgeId: `${provider}:${model}`,
-      provider,
-      model,
-      client: new OpenAiCompatibleLlmClient({
-        apiKey,
-        defaultModel: model,
-        providerName: 'openrouter',
-        baseUrl: env.OPENROUTER_BASE_URL ?? 'https://openrouter.ai/api/v1',
-        // Many OpenRouter reasoning/open-weight models stall on strict json_object decoding
-        // or exhaust output budgets on unbounded reasoning; cap reasoning and use resilient parsers.
-        supportsJsonMode: false,
-        extraBody: {
-          reasoning: {
-            max_tokens: Number.parseInt(env.OPENROUTER_REASONING_MAX_TOKENS ?? '2000', 10) || 2000,
-          },
-        },
-        ...timeoutOpt,
-      }),
-    };
-  }
-
-  if (provider === 'ollama') {
-    return {
-      judgeId: `${provider}:${model}`,
-      provider,
-      model,
-      client: new OpenAiCompatibleLlmClient({
-        apiKey: env.OLLAMA_API_KEY ?? '',
-        defaultModel: model,
-        providerName: 'ollama',
-        baseUrl: env.OLLAMA_BASE_URL ?? 'http://127.0.0.1:11434/v1',
-        ...timeoutOpt,
-      }),
-    };
-  }
-
-  if (provider === 'anthropic') {
-    const apiKey = env.ANTHROPIC_API_KEY;
-    if (!apiKey) {
-      throw new Error('ANTHROPIC_API_KEY environment variable is required for anthropic models.');
-    }
-    return {
-      judgeId: `${provider}:${model}`,
-      provider,
-      model,
-      client: new AnthropicLlmClient({
-        apiKey,
-        defaultModel: model,
-        ...(env.ANTHROPIC_BASE_URL ? { baseUrl: env.ANTHROPIC_BASE_URL } : {}),
-        ...timeoutOpt,
-      }),
-    };
-  }
-
-  if (provider === 'gemini') {
-    const apiKey = env.GEMINI_API_KEY ?? env.GOOGLE_API_KEY;
-    if (!apiKey) {
-      throw new Error(
-        'GEMINI_API_KEY (or GOOGLE_API_KEY) environment variable is required for gemini models.',
-      );
-    }
-    return {
-      judgeId: `${provider}:${model}`,
-      provider,
-      model,
-      client: new GeminiLlmClient({
-        apiKey,
-        defaultModel: model,
-        ...(env.GEMINI_BASE_URL ? { baseUrl: env.GEMINI_BASE_URL } : {}),
-        ...timeoutOpt,
-      }),
-    };
-  }
-
-  throw new Error(
-    `Unsupported LLM provider "${provider}". Supported providers: openai, anthropic, gemini, openrouter, ollama.`,
-  );
+export interface PipelineProvenanceInput {
+  toolVersion: string;
+  /** Effective, secret-free configuration echoed into the report. */
+  config: Record<string, unknown>;
+  replay: boolean;
+  /** Provider/model labels when clients are wrappers (record/replay) that hide them. */
+  generator?: { provider: string; model: string };
+  judges?: readonly { judgeId: string; provider: string; model: string }[];
 }
 
 export interface RunPrPipelineInput {
@@ -162,6 +52,7 @@ export interface RunPrPipelineInput {
   headRef: string;
   prTitle?: string;
   prBody?: string;
+  /** Run every candidate in this package; when omitted, candidates are routed per owning package. */
   packageRelativeDir?: string;
   strategyMode?: GenerationStrategyMode;
   maxCandidates?: number;
@@ -169,23 +60,162 @@ export interface RunPrPipelineInput {
   confirmationRuns?: number;
   cleanInstall?: boolean;
   processTimeoutMs?: number;
+  isolation?: Partial<SandboxIsolation>;
   generatorClient: LlmClient;
   generatorModel?: string;
+  generationMaxOutputTokens?: number;
+  repairMaxOutputTokens?: number;
   judges: readonly JudgeSpec[];
   assessorConfig?: AssessorConfig;
+  rubFakeConfig?: RubFakeConfig;
   backend?: SandboxBackend;
+  signal?: AbortSignal;
+  provenance?: PipelineProvenanceInput;
+}
+
+/** Splits a candidate budget across `n` groups (every group gets at least one). */
+export function splitBudget(total: number, n: number): number[] {
+  const base = Math.floor(total / n);
+  const remainder = total % n;
+  return Array.from({ length: n }, (_, i) => Math.max(1, base + (i < remainder ? 1 : 0)));
+}
+
+/** Owning package (longest matching root) for a repo-relative file path. */
+function owningPackageOf(filePath: string, packageDirs: readonly string[]): string {
+  let best: string | undefined;
+  for (const dir of packageDirs) {
+    if (isWithin(dir, filePath) && (best === undefined || dir.length > best.length)) best = dir;
+  }
+  return best ?? packageDirs[0] ?? '';
+}
+
+function changedSourcePackageDirs(diffContext: DiffContextBundle): string[] {
+  const dirs = diffContext.owningPackages.map((p) => p.relativeRootDir);
+  const used = new Set(
+    diffContext.changedFiles
+      .filter((f) => f.category === 'source')
+      .map((f) => owningPackageOf(f.path, dirs)),
+  );
+  return [...used].sort();
+}
+
+function buildProvenance(input: RunPrPipelineInput): ReportProvenance {
+  const generator = input.provenance?.generator ?? {
+    provider: input.generatorClient.provider,
+    model: input.generatorModel ?? input.generatorClient.defaultModel,
+  };
+  const judges =
+    input.provenance?.judges ??
+    input.judges.map((j) => ({
+      judgeId: j.judgeId,
+      provider: j.client.provider,
+      model: j.model ?? j.client.defaultModel,
+    }));
+  return {
+    toolVersion: input.provenance?.toolVersion ?? 'unknown',
+    nodeVersion: process.version,
+    platform: `${process.platform}-${process.arch}`,
+    config: input.provenance?.config ?? {},
+    llm: {
+      generator,
+      judges: [...judges],
+      judgeIsGenerator: judges.some(
+        (j) => j.provider === generator.provider && j.model === generator.model,
+      ),
+    },
+    replay: input.provenance?.replay ?? false,
+  };
+}
+
+interface ReportParts {
+  diffContext: DiffContextBundle;
+  candidates: GeneratedCandidate[];
+  receipts: CandidateVerificationReceipt[];
+  rubFakeVerdicts: RubFakeVerdict[];
+  assessments: PrVerificationReport['assessments'];
+  surfacedCatches: PrVerificationReport['surfacedCatches'];
+  usage: LlmTokenUsage;
+  funnel: PipelineTelemetry['funnel'];
+  strategyErrors: StrategyError[];
+  targetPackages: string[];
+}
+
+function emptyParts(diffContext: DiffContextBundle): ReportParts {
+  return {
+    diffContext,
+    candidates: [],
+    receipts: [],
+    rubFakeVerdicts: [],
+    assessments: [],
+    surfacedCatches: [],
+    usage: { ...ZERO_USAGE },
+    funnel: {
+      generated: 0,
+      repairedOnBase: 0,
+      verifiedWeakCatches: 0,
+      survivedRubFake: 0,
+      assessed: 0,
+      surfaced: 0,
+    },
+    strategyErrors: [],
+    targetPackages: [],
+  };
+}
+
+function buildReport(
+  input: RunPrPipelineInput,
+  parts: ReportParts,
+  start: number,
+): PrVerificationReport {
+  return PrVerificationReportSchema.parse({
+    schemaVersion: REPORT_SCHEMA_VERSION,
+    provenance: buildProvenance(input),
+    repoRoot: parts.diffContext.repoRoot,
+    baseSha: parts.diffContext.baseSha,
+    headSha: parts.diffContext.headSha,
+    diffContext: parts.diffContext,
+    candidates: parts.candidates,
+    receipts: parts.receipts,
+    rubFakeVerdicts: parts.rubFakeVerdicts,
+    assessments: parts.assessments,
+    surfacedCatches: parts.surfacedCatches,
+    telemetry: {
+      totalDurationMs: Math.max(0, Date.now() - start),
+      inputTokens: parts.usage.inputTokens,
+      outputTokens: parts.usage.outputTokens,
+      funnel: parts.funnel,
+      ...(parts.strategyErrors.length > 0 ? { strategyErrors: parts.strategyErrors } : {}),
+      ...(parts.targetPackages.length > 0 ? { targetPackages: parts.targetPackages } : {}),
+    },
+    completedAt: new Date().toISOString(),
+  });
+}
+
+interface PackageGroup {
+  packageRelativeDir: string;
+  candidates: GeneratedCandidate[];
+  importHints: EphemeralImportHint[];
+}
+
+interface VerifiedCandidate {
+  candidate: GeneratedCandidate;
+  receipt: CandidateVerificationReceipt;
+  packageRelativeDir: string;
 }
 
 /**
- * Executes the complete 5-stage `jittest-ts` v0.1 verification pipeline (ADR-007):
+ * Executes the complete 5-stage `jittest-ts` verification pipeline (ADR-007):
  * diff-context -> generators -> sandbox-runner (with base-only 1-shot repair) -> rubfake -> assessor.
+ *
+ * Multi-package diffs are routed per owning package: candidates are generated with that
+ * package's import paths and executed in a sandbox session prepared for that package.
  */
 export async function runPrVerificationPipeline(
   input: RunPrPipelineInput,
 ): Promise<PrVerificationReport> {
-  const pipelineStart = Date.now();
-  let totalInputTokens = 0;
-  let totalOutputTokens = 0;
+  const start = Date.now();
+  const { signal } = input;
+  const withSignal = signal !== undefined ? { signal } : {};
 
   // Stage 1: Diff Context Extraction
   const diffContext = await extractDiffContext({
@@ -195,185 +225,136 @@ export async function runPrVerificationPipeline(
     ...(input.prTitle !== undefined ? { prTitle: input.prTitle } : {}),
     ...(input.prBody !== undefined ? { prBody: input.prBody } : {}),
   });
+  throwIfAborted(signal);
 
-  const pkgRelDir =
-    input.packageRelativeDir ?? diffContext.owningPackages[0]?.relativeRootDir ?? '';
+  const parts = emptyParts(diffContext);
+  const changedPackages = changedSourcePackageDirs(diffContext);
+  if (changedPackages.length === 0) return buildReport(input, parts, start);
 
-  const hasChangedSource = diffContext.changedFiles.some((f) => f.category === 'source');
-  if (!hasChangedSource) {
-    return PrVerificationReportSchema.parse({
-      schemaVersion: '1.0',
-      repoRoot: diffContext.repoRoot,
-      baseSha: diffContext.baseSha,
-      headSha: diffContext.headSha,
+  const targetPackages =
+    input.packageRelativeDir !== undefined ? [input.packageRelativeDir] : changedPackages;
+  parts.targetPackages = targetPackages;
+
+  // Stage 2: Candidate Test Generation (Dodgy-Diff + Intent-Aware), per target package
+  const budgets = splitBudget(input.maxCandidates ?? 6, targetPackages.length);
+  const groups: PackageGroup[] = [];
+  for (const [idx, pkg] of targetPackages.entries()) {
+    const gen = await generateCandidates({
       diffContext,
-      candidates: [],
-      receipts: [],
-      rubFakeVerdicts: [],
-      assessments: [],
-      surfacedCatches: [],
-      telemetry: {
-        totalDurationMs: Math.max(0, Date.now() - pipelineStart),
-        inputTokens: 0,
-        outputTokens: 0,
-        funnel: {
-          generated: 0,
-          repairedOnBase: 0,
-          verifiedWeakCatches: 0,
-          survivedRubFake: 0,
-          assessed: 0,
-          surfaced: 0,
-        },
-      },
-      completedAt: new Date().toISOString(),
+      client: input.generatorClient,
+      strategyMode: input.strategyMode ?? 'both',
+      maxCandidates: budgets[idx]!,
+      packageRelativeDir: pkg,
+      ...(targetPackages.length > 1 ? { idPrefix: `p${idx + 1}-` } : {}),
+      ...(input.generatorModel !== undefined ? { model: input.generatorModel } : {}),
+      ...(input.generationMaxOutputTokens !== undefined
+        ? { maxOutputTokens: input.generationMaxOutputTokens }
+        : {}),
+      ...withSignal,
     });
+    parts.usage = addUsage(parts.usage, gen.usage);
+    parts.strategyErrors.push(...gen.strategyErrors);
+    if (gen.candidates.length > 0) {
+      groups.push({
+        packageRelativeDir: pkg,
+        candidates: gen.candidates,
+        importHints: gen.importHints,
+      });
+    }
   }
+  if (groups.length === 0) return buildReport(input, parts, start);
 
-  // Stage 2: Candidate Test Generation (Dodgy-Diff + Intent-Aware)
-  const genResult = await generateCandidates({
-    diffContext,
-    client: input.generatorClient,
-    strategyMode: input.strategyMode ?? 'both',
-    maxCandidates: input.maxCandidates ?? 6,
-    packageRelativeDir: pkgRelDir,
-    ...(input.generatorModel !== undefined ? { model: input.generatorModel } : {}),
-  });
-  totalInputTokens += genResult.usage.inputTokens;
-  totalOutputTokens += genResult.usage.outputTokens;
-
-  if (genResult.candidates.length === 0) {
-    return PrVerificationReportSchema.parse({
-      schemaVersion: '1.0',
-      repoRoot: diffContext.repoRoot,
-      baseSha: diffContext.baseSha,
-      headSha: diffContext.headSha,
-      diffContext,
-      candidates: [],
-      receipts: [],
-      rubFakeVerdicts: [],
-      assessments: [],
-      surfacedCatches: [],
-      telemetry: {
-        totalDurationMs: Math.max(0, Date.now() - pipelineStart),
-        inputTokens: totalInputTokens,
-        outputTokens: totalOutputTokens,
-        funnel: {
-          generated: 0,
-          repairedOnBase: 0,
-          verifiedWeakCatches: 0,
-          survivedRubFake: 0,
-          assessed: 0,
-          surfaced: 0,
-        },
-      },
-      completedAt: new Date().toISOString(),
-    });
-  }
-
-  // Stage 3: Dual-Revision Execution + Base-Only 1-Shot Compile Repair
+  // Stage 3: Dual-Revision Execution + Base-Only 1-Shot Compile Repair (one session per package)
   const backend = input.backend ?? new LocalWorktreeBackend();
-  const prepared = await backend.prepare({
-    repoRoot: diffContext.repoRoot,
-    baseSha: diffContext.baseSha,
-    headSha: diffContext.headSha,
-    packageRelativeDir: pkgRelDir,
-    cleanInstall: input.cleanInstall ?? false,
-  });
+  const verified: VerifiedCandidate[] = [];
+  for (const group of groups) {
+    throwIfAborted(signal);
+    const owner = diffContext.owningPackages.find(
+      (p) => p.relativeRootDir === group.packageRelativeDir,
+    );
+    await using session = await openSandboxSession(backend, {
+      repoRoot: diffContext.repoRoot,
+      baseSha: diffContext.baseSha,
+      headSha: diffContext.headSha,
+      packageRelativeDir: group.packageRelativeDir,
+      cleanInstall: input.cleanInstall ?? false,
+      changedPackageDirs: changedPackages,
+      ...(owner?.vitestConfigPath !== undefined
+        ? { vitestConfigPath: owner.vitestConfigPath }
+        : {}),
+      ...(input.isolation !== undefined ? { isolation: input.isolation } : {}),
+      ...withSignal,
+    });
 
-  const finalCandidates: GeneratedCandidate[] = [];
-  const receipts: CandidateVerificationReceipt[] = [];
-  let repairedOnBase = 0;
-
-  try {
-    for (const candidate of genResult.candidates) {
-      const verified = await verifyCandidateWithBaseRepair({
+    for (const candidate of group.candidates) {
+      const res = await verifyCandidateWithBaseRepair({
         candidate,
         client: input.generatorClient,
-        ...(input.generatorModel !== undefined ? { model: input.generatorModel } : {}),
-        importHints: genResult.importHints,
+        importHints: group.importHints,
         maxBaseRepairAttempts: input.maxBaseRepairAttempts ?? 1,
+        ...(input.generatorModel !== undefined ? { model: input.generatorModel } : {}),
+        ...(input.repairMaxOutputTokens !== undefined
+          ? { maxOutputTokens: input.repairMaxOutputTokens }
+          : {}),
+        ...withSignal,
         verify: (candidateId, candidateCode) =>
           verifyCandidate({
-            backend,
-            prepared,
+            backend: session.backend,
+            prepared: session.prepared,
             candidateId,
             candidateCode,
             confirmationRuns: input.confirmationRuns ?? 2,
             ...(input.processTimeoutMs !== undefined
               ? { processTimeoutMs: input.processTimeoutMs }
               : {}),
+            ...withSignal,
           }),
       });
-      if (verified.repaired) repairedOnBase += 1;
-      totalInputTokens += verified.usage.inputTokens;
-      totalOutputTokens += verified.usage.outputTokens;
-      finalCandidates.push(verified.candidate);
-      receipts.push(verified.receipt);
+      if (res.repaired) parts.funnel.repairedOnBase += 1;
+      parts.usage = addUsage(parts.usage, res.usage);
+      verified.push({
+        candidate: res.candidate,
+        receipt: res.receipt,
+        packageRelativeDir: group.packageRelativeDir,
+      });
     }
-  } finally {
-    await backend.cleanup(prepared);
   }
 
   // Stage 4: Deterministic RubFake Filter
-  const rubFakeVerdicts: RubFakeVerdict[] = [];
   const weakCatchItems: CandidatePipelineItem[] = [];
-  let verifiedWeakCatches = 0;
-  let survivedRubFake = 0;
-
-  for (let i = 0; i < finalCandidates.length; i++) {
-    const candidate = finalCandidates[i]!;
-    const receipt = receipts[i]!;
+  for (const { candidate, receipt, packageRelativeDir } of verified) {
     const verdict = evaluateRubFake({
       candidateCode: candidate.code,
       receipt,
       diffContext,
-      packageRelativeDir: pkgRelDir,
+      packageRelativeDir,
+      ...(input.rubFakeConfig !== undefined ? { config: input.rubFakeConfig } : {}),
     });
-    rubFakeVerdicts.push(verdict);
-
+    parts.candidates.push(candidate);
+    parts.receipts.push(receipt);
+    parts.rubFakeVerdicts.push(verdict);
     if (receipt.verdict === 'VERIFIED_WEAK_CATCH') {
-      verifiedWeakCatches += 1;
-      if (verdict.action !== 'KILL') {
-        survivedRubFake += 1;
-      }
+      parts.funnel.verifiedWeakCatches += 1;
+      if (verdict.action !== 'KILL') parts.funnel.survivedRubFake += 1;
       weakCatchItems.push({ candidate, receipt, rubFake: verdict });
     }
   }
+  parts.funnel.generated = parts.candidates.length;
+  throwIfAborted(signal);
 
-  // Stage 5: Calibrated Multi-Model Assessor Ensemble & Unified Ranking
-  const assessorResult = await assessAndRankCandidates({
+  // Stage 5: Multi-Model Assessor Ensemble & Unified Ranking
+  const assessed = await assessAndRankCandidates({
     items: weakCatchItems,
     diffContext,
     judges: input.judges,
     ...(input.assessorConfig !== undefined ? { config: input.assessorConfig } : {}),
+    ...withSignal,
   });
-  totalInputTokens += assessorResult.usage.inputTokens;
-  totalOutputTokens += assessorResult.usage.outputTokens;
+  parts.usage = addUsage(parts.usage, assessed.usage);
+  parts.assessments = assessed.assessments;
+  parts.surfacedCatches = assessed.surfacedCatches;
+  parts.funnel.assessed = assessed.assessments.filter((a) => a.ensembleStatus !== 'GATED').length;
+  parts.funnel.surfaced = assessed.surfacedCatches.length;
 
-  return PrVerificationReportSchema.parse({
-    schemaVersion: '1.0',
-    repoRoot: diffContext.repoRoot,
-    baseSha: diffContext.baseSha,
-    headSha: diffContext.headSha,
-    diffContext,
-    candidates: finalCandidates,
-    receipts,
-    rubFakeVerdicts,
-    assessments: assessorResult.assessments,
-    surfacedCatches: assessorResult.surfacedCatches,
-    telemetry: {
-      totalDurationMs: Math.max(0, Date.now() - pipelineStart),
-      inputTokens: totalInputTokens,
-      outputTokens: totalOutputTokens,
-      funnel: {
-        generated: finalCandidates.length,
-        repairedOnBase,
-        verifiedWeakCatches,
-        survivedRubFake,
-        assessed: assessorResult.assessments.filter((a) => a.rubFakeAction !== 'KILL').length,
-        surfaced: assessorResult.surfacedCatches.length,
-      },
-    },
-    completedAt: new Date().toISOString(),
-  });
+  return buildReport(input, parts, start);
 }

@@ -454,3 +454,70 @@ describe('prompt-injection trust boundary', () => {
     expect(userPrompt).toContain('<untrusted_execution_output>');
   });
 });
+
+describe('assessor policy (review R9/R10/R3)', () => {
+  const brokenJudge: JudgeSpec = {
+    judgeId: 'anthropic:offline',
+    client: new MockLlmClient(() => {
+      throw new Error('503 Service Unavailable');
+    }),
+  };
+
+  it('caps an all-judges-failed outage at BORDERLINE_REVIEW unless explicitly allowed', async () => {
+    const item = makeItem('cand-outage', { rubFakeAction: 'BOOST', rubFakePrior: 0.9 });
+    const capped = await assessCandidate({
+      ...item,
+      diffContext: makeDiffContext(),
+      judges: [brokenJudge],
+    });
+    expect(capped.assessment.ensembleStatus).toBe('DEGRADED_RUBFAKE_ONLY');
+    expect(capped.assessment.decision).toBe('BORDERLINE_REVIEW');
+
+    const allowed = await assessCandidate({
+      ...item,
+      diffContext: makeDiffContext(),
+      judges: [brokenJudge],
+      config: { allowRubFakeOnlySurfacing: true },
+    });
+    expect(allowed.assessment.decision).toBe('SURFACE_CATCH');
+
+    const ablation = await assessCandidate({ ...item, diffContext: makeDiffContext(), judges: [] });
+    expect(ablation.assessment.ensembleStatus).toBe('SKIPPED_RUBFAKE_ONLY');
+    expect(ablation.assessment.decision).toBe('SURFACE_CATCH');
+  });
+
+  it('marks gated candidates distinctly from the zero-judge ablation', async () => {
+    const killed = makeItem('cand-gated', { rubFakeAction: 'KILL', rubFakePrior: 0 });
+    const res = await assessCandidate({ ...killed, diffContext: makeDiffContext(), judges: [] });
+    expect(res.assessment.ensembleStatus).toBe('GATED');
+  });
+
+  it('bounds concurrent judge calls across candidates', async () => {
+    let inFlight = 0;
+    let peak = 0;
+    const slowJudge: JudgeSpec = {
+      judgeId: 'mock:slow',
+      client: new MockLlmClient(async () => {
+        inFlight++;
+        peak = Math.max(peak, inFlight);
+        await new Promise((r) => setTimeout(r, 10));
+        inFlight--;
+        return JSON.stringify({
+          label: 'TRUE_REGRESSION',
+          regressionProbability: 0.9,
+          rationale: 'ok',
+        });
+      }),
+    };
+    const items = Array.from({ length: 6 }, (_, i) =>
+      makeItem(`cand-c${i}`, { targetSymbol: `s${i}` }),
+    );
+    await assessAndRankCandidates({
+      items,
+      diffContext: makeDiffContext(),
+      judges: [slowJudge, { ...slowJudge, judgeId: 'mock:slow2' }],
+      config: { llmConcurrency: 3 },
+    });
+    expect(peak).toBeLessThanOrEqual(3);
+  });
+});
