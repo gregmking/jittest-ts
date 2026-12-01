@@ -1,0 +1,29 @@
+# ADR-001: Dual-Revision Materialization, Workspace Discovery & Lockfile Divergence
+
+- **Status:** Accepted
+- **Date:** 2026-12-01
+
+## Context
+
+A Catching JiTTest must execute identically against both `base` (parent commit) and `head` (proposed PR commit) without mutating the caller's working tree, index, or untracked files. Real TypeScript repositories are frequently pnpm/npm workspaces with custom `tsconfig.json` path aliases and occasional dependency changes between `base` and `head`.
+
+## Decision
+
+1. **Isolated Detached Worktrees:**
+   - Materialize `base` and `head` via `git worktree add --detach <tmpDir>/<runId>/base <baseSha>` and `.../head <headSha>`.
+   - Guarantee teardown via `try / finally` (`git worktree remove --force` + `git worktree prune`) plus stale worktree cleanup for prior crashed runs.
+2. **Owning Package & Config Discovery:**
+   - Walk upward from changed source file(s) to locate the nearest `package.json`, `tsconfig.json`, and `vitest.config.{ts,mts,cts,js,mjs,cjs}` (stopping at git root).
+   - Detect the package manager from root lockfiles (`pnpm-lock.yaml`, `package-lock.json`, `yarn.lock`).
+3. **Lockfile Fast Path vs. Divergent Install Path:**
+   - Hash root lockfiles (and owning package dependency manifests) on `base` and `head`.
+   - **Fast path:** When hashes match and caller `node_modules` exist, link `node_modules` into both worktrees using OS-safe junctions on Windows (`fs.symlink(..., 'junction')`) and symlinks on POSIX.
+   - **Divergent path:** When lockfile hashes differ (or `--clean-install` is requested), run a frozen install (`pnpm install --frozen-lockfile` / `npm ci`) in the divergent worktree.
+4. **Ephemeral Test Placement:**
+   - Place injected candidate tests under `<owningPackageRoot>/__ephemeral_catch__/<candidateId>.test.ts` inside each worktree so relative imports, workspace references, and path aliases resolve identically to native tests.
+
+## Consequences
+
+- Zero mutation of the caller's working tree or git index.
+- Sub-second setup on the common same-lockfile case while preserving correctness when dependencies change.
+- Vite symlink/realpath behavior on Windows junctions must be explicitly verified in Phase 1 integration tests.

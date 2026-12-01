@@ -1,0 +1,9 @@
+{
+  "files": [],
+  "references": [
+    { "path": "./packages/core" },
+    { "path": "./packages/diff-context" },
+    { "path": "./packages/sandbox-runner" },
+    { "path": "./packages/cli" }
+  ]
+}

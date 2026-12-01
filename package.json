@@ -1,0 +1,21 @@
+{
+  "name": "jittest-ts-monorepo",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.25.1",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -p tsconfig.typecheck.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "clean": "node -e \"const fs=require('fs'); for (const p of ['packages/core','packages/diff-context','packages/sandbox-runner','packages/cli']) { fs.rmSync(p+'/dist',{recursive:true,force:true}); fs.rmSync(p+'/tsconfig.tsbuildinfo',{force:true}); }\""
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "typescript": "^5.8.2",
+    "vitest": "^3.1.0"
+  }
+}

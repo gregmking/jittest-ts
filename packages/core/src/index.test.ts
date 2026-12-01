@@ -1,0 +1,331 @@
+import { describe, expect, it } from 'vitest';
+import {
+  CandidateVerificationReceiptSchema,
+  ChangedFileSchema,
+  ChangedSymbolSchema,
+  DiffContextBundleSchema,
+  LineRangeSchema,
+  RevisionExecutionReceiptSchema,
+  computeWeakCatchVerdict,
+  type RevisionExecutionReceipt,
+} from './index.js';
+
+function makeReceipt(
+  revision: 'base' | 'head',
+  outcome: RevisionExecutionReceipt['outcome'],
+  runIndex = 1,
+): RevisionExecutionReceipt {
+  return {
+    revision,
+    sha: revision === 'base' ? 'aaaa1111' : 'bbbb2222',
+    runIndex,
+    outcome,
+    exitCode: outcome === 'PASS' ? 0 : 1,
+    timedOut: false,
+    durationMs: 120,
+    numTotalTests: outcome === 'COLLECTION_OR_SETUP_ERROR' ? 0 : 1,
+    numPassedTests: outcome === 'PASS' ? 1 : 0,
+    numFailedTests: outcome === 'PASS' || outcome === 'COLLECTION_OR_SETUP_ERROR' ? 0 : 1,
+    suspiciousZeroAssertions: false,
+    errors: [],
+    stdoutExcerpt: '',
+    stderrExcerpt: '',
+  };
+}
+
+describe('computeWeakCatchVerdict', () => {
+  it('classifies consistent base=PASS and head=ASSERTION_FAILURE as VERIFIED_WEAK_CATCH', () => {
+    const res = computeWeakCatchVerdict(
+      [makeReceipt('base', 'PASS', 1), makeReceipt('base', 'PASS', 2), makeReceipt('base', 'PASS', 3)],
+      [
+        makeReceipt('head', 'ASSERTION_FAILURE', 1),
+        makeReceipt('head', 'ASSERTION_FAILURE', 2),
+        makeReceipt('head', 'ASSERTION_FAILURE', 3),
+      ],
+    );
+    expect(res.verdict).toBe('VERIFIED_WEAK_CATCH');
+    expect(res.baseConsistent).toBe(true);
+    expect(res.headConsistent).toBe(true);
+  });
+
+  it('classifies consistent base=PASS and head=SUT_RUNTIME_CRASH as VERIFIED_WEAK_CATCH', () => {
+    const res = computeWeakCatchVerdict(
+      [makeReceipt('base', 'PASS', 1), makeReceipt('base', 'PASS', 2)],
+      [makeReceipt('head', 'SUT_RUNTIME_CRASH', 1), makeReceipt('head', 'SUT_RUNTIME_CRASH', 2)],
+    );
+    expect(res.verdict).toBe('VERIFIED_WEAK_CATCH');
+  });
+
+  it('classifies base=PASS and head=PASS as NO_CATCH', () => {
+    const res = computeWeakCatchVerdict(
+      [makeReceipt('base', 'PASS', 1)],
+      [makeReceipt('head', 'PASS', 1)],
+    );
+    expect(res.verdict).toBe('NO_CATCH');
+  });
+
+  it('classifies non-deterministic flips across confirmation runs as FLAKY', () => {
+    const res = computeWeakCatchVerdict(
+      [makeReceipt('base', 'PASS', 1), makeReceipt('base', 'PASS', 2)],
+      [makeReceipt('head', 'ASSERTION_FAILURE', 1), makeReceipt('head', 'PASS', 2)],
+    );
+    expect(res.verdict).toBe('FLAKY');
+    expect(res.headConsistent).toBe(false);
+  });
+
+  it('gives SANDBOX_VIOLATION precedence even if other runs differed', () => {
+    const res = computeWeakCatchVerdict(
+      [makeReceipt('base', 'PASS', 1), makeReceipt('base', 'SANDBOX_VIOLATION', 2)],
+      [makeReceipt('head', 'ASSERTION_FAILURE', 1), makeReceipt('head', 'ASSERTION_FAILURE', 2)],
+    );
+    expect(res.verdict).toBe('SANDBOX_VIOLATION');
+  });
+
+  it('supports short-circuiting headRuns when base fails or violates sandbox', () => {
+    const failedBase = computeWeakCatchVerdict([makeReceipt('base', 'COLLECTION_OR_SETUP_ERROR', 1)], []);
+    expect(failedBase.verdict).toBe('INVALID_CANDIDATE');
+
+    const assertionBase = computeWeakCatchVerdict([makeReceipt('base', 'ASSERTION_FAILURE', 1)], []);
+    expect(assertionBase.verdict).toBe('INVALID_CANDIDATE');
+
+    const sandboxBase = computeWeakCatchVerdict([makeReceipt('base', 'SANDBOX_VIOLATION', 1)], []);
+    expect(sandboxBase.verdict).toBe('SANDBOX_VIOLATION');
+  });
+
+  it('throws if base passed but headRuns is empty', () => {
+    expect(() => computeWeakCatchVerdict([makeReceipt('base', 'PASS', 1)], [])).toThrow(
+      /requires at least one head run/,
+    );
+  });
+
+  it('throws on empty baseRuns or mismatched revision labels', () => {
+    expect(() => computeWeakCatchVerdict([], [makeReceipt('head', 'PASS', 1)])).toThrow();
+    expect(() =>
+      computeWeakCatchVerdict([makeReceipt('head', 'PASS', 1)], [makeReceipt('head', 'PASS', 1)]),
+    ).toThrow(/Expected revision "base"/);
+    expect(() =>
+      computeWeakCatchVerdict([makeReceipt('base', 'PASS', 1)], [makeReceipt('base', 'PASS', 1)]),
+    ).toThrow(/Expected revision "head"/);
+  });
+
+  it('classifies collection/setup error on either revision as INVALID_CANDIDATE', () => {
+    const resBase = computeWeakCatchVerdict(
+      [makeReceipt('base', 'COLLECTION_OR_SETUP_ERROR', 1)],
+      [makeReceipt('head', 'ASSERTION_FAILURE', 1)],
+    );
+    expect(resBase.verdict).toBe('INVALID_CANDIDATE');
+
+    const resHead = computeWeakCatchVerdict(
+      [makeReceipt('base', 'PASS', 1)],
+      [makeReceipt('head', 'COLLECTION_OR_SETUP_ERROR', 1)],
+    );
+    expect(resHead.verdict).toBe('INVALID_CANDIDATE');
+  });
+});
+
+describe('core Zod schema invariants', () => {
+  it('rejects inverted LineRange (end < start)', () => {
+    expect(LineRangeSchema.safeParse({ start: 10, end: 5 }).success).toBe(false);
+  });
+
+  it('enforces ChangedFile previousPath invariant for renamed vs non-renamed files', () => {
+    expect(
+      ChangedFileSchema.safeParse({
+        path: 'src/b.ts',
+        status: 'renamed',
+        category: 'source',
+        hunks: [],
+      }).success,
+    ).toBe(false);
+
+    expect(
+      ChangedFileSchema.safeParse({
+        path: 'src/b.ts',
+        previousPath: 'src/a.ts',
+        status: 'modified',
+        category: 'source',
+        hunks: [],
+      }).success,
+    ).toBe(false);
+
+    expect(
+      ChangedFileSchema.safeParse({
+        path: 'src/b.ts',
+        previousPath: 'src/a.ts',
+        status: 'renamed',
+        category: 'source',
+        hunks: [],
+      }).success,
+    ).toBe(true);
+  });
+
+  it('rejects added or removed ChangedSymbol marked eligibleForCatchingTest', () => {
+    const baseSym = {
+      name: 'foo',
+      qualifiedName: 'foo',
+      kind: 'function' as const,
+      filePath: 'src/foo.ts',
+      exported: true,
+      signatureChanged: true,
+    };
+
+    expect(
+      ChangedSymbolSchema.safeParse({
+        ...baseSym,
+        status: 'added',
+        eligibleForCatchingTest: true,
+      }).success,
+    ).toBe(false);
+
+    expect(
+      ChangedSymbolSchema.safeParse({
+        ...baseSym,
+        status: 'added',
+        baseRange: { start: 1, end: 5 },
+        eligibleForCatchingTest: false,
+      }).success,
+    ).toBe(false);
+
+    expect(
+      ChangedSymbolSchema.safeParse({
+        ...baseSym,
+        status: 'removed',
+        eligibleForCatchingTest: true,
+      }).success,
+    ).toBe(false);
+  });
+
+  it('enforces RevisionExecutionReceipt count and PASS invariants', () => {
+    // Passed + failed > total
+    expect(
+      RevisionExecutionReceiptSchema.safeParse({
+        ...makeReceipt('base', 'PASS', 1),
+        numTotalTests: 1,
+        numPassedTests: 1,
+        numFailedTests: 1,
+      }).success,
+    ).toBe(false);
+
+    // PASS with 0 passed tests
+    expect(
+      RevisionExecutionReceiptSchema.safeParse({
+        ...makeReceipt('base', 'PASS', 1),
+        numTotalTests: 0,
+        numPassedTests: 0,
+      }).success,
+    ).toBe(false);
+
+    // PASS with timedOut === true
+    expect(
+      RevisionExecutionReceiptSchema.safeParse({
+        ...makeReceipt('base', 'PASS', 1),
+        timedOut: true,
+      }).success,
+    ).toBe(false);
+  });
+
+  it('enforces CandidateVerificationReceipt revision tagging and run-count invariants', () => {
+    const baseRun = makeReceipt('base', 'PASS', 1);
+    const headRun = makeReceipt('head', 'ASSERTION_FAILURE', 1);
+
+    // Valid VERIFIED_WEAK_CATCH
+    expect(
+      CandidateVerificationReceiptSchema.safeParse({
+        schemaVersion: '1.0',
+        candidateId: 'cand-001',
+        candidateFilePath: '__ephemeral_catch__/cand-001.test.ts',
+        baseSha: 'aaaa1111',
+        headSha: 'bbbb2222',
+        backend: 'local-worktree',
+        verdict: 'VERIFIED_WEAK_CATCH',
+        verdictReason: 'Passed on base (1/1) and failed on head with ASSERTION_FAILURE (1/1).',
+        determinism: { runsPerRevision: 1, baseConsistent: true, headConsistent: true },
+        baseRuns: [baseRun],
+        headRuns: [headRun],
+        verifiedAt: new Date().toISOString(),
+      }).success,
+    ).toBe(true);
+
+    // Reject VERIFIED_WEAK_CATCH when determinism.runsPerRevision disagrees with actual runs
+    expect(
+      CandidateVerificationReceiptSchema.safeParse({
+        schemaVersion: '1.0',
+        candidateId: 'cand-002',
+        candidateFilePath: '__ephemeral_catch__/cand-002.test.ts',
+        baseSha: 'aaaa1111',
+        headSha: 'bbbb2222',
+        backend: 'local-worktree',
+        verdict: 'VERIFIED_WEAK_CATCH',
+        verdictReason: 'Claimed 3 runs but only recorded 1.',
+        determinism: { runsPerRevision: 3, baseConsistent: true, headConsistent: true },
+        baseRuns: [baseRun],
+        headRuns: [headRun],
+        verifiedAt: new Date().toISOString(),
+      }).success,
+    ).toBe(false);
+
+    // Reject mismatched revision label inside baseRuns
+    expect(
+      CandidateVerificationReceiptSchema.safeParse({
+        schemaVersion: '1.0',
+        candidateId: 'cand-003',
+        candidateFilePath: '__ephemeral_catch__/cand-003.test.ts',
+        baseSha: 'aaaa1111',
+        headSha: 'bbbb2222',
+        backend: 'local-worktree',
+        verdict: 'INVALID_CANDIDATE',
+        verdictReason: 'Short-circuited.',
+        determinism: { runsPerRevision: 1, baseConsistent: true, headConsistent: true },
+        baseRuns: [headRun],
+        headRuns: [],
+        verifiedAt: new Date().toISOString(),
+      }).success,
+    ).toBe(false);
+
+    // Allow short-circuited INVALID_CANDIDATE with empty headRuns
+    expect(
+      CandidateVerificationReceiptSchema.safeParse({
+        schemaVersion: '1.0',
+        candidateId: 'cand-004',
+        candidateFilePath: '__ephemeral_catch__/cand-004.test.ts',
+        baseSha: 'aaaa1111',
+        headSha: 'bbbb2222',
+        backend: 'local-worktree',
+        verdict: 'INVALID_CANDIDATE',
+        verdictReason: 'Base failed collection; head short-circuited.',
+        determinism: { runsPerRevision: 1, baseConsistent: true, headConsistent: true },
+        baseRuns: [makeReceipt('base', 'COLLECTION_OR_SETUP_ERROR', 1)],
+        headRuns: [],
+        verifiedAt: new Date().toISOString(),
+      }).success,
+    ).toBe(true);
+  });
+
+  it('validates a DiffContextBundle with optional changeMetadata', () => {
+    const parsed = DiffContextBundleSchema.parse({
+      schemaVersion: '1.0',
+      repoRoot: '/repo',
+      baseSha: '1111111',
+      headSha: '2222222',
+      extractedAt: new Date().toISOString(),
+      changeMetadata: {
+        commitMessages: ['fix: guard empty token header'],
+        prTitle: 'Guard empty token header',
+      },
+      owningPackages: [
+        {
+          name: 'example-pkg',
+          rootDir: '/repo',
+          relativeRootDir: '',
+          packageManager: 'pnpm',
+        },
+      ],
+      changedFiles: [],
+      changedSymbols: [],
+      referencedTypes: [],
+      relatedTestFiles: [],
+      lockfileChanged: false,
+    });
+    expect(parsed.changeMetadata?.prTitle).toBe('Guard empty token header');
+  });
+});

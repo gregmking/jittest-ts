@@ -1,0 +1,24 @@
+{
+  "name": "@jittest-ts/cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "jittest-ts": "./dist/bin.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsc -b"
+  },
+  "dependencies": {
+    "@jittest-ts/core": "workspace:*",
+    "@jittest-ts/diff-context": "workspace:*",
+    "@jittest-ts/sandbox-runner": "workspace:*"
+  }
+}
