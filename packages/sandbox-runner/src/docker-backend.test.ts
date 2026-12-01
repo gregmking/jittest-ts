@@ -179,6 +179,10 @@ describe('DockerSandboxBackend lifecycle (mocked docker CLI)', () => {
     });
     expect(await isDockerAvailable('docker', unavailable)).toBe(false);
 
+    // Windows-container mode daemon must also be treated as unavailable for Linux images
+    const windowsDaemon: DockerCommandRunner = async () => okRes('windows\n');
+    expect(await isDockerAvailable('docker', windowsDaemon)).toBe(false);
+
     const backend = new DockerSandboxBackend({ execDocker: unavailable });
     await expect(
       backend.prepare({
@@ -187,7 +191,7 @@ describe('DockerSandboxBackend lifecycle (mocked docker CLI)', () => {
         headSha: 'HEAD',
         packageRelativeDir: '',
       }),
-    ).rejects.toThrow(/Docker daemon is not reachable/);
+    ).rejects.toThrow(/Linux-container Docker daemon is not reachable/);
   });
 
   it('prepares worktrees, runs candidate inside container, forces rm -f on timeout, and cleans up', async () => {
@@ -197,7 +201,7 @@ describe('DockerSandboxBackend lifecycle (mocked docker CLI)', () => {
 
     const fakeDocker: DockerCommandRunner = async (args) => {
       calls.push([...args]);
-      if (args[0] === 'info') return okRes('27.0.0');
+      if (args[0] === 'info') return okRes('linux\n');
       if (args[0] === 'image' && args[1] === 'inspect') return okRes('[]');
       if (args[0] === 'ps') return okRes('');
       if (args[0] === 'rm') return okRes('');

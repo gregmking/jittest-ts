@@ -294,15 +294,15 @@ function createDefaultDockerRunner(dockerBinary: string): DockerCommandRunner {
   };
 }
 
-/** Checks whether the Docker daemon is reachable on this host. */
+/** Checks whether a Linux-container Docker daemon is reachable on this host. */
 export async function isDockerAvailable(
   dockerBinary = 'docker',
   execDocker?: DockerCommandRunner,
 ): Promise<boolean> {
   const runner = execDocker ?? createDefaultDockerRunner(dockerBinary);
   try {
-    const res = await runner(['info', '--format', '{{.ServerVersion}}'], { timeoutMs: 10_000 });
-    return res.exitCode === 0 && !res.timedOut;
+    const res = await runner(['info', '--format', '{{.OSType}}'], { timeoutMs: 10_000 });
+    return res.exitCode === 0 && !res.timedOut && res.stdout.trim().toLowerCase() === 'linux';
   } catch {
     return false;
   }
@@ -418,7 +418,7 @@ export class DockerSandboxBackend implements SandboxBackend {
     const available = await isDockerAvailable(this.dockerBinary, this.execDocker);
     if (!available) {
       throw new Error(
-        `Docker daemon is not reachable via "${this.dockerBinary} info". Start Docker (or run with --sandbox local for trusted branches).`,
+        `Linux-container Docker daemon is not reachable via "${this.dockerBinary} info". Start Docker with Linux containers enabled (or run with --sandbox local for trusted branches).`,
       );
     }
 

@@ -87,7 +87,7 @@ describe.skipIf(!dockerReady)('DockerSandboxBackend (real container integration)
       confirmationRuns: 1,
     });
     expect(catchReceipt.backend).toBe('docker');
-    expect(catchReceipt.verdict).toBe('VERIFIED_WEAK_CATCH');
+    expect(catchReceipt.verdict, JSON.stringify(catchReceipt, null, 2)).toBe('VERIFIED_WEAK_CATCH');
     expect(catchReceipt.environment?.isolation).toEqual({
       network: 'none',
       fsWrite: 'ephemeral-only',
