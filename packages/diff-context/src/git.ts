@@ -1,42 +1,22 @@
-import { execFile, execFileSync } from 'node:child_process';
-import { promisify } from 'node:util';
+import {
+  isMissingPathAtRevisionError,
+  readBlobsAtRevision,
+  runGit,
+  runGitSync,
+} from '@jittest-ts/platform';
 
-const execFileAsync = promisify(execFile);
-
-const MAX_GIT_BUFFER = 32 * 1024 * 1024; // 32 MiB
-
-export async function runGit(repoRoot: string, args: readonly string[]): Promise<string> {
-  const { stdout } = await execFileAsync('git', [...args], {
-    cwd: repoRoot,
-    maxBuffer: MAX_GIT_BUFFER,
-    windowsHide: true,
-  });
-  return stdout;
-}
-
-export function getFileAtRevisionSync(
-  repoRoot: string,
-  sha: string,
-  posixRelativePath: string,
-): string | undefined {
-  try {
-    return execFileSync('git', ['show', `${sha}:${posixRelativePath}`], {
-      cwd: repoRoot,
-      encoding: 'utf8',
-      maxBuffer: MAX_GIT_BUFFER,
-      stdio: ['ignore', 'pipe', 'ignore'],
-      windowsHide: true,
-    });
-  } catch {
-    return undefined;
-  }
-}
+export { runGit } from '@jittest-ts/platform';
 
 export async function resolveCommitSha(repoRoot: string, ref: string): Promise<string> {
   const out = await runGit(repoRoot, ['rev-parse', '--verify', `${ref}^{commit}`]);
   return out.trim();
 }
 
+/**
+ * Produces a zero-context unified diff with canonical, config-independent formatting:
+ * explicit `a/`/`b/` prefixes, unquoted UTF-8 paths, repo-root-relative paths, no color,
+ * and no external diff drivers.
+ */
 export async function getRawUnifiedDiff(
   repoRoot: string,
   baseSha: string,
@@ -48,11 +28,19 @@ export async function getRawUnifiedDiff(
     '--find-renames',
     '--no-color',
     '--no-ext-diff',
+    '--no-textconv',
+    '--no-relative',
+    '--src-prefix=a/',
+    '--dst-prefix=b/',
     baseSha,
     headSha,
   ]);
 }
 
+/**
+ * Reads a file at a revision. Returns `undefined` only when the path does not exist at that
+ * revision; any other git failure (bad revision, buffer overflow, missing git) is rethrown.
+ */
 export async function getFileAtRevision(
   repoRoot: string,
   sha: string,
@@ -60,9 +48,33 @@ export async function getFileAtRevision(
 ): Promise<string | undefined> {
   try {
     return await runGit(repoRoot, ['show', `${sha}:${posixRelativePath}`]);
-  } catch {
-    return undefined;
+  } catch (err) {
+    if (isMissingPathAtRevisionError(err)) return undefined;
+    throw err;
   }
+}
+
+/** Synchronous variant of {@link getFileAtRevision}. */
+export function getFileAtRevisionSync(
+  repoRoot: string,
+  sha: string,
+  posixRelativePath: string,
+): string | undefined {
+  try {
+    return runGitSync(repoRoot, ['show', `${sha}:${posixRelativePath}`]);
+  } catch (err) {
+    if (isMissingPathAtRevisionError(err)) return undefined;
+    throw err;
+  }
+}
+
+/** Reads many files at a revision through a single batched git process. */
+export async function readFilesAtRevision(
+  repoRoot: string,
+  sha: string,
+  posixRelativePaths: readonly string[],
+): Promise<Map<string, string>> {
+  return readBlobsAtRevision(repoRoot, sha, posixRelativePaths);
 }
 
 export async function listFilesAtRevision(repoRoot: string, sha: string): Promise<string[]> {

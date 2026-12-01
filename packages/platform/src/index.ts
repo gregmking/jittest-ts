@@ -2,6 +2,7 @@ export {
   CANONICAL_GIT_CONFIG,
   GIT_MAX_BUFFER,
   isMissingPathAtRevisionError,
+  readBlobsAtRevision,
   runGit,
   runGitSync,
   type RunGitOptions,

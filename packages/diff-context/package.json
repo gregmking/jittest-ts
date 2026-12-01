@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@jittest-ts/core": "workspace:*",
+    "@jittest-ts/platform": "workspace:*",
     "typescript": "^5.8.2"
   }
 }

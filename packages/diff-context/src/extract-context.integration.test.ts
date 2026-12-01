@@ -320,4 +320,76 @@ describe('extractDiffContext (integration on real git repo)', () => {
     expect(bundle.referencedTypes.some((t) => t.name === 'HeaderRejection')).toBe(true);
     expect(bundle.changedSymbols[0]?.baseSourceExcerpt).toContain("cell: 'mismatch'");
   });
+
+  it('honors tsconfig path aliases from the revision and handles spaced and non-ASCII filenames', async () => {
+    const repo = await initTempGitRepo();
+
+    await writeFixtureFile(
+      repo,
+      'package.json',
+      JSON.stringify({ name: 'alias-repo', type: 'module' }),
+    );
+    await writeFixtureFile(
+      repo,
+      'tsconfig.json',
+      JSON.stringify({
+        compilerOptions: {
+          module: 'ESNext',
+          moduleResolution: 'Bundler',
+          strict: true,
+          baseUrl: '.',
+          paths: { '@lib/*': ['src/lib/*'] },
+        },
+      }),
+    );
+    await writeFixtureFile(
+      repo,
+      'src/lib/money.ts',
+      'export interface Money {\n  cents: number;\n  currency: string;\n}\n',
+    );
+    await writeFixtureFile(
+      repo,
+      'src/price list.ts',
+      [
+        "import type { Money } from '@lib/money';",
+        'export function total(items: Money[]): Money {',
+        "  return { cents: items.reduce((a, m) => a + m.cents, 0), currency: 'USD' };",
+        '}',
+      ].join('\n'),
+    );
+    await writeFixtureFile(repo, 'src/café.ts', 'export const greet = (n: string) => `hi ${n}`;\n');
+    await runGit(repo, ['add', '-A']);
+    await runGit(repo, ['commit', '-m', 'feat: initial']);
+    const baseSha = (await runGit(repo, ['rev-parse', 'HEAD'])).trim();
+
+    await writeFixtureFile(
+      repo,
+      'src/price list.ts',
+      [
+        "import type { Money } from '@lib/money';",
+        'export function total(items: Money[]): Money {',
+        "  return { cents: items.reduce((a, m) => a + m.cents, 1), currency: 'USD' };",
+        '}',
+      ].join('\n'),
+    );
+    await writeFixtureFile(
+      repo,
+      'src/café.ts',
+      'export const greet = (n: string) => `hey ${n}`;\n',
+    );
+    await runGit(repo, ['add', '-A']);
+    await runGit(repo, ['commit', '-m', 'fix: totals']);
+    const headSha = (await runGit(repo, ['rev-parse', 'HEAD'])).trim();
+
+    const bundle = await extractDiffContext({ repoRoot: repo, baseRef: baseSha, headRef: headSha });
+    expect(bundle.changedFiles.map((f) => f.path).sort()).toEqual([
+      'src/café.ts',
+      'src/price list.ts',
+    ]);
+    const total = bundle.changedSymbols.find((s) => s.qualifiedName === 'total');
+    expect(total?.signatureChanged).toBe(false);
+    expect(total?.baseSignature).toContain('Money');
+    expect(bundle.referencedTypes.some((t) => t.name === 'Money')).toBe(true);
+    expect(bundle.changedSymbols.some((s) => s.qualifiedName === 'greet')).toBe(true);
+  });
 });

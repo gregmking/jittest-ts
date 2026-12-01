@@ -254,6 +254,9 @@ importers:
       '@jittest-ts/core':
         specifier: workspace:*
         version: link:../core
+      '@jittest-ts/platform':
+        specifier: workspace:*
+        version: link:../platform
       typescript:
         specifier: ^5.8.2
         version: 5.9.3

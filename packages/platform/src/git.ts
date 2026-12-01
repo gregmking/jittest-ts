@@ -1,4 +1,4 @@
-import { execFile, execFileSync } from 'node:child_process';
+import { execFile, execFileSync, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 
 const execFileAsync = promisify(execFile);
@@ -79,4 +79,58 @@ function errorText(err: unknown): string {
 export function isMissingPathAtRevisionError(err: unknown): boolean {
   const text = errorText(err);
   return /does not exist in '|exists on disk, but not in '|path '.*' does not exist/i.test(text);
+}
+
+/**
+ * Reads many blobs at one revision through a single `git cat-file --batch` process.
+ * Paths that do not exist at `rev` are omitted from the result. Contents are decoded as UTF-8.
+ */
+export async function readBlobsAtRevision(
+  cwd: string,
+  rev: string,
+  posixPaths: readonly string[],
+): Promise<Map<string, string>> {
+  const result = new Map<string, string>();
+  const unique = [...new Set(posixPaths)].filter((p) => !p.includes('\n'));
+  if (unique.length === 0) return result;
+
+  const stdout = await new Promise<Buffer>((resolve, reject) => {
+    const child = spawn('git', [...CANONICAL_GIT_CONFIG, 'cat-file', '--batch'], {
+      cwd,
+      stdio: ['pipe', 'pipe', 'pipe'],
+      windowsHide: true,
+    });
+    const chunks: Buffer[] = [];
+    const errChunks: Buffer[] = [];
+    child.stdout.on('data', (c: Buffer) => chunks.push(c));
+    child.stderr.on('data', (c: Buffer) => errChunks.push(c));
+    child.on('error', reject);
+    child.on('close', (code) => {
+      if (code === 0) resolve(Buffer.concat(chunks));
+      else
+        reject(
+          new Error(
+            `git cat-file --batch exited with ${code}: ${Buffer.concat(errChunks).toString('utf8')}`,
+          ),
+        );
+    });
+    child.stdin.end(unique.map((p) => `${rev}:${p}\n`).join(''));
+  });
+
+  // Output per request: "<oid> <type> <size>\n<content>\n" or "<spec> missing\n" / "<spec> ambiguous\n".
+  let offset = 0;
+  for (const requested of unique) {
+    const headerEnd = stdout.indexOf(0x0a, offset);
+    if (headerEnd === -1) break;
+    const header = stdout.subarray(offset, headerEnd).toString('utf8');
+    offset = headerEnd + 1;
+    const match = /^[0-9a-f]+ (\w+) (\d+)$/.exec(header);
+    if (!match) continue; // missing / ambiguous: no content follows
+    const size = Number.parseInt(match[2]!, 10);
+    if (match[1] === 'blob') {
+      result.set(requested, stdout.subarray(offset, offset + size).toString('utf8'));
+    }
+    offset += size + 1; // content + trailing newline
+  }
+  return result;
 }
