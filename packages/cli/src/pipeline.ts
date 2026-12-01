@@ -1,7 +1,4 @@
 import {
-  AnthropicLlmClient,
-  GeminiLlmClient,
-  OpenAiCompatibleLlmClient,
   PrVerificationReportSchema,
   type CandidateVerificationReceipt,
   type GeneratedCandidate,
@@ -22,6 +19,7 @@ import {
   verifyCandidateWithBaseRepair,
   type GenerationStrategyMode,
 } from '@jittest-ts/generators';
+import { AnthropicLlmClient, GeminiLlmClient, OpenAiCompatibleLlmClient } from '@jittest-ts/llm';
 import { evaluateRubFake } from '@jittest-ts/rubfake';
 import { LocalWorktreeBackend, verifyCandidate } from '@jittest-ts/sandbox-runner';
 

@@ -221,6 +221,10 @@ importers:
       zod:
         specifier: ^3.24.2
         version: 3.25.76
+    devDependencies:
+      '@jittest-ts/llm':
+        specifier: workspace:*
+        version: link:../llm
 
   packages/cli:
     dependencies:
@@ -236,6 +240,12 @@ importers:
       '@jittest-ts/generators':
         specifier: workspace:*
         version: link:../generators
+      '@jittest-ts/llm':
+        specifier: workspace:*
+        version: link:../llm
+      '@jittest-ts/platform':
+        specifier: workspace:*
+        version: link:../platform
       '@jittest-ts/rubfake':
         specifier: workspace:*
         version: link:../rubfake
@@ -262,6 +272,19 @@ importers:
         version: 5.9.3
 
   packages/generators:
+    dependencies:
+      '@jittest-ts/core':
+        specifier: workspace:*
+        version: link:../core
+      zod:
+        specifier: ^3.24.2
+        version: 3.25.76
+    devDependencies:
+      '@jittest-ts/llm':
+        specifier: workspace:*
+        version: link:../llm
+
+  packages/llm:
     dependencies:
       '@jittest-ts/core':
         specifier: workspace:*

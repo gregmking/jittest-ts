@@ -6,10 +6,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   CandidateVerificationReceiptSchema,
   DiffContextBundleSchema,
-  MockLlmClient,
   PrVerificationReportSchema,
   RubFakeVerdictSchema,
 } from '@jittest-ts/core';
+import { MockLlmClient } from '@jittest-ts/llm';
 import { runGit } from '@jittest-ts/diff-context';
 import { createLlmClientFromSpec, runCli } from './index.js';
 

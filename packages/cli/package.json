@@ -23,6 +23,8 @@
     "@jittest-ts/core": "workspace:*",
     "@jittest-ts/diff-context": "workspace:*",
     "@jittest-ts/generators": "workspace:*",
+    "@jittest-ts/llm": "workspace:*",
+    "@jittest-ts/platform": "workspace:*",
     "@jittest-ts/rubfake": "workspace:*",
     "@jittest-ts/sandbox-runner": "workspace:*"
   }

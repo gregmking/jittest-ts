@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-  MockLlmClient,
   type CandidateVerificationReceipt,
   type DiffContextBundle,
   type GeneratedCandidate,
 } from '@jittest-ts/core';
+import { MockLlmClient } from '@jittest-ts/llm';
 import {
   buildGenerationPrompt,
   computeEphemeralImportHints,

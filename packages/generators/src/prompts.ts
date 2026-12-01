@@ -1,6 +1,8 @@
 import {
   EPHEMERAL_TEST_DIR,
   LIMITS,
+  UNTRUSTED_DATA_RULE,
+  fenceUntrusted,
   formatChangeMetadata,
   formatSourceHunks,
   trimSlashes,
@@ -65,7 +67,7 @@ function formatSymbols(diffContext: DiffContextBundle): string {
 
   if (sorted.length === 0) return '(none extracted)';
 
-  return sorted
+  const rendered = sorted
     .map((s) => {
       const flags = [
         `status=${s.status}`,
@@ -83,13 +85,15 @@ function formatSymbols(diffContext: DiffContextBundle): string {
       return `- ${s.qualifiedName} (${s.kind} in ${s.filePath}; ${flags})${sig}${baseBody}`;
     })
     .join('\n');
+  return fenceUntrusted('changed_symbols', rendered);
 }
 
 function formatReferencedTypes(diffContext: DiffContextBundle): string {
   if (diffContext.referencedTypes.length === 0) return '(none)';
-  return diffContext.referencedTypes
+  const rendered = diffContext.referencedTypes
     .map((t) => `// ${t.filePath}: ${t.name}\n${t.declarationText}`)
     .join('\n\n');
+  return fenceUntrusted('type_declarations', `\`\`\`ts\n${rendered}\n\`\`\``);
 }
 
 /** Number of related test excerpts embedded in generation prompts. */
@@ -97,13 +101,14 @@ export const PROMPT_RELATED_TEST_COUNT = 2;
 
 function formatRelatedTests(diffContext: DiffContextBundle): string {
   if (diffContext.relatedTestFiles.length === 0) return '(none)';
-  return diffContext.relatedTestFiles
+  const rendered = diffContext.relatedTestFiles
     .slice(0, PROMPT_RELATED_TEST_COUNT)
     .map(
       (t) =>
         `### ${t.filePath}\n\`\`\`ts\n${truncate(t.excerpt, LIMITS.promptRelatedTest)}\n\`\`\``,
     )
     .join('\n\n');
+  return fenceUntrusted('existing_tests', rendered);
 }
 
 export interface BuildGenerationPromptInput {
@@ -163,6 +168,7 @@ export function buildGenerationPrompt(input: BuildGenerationPromptInput): BuiltP
     ...STRATEGY_PREAMBLE[strategy],
     `Generate up to ${maxCandidates} high-precision Vitest catching test(s) that PASS on BASE and FAIL on HEAD.`,
     SHARED_RULES,
+    UNTRUSTED_DATA_RULE,
   ].join('\n\n');
 
   const sections: string[] = [];
@@ -178,9 +184,7 @@ export function buildGenerationPrompt(input: BuildGenerationPromptInput): BuiltP
   );
   sections.push(`## Changed Symbols\n${formatSymbols(diffContext)}`);
   sections.push(`## Changed Source Diff Hunks\n${formatSourceHunks(diffContext)}`);
-  sections.push(
-    `## Referenced TypeScript Types\n\`\`\`ts\n${formatReferencedTypes(diffContext)}\n\`\`\``,
-  );
+  sections.push(`## Referenced TypeScript Types\n${formatReferencedTypes(diffContext)}`);
   sections.push(`## Nearby Existing Test Idioms\n${formatRelatedTests(diffContext)}`);
 
   return {
@@ -209,12 +213,13 @@ export function buildBaseCompileRepairPrompt(input: BuildBaseCompileRepairPrompt
     'Fix ONLY the mechanical compilation, import path, syntax, or setup error so the test compiles and runs cleanly on BASE.',
     'Preserve the original behavioral hypothesis and assertions. Do NOT weaken assertions into tautologies or add as any / @ts-ignore.',
     'Return STRICT JSON ONLY: { "code": "complete repaired TypeScript Vitest test file" }.',
+    UNTRUSTED_DATA_RULE,
   ].join('\n\n');
 
   const userPrompt = [
     `## Valid Import Paths (from ${EPHEMERAL_TEST_DIR}/<id>.test.ts)\n${formatImportHints(input.importHints, `(verify relative import path from ${EPHEMERAL_TEST_DIR}/)`)}`,
-    `## Original Candidate Code\n\`\`\`ts\n${input.candidateCode}\n\`\`\``,
-    `## BASE Revision Collection/Compile Error\n\`\`\`text\n${truncate(input.baseErrorExcerpt, LIMITS.repairErrorExcerpt)}\n\`\`\``,
+    `## Original Candidate Code\n${fenceUntrusted('candidate_test', `\`\`\`ts\n${input.candidateCode}\n\`\`\``)}`,
+    `## BASE Revision Collection/Compile Error\n${fenceUntrusted('base_error_output', truncate(input.baseErrorExcerpt, LIMITS.repairErrorExcerpt))}`,
   ].join('\n\n');
 
   return { systemPrompt, userPrompt };

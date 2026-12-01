@@ -18,5 +18,8 @@
   "dependencies": {
     "@jittest-ts/core": "workspace:*",
     "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@jittest-ts/llm": "workspace:*"
   }
 }

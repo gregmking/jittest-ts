@@ -1,13 +1,32 @@
 {
   "files": [],
   "references": [
-    { "path": "./packages/core" },
-    { "path": "./packages/platform" },
-    { "path": "./packages/diff-context" },
-    { "path": "./packages/sandbox-runner" },
-    { "path": "./packages/rubfake" },
-    { "path": "./packages/generators" },
-    { "path": "./packages/assessor" },
-    { "path": "./packages/cli" }
+    {
+      "path": "./packages/core"
+    },
+    {
+      "path": "./packages/platform"
+    },
+    {
+      "path": "./packages/llm"
+    },
+    {
+      "path": "./packages/diff-context"
+    },
+    {
+      "path": "./packages/sandbox-runner"
+    },
+    {
+      "path": "./packages/rubfake"
+    },
+    {
+      "path": "./packages/generators"
+    },
+    {
+      "path": "./packages/assessor"
+    },
+    {
+      "path": "./packages/cli"
+    }
   ]
 }
