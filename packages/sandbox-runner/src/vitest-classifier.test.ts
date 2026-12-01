@@ -5,7 +5,47 @@ import {
   classifyVitestExecution,
   findTopUserFrame,
   parseStackFrames,
+  shouldUseFastNodeModulesLink,
 } from './index.js';
+
+describe('shouldUseFastNodeModulesLink', () => {
+  it('blocks fast-linking when caller lockfile diverges from historical (base, head) lockfiles', () => {
+    expect(
+      shouldUseFastNodeModulesLink({
+        cleanInstall: false,
+        callerHasNodeModules: true,
+        hasLockfile: true,
+        callerLockfileHash: 'hash-current-head',
+        baseLockfileHash: 'hash-old-commit',
+        headLockfileHash: 'hash-old-commit',
+      }),
+    ).toBe(false);
+  });
+
+  it('allows fast-linking only when caller, base, and head lockfile hashes all match', () => {
+    expect(
+      shouldUseFastNodeModulesLink({
+        cleanInstall: false,
+        callerHasNodeModules: true,
+        hasLockfile: true,
+        callerLockfileHash: 'hash-same',
+        baseLockfileHash: 'hash-same',
+        headLockfileHash: 'hash-same',
+      }),
+    ).toBe(true);
+
+    expect(
+      shouldUseFastNodeModulesLink({
+        cleanInstall: true,
+        callerHasNodeModules: true,
+        hasLockfile: true,
+        callerLockfileHash: 'hash-same',
+        baseLockfileHash: 'hash-same',
+        headLockfileHash: 'hash-same',
+      }),
+    ).toBe(false);
+  });
+});
 
 describe('buildSanitizedEnv', () => {
   it('strips LLM, cloud, and VCS secrets while retaining runtime essentials', () => {

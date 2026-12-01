@@ -54,8 +54,10 @@ async function runGit(repoRoot: string, args: readonly string[]): Promise<string
 
 async function hashFileIfExists(filePath: string): Promise<string | null> {
   try {
-    const buf = await fs.readFile(filePath);
-    return crypto.createHash('sha256').update(buf).digest('hex');
+    // Normalize CRLF -> LF so Windows core.autocrlf never causes spurious lockfile hash mismatches
+    const raw = await fs.readFile(filePath, 'utf8');
+    const normalized = raw.replaceAll('\r\n', '\n');
+    return crypto.createHash('sha256').update(normalized, 'utf8').digest('hex');
   } catch {
     return null;
   }
@@ -115,28 +117,96 @@ async function resolveVitestEntrypoint(pkgDir: string, worktreeRoot: string): Pr
   return null;
 }
 
+export interface FastLinkDecisionInput {
+  cleanInstall: boolean;
+  callerHasNodeModules: boolean;
+  callerLockfileHash: string | null;
+  baseLockfileHash: string | null;
+  headLockfileHash: string | null;
+  hasLockfile: boolean;
+}
+
+/**
+ * Pure decision function determining whether caller `node_modules` can be safely
+ * fast-linked into detached `base` and `head` worktrees (ADR-001).
+ * Fast linking is only safe when lockfiles match across caller, base, AND head.
+ */
+export function shouldUseFastNodeModulesLink(input: FastLinkDecisionInput): boolean {
+  if (input.cleanInstall || !input.callerHasNodeModules) {
+    return false;
+  }
+  if (!input.hasLockfile) {
+    return true;
+  }
+  return (
+    input.callerLockfileHash !== null &&
+    input.callerLockfileHash === input.baseLockfileHash &&
+    input.callerLockfileHash === input.headLockfileHash
+  );
+}
+
+async function execPackageManager(
+  cmd: string,
+  args: readonly string[],
+  cwd: string,
+  env: NodeJS.ProcessEnv,
+): Promise<void> {
+  if (process.platform === 'win32') {
+    await execFileAsync('cmd.exe', ['/d', '/s', '/c', cmd, ...args], {
+      cwd,
+      env,
+      maxBuffer: 16 * 1024 * 1024,
+      windowsHide: true,
+    });
+  } else {
+    await execFileAsync(cmd, [...args], {
+      cwd,
+      env,
+      maxBuffer: 16 * 1024 * 1024,
+    });
+  }
+}
+
 async function runFrozenInstall(worktreeDir: string, pm: PackageManager): Promise<void> {
   const isWin = process.platform === 'win32';
-  let cmd: string;
-  let args: string[];
+  const installEnv: NodeJS.ProcessEnv = {
+    ...process.env,
+    npm_config_manage_package_manager_versions: 'false',
+    npm_config_strict_dep_builds: 'false',
+    CI: 'true',
+  };
 
   if (pm === 'pnpm') {
-    cmd = isWin ? 'pnpm.cmd' : 'pnpm';
-    args = ['install', '--frozen-lockfile'];
-  } else if (pm === 'yarn') {
-    cmd = isWin ? 'yarn.cmd' : 'yarn';
-    args = ['install', '--frozen-lockfile'];
-  } else {
-    cmd = isWin ? 'npm.cmd' : 'npm';
-    args = ['ci'];
+    const cmd = isWin ? 'pnpm.cmd' : 'pnpm';
+    try {
+      await execPackageManager(
+        cmd,
+        ['install', '--frozen-lockfile', '--prefer-offline', '--ignore-scripts'],
+        worktreeDir,
+        installEnv,
+      );
+      return;
+    } catch (err) {
+      // Handle pnpm major-version lockfile config skew (e.g., pnpm v10 lockfile under pnpm v12)
+      const combined = `${(err as { stdout?: string }).stdout ?? ''}\n${(err as { stderr?: string }).stderr ?? ''}`;
+      if (combined.includes('ERR_PNPM_LOCKFILE_CONFIG_MISMATCH')) {
+        await execPackageManager(
+          cmd,
+          ['install', '--no-frozen-lockfile', '--prefer-offline', '--ignore-scripts'],
+          worktreeDir,
+          installEnv,
+        );
+        return;
+      }
+      throw err;
+    }
   }
 
-  await execFileAsync(cmd, args, {
-    cwd: worktreeDir,
-    maxBuffer: 16 * 1024 * 1024,
-    windowsHide: true,
-    shell: isWin,
-  });
+  const cmd = pm === 'yarn' ? (isWin ? 'yarn.cmd' : 'yarn') : isWin ? 'npm.cmd' : 'npm';
+  const args =
+    pm === 'yarn' ? ['install', '--frozen-lockfile', '--ignore-scripts'] : ['ci', '--ignore-scripts'];
+
+  await execPackageManager(cmd, args, worktreeDir, installEnv);
 }
 
 async function killProcessTree(pid: number): Promise<void> {
@@ -250,18 +320,30 @@ export class LocalWorktreeBackend implements SandboxBackend {
 
       const { pm, lockfile } = await detectPackageManagerInDir(headWorktreeDir);
       let lockfileChanged = false;
+      let callerLockfileHash: string | null = null;
+      let baseLockfileHash: string | null = null;
+      let headLockfileHash: string | null = null;
+
       if (lockfile) {
-        const [baseHash, headHash] = await Promise.all([
+        [callerLockfileHash, baseLockfileHash, headLockfileHash] = await Promise.all([
+          hashFileIfExists(path.join(repoRoot, lockfile)),
           hashFileIfExists(path.join(baseWorktreeDir, lockfile)),
           hashFileIfExists(path.join(headWorktreeDir, lockfile)),
         ]);
-        lockfileChanged = baseHash !== headHash;
+        lockfileChanged = baseLockfileHash !== headLockfileHash;
       }
 
       const relPkg = req.packageRelativeDir.replaceAll('\\', '/').replace(/^\/+|\/+$/g, '');
       const callerRootNm = path.join(repoRoot, 'node_modules');
       const callerPkgNm = relPkg ? path.join(repoRoot, relPkg, 'node_modules') : null;
-      const canUseFastLink = !req.cleanInstall && !lockfileChanged && (await pathExists(callerRootNm));
+      const canUseFastLink = shouldUseFastNodeModulesLink({
+        cleanInstall: req.cleanInstall ?? false,
+        callerHasNodeModules: await pathExists(callerRootNm),
+        callerLockfileHash,
+        baseLockfileHash,
+        headLockfileHash,
+        hasLockfile: lockfile !== undefined,
+      });
 
       let installStrategy: 'linked-node-modules' | 'frozen-install';
       if (canUseFastLink) {

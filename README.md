@@ -26,8 +26,8 @@ docs/
 ## Build Roadmap & Status
 
 - **Phase 0 (Complete):** Architecture & ADRs ([docs/adr/](docs/adr/)).
-- **Phase 1 (In Progress):** Deterministic core (`core`, `diff-context`, `sandbox-runner`, `cli`) verified against real historical OSS TypeScript commits and negative controls.
-- **Phase 2 (Planned):** Deterministic `rubfake` false-positive filter engine.
+- **Phase 1 (Complete):** Deterministic core (`core`, `diff-context`, `sandbox-runner`, `cli`) verified against unit/adversarial suites and real historical commits from `colinhacks/zod` and `modelcontextprotocol/typescript-sdk`.
+- **Phase 2 (Next):** Deterministic `rubfake` false-positive filter engine.
 - **Phase 3 (Planned):** Pluggable Dodgy-Diff & Intent-Aware test generators + multi-model assessor ensemble (`v0.1`).
 - **Phase 4 (Planned):** Reproducible empirical benchmark across historical bug-introducing and clean TypeScript PRs.
 - **Phase 5 (Planned):** GitHub Action, `DockerSandboxBackend`, and local execution receipt viewer (`v0.2`).
