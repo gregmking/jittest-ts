@@ -408,4 +408,48 @@ describe('@jittest-ts/generators', () => {
     expect(capRes.candidate.repairAttempts).toBe(1);
     expect(capRes.receipt.verdict).toBe('INVALID_CANDIDATE');
   });
+
+  it('keeps the original receipt when optional base-repair fails with a non-abort LLM error', async () => {
+    const candidate: GeneratedCandidate = {
+      schemaVersion: '1.0',
+      candidateId: 'cand-repair-error',
+      strategy: 'dodgy-diff',
+      provider: 'mock',
+      model: 'mock-v1',
+      title: 'broken import',
+      hypothesis: 'bad path',
+      code: "import { expect, it } from 'vitest';\nit('x', () => { expect(1).toBe(1); });",
+      repairAttempts: 0,
+      generatedAt: '2026-12-01T12:00:00.000Z',
+    };
+
+    const throwingClient = new MockLlmClient(() => {
+      throw new Error('Empty or missing string content (finish_reason=length)');
+    });
+    const res = await verifyCandidateWithBaseRepair({
+      candidate,
+      client: throwingClient,
+      importHints: [],
+      maxBaseRepairAttempts: 1,
+      verify: async () => makeReceipt('COLLECTION_OR_SETUP_ERROR', undefined, 'Cannot find module'),
+    });
+    expect(res.repaired).toBe(false);
+    expect(res.candidate.repairAttempts).toBe(0);
+    expect(res.receipt.verdict).toBe('INVALID_CANDIDATE');
+
+    // Aborts must still propagate
+    const controller = new AbortController();
+    controller.abort(new Error('cancelled'));
+    await expect(
+      verifyCandidateWithBaseRepair({
+        candidate,
+        client: throwingClient,
+        importHints: [],
+        maxBaseRepairAttempts: 1,
+        signal: controller.signal,
+        verify: async () =>
+          makeReceipt('COLLECTION_OR_SETUP_ERROR', undefined, 'Cannot find module'),
+      }),
+    ).rejects.toThrow();
+  });
 });

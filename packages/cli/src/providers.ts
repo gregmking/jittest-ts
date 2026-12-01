@@ -53,8 +53,19 @@ export const PROVIDERS: Readonly<Record<string, ProviderDefinition>> = {
   openrouter: {
     apiKeyEnv: ['OPENROUTER_API_KEY'],
     baseUrlEnv: 'OPENROUTER_BASE_URL',
-    create: ({ apiKey, model, baseUrl, env, common: c }) =>
-      new OpenAiCompatibleLlmClient({
+    create: ({ apiKey, model, baseUrl, env, common: c }) => {
+      const effort = env.OPENROUTER_REASONING_EFFORT?.trim().toLowerCase();
+      const maxTokensRaw = env.OPENROUTER_REASONING_MAX_TOKENS?.trim();
+      const parsedMaxTokens = maxTokensRaw ? Number.parseInt(maxTokensRaw, 10) : Number.NaN;
+      const reasoning =
+        effort === 'none' || effort === 'off'
+          ? { enabled: false }
+          : effort
+            ? { effort }
+            : Number.isFinite(parsedMaxTokens) && parsedMaxTokens > 0
+              ? { max_tokens: parsedMaxTokens }
+              : { effort: 'low' };
+      return new OpenAiCompatibleLlmClient({
         apiKey,
         defaultModel: model,
         providerName: 'openrouter',
@@ -62,13 +73,10 @@ export const PROVIDERS: Readonly<Record<string, ProviderDefinition>> = {
         // Many OpenRouter reasoning/open-weight models stall on strict json_object decoding
         // or exhaust output budgets on unbounded reasoning; cap reasoning and use resilient parsers.
         supportsJsonMode: false,
-        extraBody: {
-          reasoning: {
-            max_tokens: Number.parseInt(env.OPENROUTER_REASONING_MAX_TOKENS ?? '2000', 10) || 2000,
-          },
-        },
+        extraBody: { reasoning },
         ...common(c),
-      }),
+      });
+    },
   },
   ollama: {
     apiKeyEnv: [],

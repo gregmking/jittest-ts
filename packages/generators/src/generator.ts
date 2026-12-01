@@ -5,6 +5,7 @@ import {
   ZERO_USAGE,
   addUsage,
   sumUsage,
+  throwIfAborted,
   truncate,
   type CandidateVerificationReceipt,
   type DiffContextBundle,
@@ -283,15 +284,22 @@ export async function verifyCandidateWithBaseRepair(
       importHints: input.importHints,
     });
 
-    const repairRes = await input.client.complete({
-      model: input.model ?? input.client.defaultModel,
-      systemPrompt: prompt.systemPrompt,
-      userPrompt: prompt.userPrompt,
-      temperature: 0.1,
-      maxTokens: input.maxOutputTokens ?? DEFAULT_REPAIR_MAX_TOKENS,
-      jsonMode: true,
-      ...(input.signal !== undefined ? { signal: input.signal } : {}),
-    });
+    let repairRes;
+    try {
+      repairRes = await input.client.complete({
+        model: input.model ?? input.client.defaultModel,
+        systemPrompt: prompt.systemPrompt,
+        userPrompt: prompt.userPrompt,
+        temperature: 0.1,
+        maxTokens: input.maxOutputTokens ?? DEFAULT_REPAIR_MAX_TOKENS,
+        jsonMode: true,
+        ...(input.signal !== undefined ? { signal: input.signal } : {}),
+      });
+    } catch {
+      throwIfAborted(input.signal);
+      // Base-only repair is a best-effort optimization; keep the original receipt on LLM errors.
+      break;
+    }
     usage = addUsage(usage, repairRes.usage);
 
     const repairedCode = parseRepairedCodeResponse(repairRes.content);

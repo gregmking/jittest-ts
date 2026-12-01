@@ -81,6 +81,18 @@ describe('cli surface', () => {
   it('builds provider clients from the provider table', () => {
     const or = createLlmClientFromSpec('openrouter:deepseek/r1', { OPENROUTER_API_KEY: 'k' });
     expect(or.client.provider).toBe('openrouter');
+    expect(
+      createLlmClientFromSpec('openrouter:deepseek/r1', {
+        OPENROUTER_API_KEY: 'k',
+        OPENROUTER_REASONING_EFFORT: 'none',
+      }).client.provider,
+    ).toBe('openrouter');
+    expect(
+      createLlmClientFromSpec('openrouter:deepseek/r1', {
+        OPENROUTER_API_KEY: 'k',
+        OPENROUTER_REASONING_MAX_TOKENS: '1500',
+      }).client.provider,
+    ).toBe('openrouter');
     expect(() => createLlmClientFromSpec('nope:model', {})).toThrow(/Supported providers: openai/);
     expect(createLlmClientFromSpec('gemini:g', { GOOGLE_API_KEY: 'k' }).provider).toBe('gemini');
   });
