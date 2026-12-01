@@ -10,11 +10,13 @@ export {
   assessAndRankCandidates,
   assessCandidate,
   computeConservativeMajorityLabel,
+  fuseJudgeVotes,
   type AssessAndRankInput,
   type AssessAndRankResult,
   type AssessCandidateInput,
   type AssessCandidateResult,
   type AssessorConfig,
   type CandidatePipelineItem,
+  type FusedVoteOutcome,
   type JudgeSpec,
 } from './assessor.js';

@@ -154,13 +154,21 @@ export function normalizeCodeForDedup(code: string): string {
 export function deduplicateCandidates(
   candidates: readonly GeneratedCandidate[],
 ): GeneratedCandidate[] {
-  const seen = new Set<string>();
-  const unique: GeneratedCandidate[] = [];
+  const byKey = new Map<string, GeneratedCandidate>();
   for (const cand of candidates) {
     const key = normalizeCodeForDedup(cand.code);
-    if (!key || seen.has(key)) continue;
-    seen.add(key);
-    unique.push(cand);
+    if (!key) continue;
+    const existing = byKey.get(key);
+    if (!existing) {
+      const strategies = cand.generatedByStrategies ?? [cand.strategy];
+      byKey.set(key, { ...cand, generatedByStrategies: [...new Set(strategies)] });
+      continue;
+    }
+    const merged = new Set([
+      ...(existing.generatedByStrategies ?? [existing.strategy]),
+      ...(cand.generatedByStrategies ?? [cand.strategy]),
+    ]);
+    byKey.set(key, { ...existing, generatedByStrategies: [...merged] });
   }
-  return unique;
+  return [...byKey.values()];
 }

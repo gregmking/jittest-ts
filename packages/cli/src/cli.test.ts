@@ -224,3 +224,66 @@ describe('multi-package behavior (review nits)', () => {
     ).rejects.toThrow(/provider down/);
   });
 });
+
+describe('benchmark CLI subcommands', () => {
+  it('validates manifests and rejects unknown benchmark subcommands', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'jittest-cli-bench-'));
+    try {
+      const manifestPath = path.join(dir, 'manifest.json');
+      await fs.writeFile(
+        manifestPath,
+        JSON.stringify({
+          schemaVersion: '1.0',
+          name: 'cli-bench',
+          repos: [{ id: 'demo', url: 'https://example.com/demo.git' }],
+          cases: [
+            {
+              id: 'c1',
+              repoId: 'demo',
+              baseSha: 'aaaa111',
+              headSha: 'bbbb222',
+              label: 'bug_introducing',
+              constructionMethod: 'true_historical_bug',
+              split: 'dev',
+              prTitle: 'refactor: simplify foo',
+            },
+            {
+              id: 'c2',
+              repoId: 'demo',
+              baseSha: 'cccc333',
+              headSha: 'dddd444',
+              label: 'clean_change',
+              constructionMethod: 'clean_refactor',
+              split: 'eval',
+              prTitle: 'refactor: clean bar',
+            },
+          ],
+        }),
+        'utf8',
+      );
+
+      let out = '';
+      let err = '';
+      const io = {
+        stdout: (s: string) => {
+          out += s;
+        },
+        stderr: (s: string) => {
+          err += s;
+        },
+      };
+
+      expect(
+        await runCli(['benchmark', 'validate', '--manifest', manifestPath, '--json'], io),
+      ).toBe(0);
+      const parsed = JSON.parse(out) as { valid: boolean; summary: { totalCases: number } };
+      expect(parsed.valid).toBe(true);
+      expect(parsed.summary.totalCases).toBe(2);
+
+      expect(await runCli(['benchmark', 'bogus'], io)).toBe(1);
+      expect(err).toContain('Unknown benchmark subcommand');
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true }).catch(() => undefined);
+    }
+  });
+});

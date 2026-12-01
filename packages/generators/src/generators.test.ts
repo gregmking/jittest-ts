@@ -286,6 +286,8 @@ describe('@jittest-ts/generators', () => {
     expect(client.calls).toHaveLength(2);
     expect(result.candidates).toHaveLength(2);
     expect(deduplicateCandidates(result.candidates)).toHaveLength(2);
+    // Deduplicated candidate produced by both strategies retains full provenance for Phase 4 ablation
+    expect(result.candidates[0]?.generatedByStrategies).toEqual(['dodgy-diff', 'intent-aware']);
     expect(result.usage.inputTokens).toBeGreaterThan(0);
 
     // Partial-strategy resilience: if one strategy throws, the other still succeeds

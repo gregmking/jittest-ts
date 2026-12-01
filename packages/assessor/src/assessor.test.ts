@@ -384,6 +384,19 @@ describe('@jittest-ts/assessor', () => {
     expect(killRes.assessment.decision).toBe('SUPPRESS');
     expect(killRes.assessment.finalScore).toBe(0);
 
+    // Benchmark capture mode: assessKilledCandidatesForAblation records votes while still suppressing
+    const ablationKillRes = await assessCandidate({
+      ...killedItem,
+      diffContext: makeDiffContext(),
+      judges: [{ judgeId: 'spy:1', client: spyClient }],
+      config: { assessKilledCandidatesForAblation: true },
+    });
+    expect(spyClient.calls).toHaveLength(1);
+    expect(ablationKillRes.assessment.decision).toBe('SUPPRESS');
+    expect(ablationKillRes.assessment.finalScore).toBe(0);
+    expect(ablationKillRes.assessment.votes).toHaveLength(1);
+    expect(ablationKillRes.assessment.votes[0]?.regressionProbability).toBe(0.99);
+
     // Ablation: rubFakeWeight = 0 ignores rubFakePrior completely
     const ablateItem = makeItem('cand-ablate', { rubFakeAction: 'BOOST', rubFakePrior: 0.95 });
     const ablateRes = await assessCandidate({

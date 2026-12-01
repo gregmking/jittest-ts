@@ -12,6 +12,8 @@ export const GeneratedCandidateSchema = z.object({
   schemaVersion: SchemaVersionSchema,
   candidateId: z.string().min(1),
   strategy: GenerationStrategySchema,
+  /** All strategies that independently produced this deduplicated candidate (for offline strategy ablation). */
+  generatedByStrategies: z.array(GenerationStrategySchema).min(1).optional(),
   provider: z.string().min(1),
   model: z.string().min(1),
   title: z.string().min(1),

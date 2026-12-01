@@ -1,0 +1,264 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {
+  PrVerificationReportSchema,
+  createLimiter,
+  throwIfAborted,
+  type Limiter,
+  type PrVerificationReport,
+} from '@jittest-ts/core';
+import { pathExists } from '@jittest-ts/platform';
+import { z } from 'zod';
+import {
+  filterManifestCases,
+  type BenchmarkCase,
+  type BenchmarkManifest,
+  type BenchmarkSplit,
+} from './manifest.js';
+
+export const BenchmarkCaseRunStatusSchema = z.enum(['ok', 'resumed', 'error', 'skipped']);
+export type BenchmarkCaseRunStatus = z.infer<typeof BenchmarkCaseRunStatusSchema>;
+
+export const BenchmarkCaseRunEntrySchema = z.object({
+  caseId: z.string().min(1),
+  repoId: z.string().min(1),
+  label: z.enum(['bug_introducing', 'clean_change']),
+  split: z.enum(['dev', 'eval']),
+  status: BenchmarkCaseRunStatusSchema,
+  reportPath: z.string().optional(),
+  recordingPath: z.string().optional(),
+  durationMs: z.number().min(0),
+  surfacedCount: z.number().int().min(0).optional(),
+  error: z.string().optional(),
+});
+export type BenchmarkCaseRunEntry = z.infer<typeof BenchmarkCaseRunEntrySchema>;
+
+export const BenchmarkRunSummarySchema = z.object({
+  schemaVersion: z.literal('1.0'),
+  manifestName: z.string().min(1),
+  startedAt: z.string().datetime(),
+  completedAt: z.string().datetime(),
+  replayMode: z.boolean(),
+  totalSelected: z.number().int().min(0),
+  succeeded: z.number().int().min(0),
+  resumed: z.number().int().min(0),
+  failed: z.number().int().min(0),
+  entries: z.array(BenchmarkCaseRunEntrySchema),
+});
+export type BenchmarkRunSummary = z.infer<typeof BenchmarkRunSummarySchema>;
+
+export interface CaseExecutionContext {
+  repoPath: string;
+  packageRelativeDir?: string;
+  recordingPath: string;
+  replayPath?: string;
+  signal?: AbortSignal;
+}
+
+export type CaseExecutor = (
+  spec: BenchmarkCase,
+  ctx: CaseExecutionContext,
+) => Promise<PrVerificationReport>;
+
+export interface RunBenchmarkInput {
+  manifest: BenchmarkManifest;
+  reposDir: string;
+  outDir: string;
+  executeCase: CaseExecutor;
+  replayDir?: string;
+  split?: BenchmarkSplit | 'all';
+  filter?: string;
+  /** Max concurrent cases across distinct repositories (default 2). Same-repo cases serialize cleanly. */
+  concurrency?: number;
+  /** Re-run cases even if a valid checkpoint report already exists in `outDir/cases/`. */
+  force?: boolean;
+  signal?: AbortSignal;
+  onCaseComplete?: (entry: BenchmarkCaseRunEntry) => void;
+}
+
+export interface RunBenchmarkResult {
+  summary: BenchmarkRunSummary;
+  reportsByCaseId: Map<string, PrVerificationReport>;
+}
+
+function safeCaseFileStem(caseId: string): string {
+  return caseId.replace(/[^A-Za-z0-9._-]/g, '_');
+}
+
+async function writeJsonAtomic(filePath: string, payload: unknown): Promise<void> {
+  await fs.mkdir(path.dirname(filePath), { recursive: true });
+  const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
+  await fs.writeFile(tmpPath, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
+  await fs.rename(tmpPath, filePath);
+}
+
+/**
+ * Executes a benchmark manifest resumably with per-repo lock serialization, keyed LLM
+ * recording/replay paths, and per-case checkpointing (ADR-010).
+ */
+export async function runBenchmark(input: RunBenchmarkInput): Promise<RunBenchmarkResult> {
+  const startedAt = new Date().toISOString();
+  const absOutDir = path.resolve(input.outDir);
+  const casesDir = path.join(absOutDir, 'cases');
+  const recordingsDir = path.join(absOutDir, 'recordings');
+  await fs.mkdir(casesDir, { recursive: true });
+  await fs.mkdir(recordingsDir, { recursive: true });
+
+  const repoById = new Map(input.manifest.repos.map((r) => [r.id, r]));
+  const selected = filterManifestCases(input.manifest, {
+    ...(input.split !== undefined ? { split: input.split } : {}),
+    ...(input.filter !== undefined ? { pattern: input.filter } : {}),
+  });
+
+  const globalLimiter = createLimiter(Math.max(1, input.concurrency ?? 2));
+  const repoLimiters = new Map<string, Limiter>();
+  const getRepoLimiter = (repoId: string): Limiter => {
+    let lim = repoLimiters.get(repoId);
+    if (!lim) {
+      lim = createLimiter(1);
+      repoLimiters.set(repoId, lim);
+    }
+    return lim;
+  };
+
+  const reportsByCaseId = new Map<string, PrVerificationReport>();
+  const entries = new Array<BenchmarkCaseRunEntry>(selected.length);
+
+  await Promise.all(
+    selected.map(async (spec, index) => {
+      const stem = safeCaseFileStem(spec.id);
+      const reportPath = path.join(casesDir, `${stem}.report.json`);
+      const recordingPath = path.join(recordingsDir, `${stem}.llm.jsonl`);
+      const replayPath = input.replayDir
+        ? path.join(path.resolve(input.replayDir), `${stem}.llm.jsonl`)
+        : undefined;
+
+      // Resume fast path: reuse valid existing report unless --force
+      if (!input.force && (await pathExists(reportPath))) {
+        try {
+          const raw = await fs.readFile(reportPath, 'utf8');
+          const parsed = PrVerificationReportSchema.parse(JSON.parse(raw));
+          reportsByCaseId.set(spec.id, parsed);
+          const entry: BenchmarkCaseRunEntry = {
+            caseId: spec.id,
+            repoId: spec.repoId,
+            label: spec.label,
+            split: spec.split,
+            status: 'resumed',
+            reportPath,
+            ...((await pathExists(recordingPath)) ? { recordingPath } : {}),
+            durationMs: 0,
+            surfacedCount: parsed.surfacedCatches.length,
+          };
+          entries[index] = entry;
+          input.onCaseComplete?.(entry);
+          return;
+        } catch {
+          // Corrupt/partial checkpoint -> re-execute cleanly below
+        }
+      }
+
+      const repoLimiter = getRepoLimiter(spec.repoId);
+      const entry = await globalLimiter(() =>
+        repoLimiter(async (): Promise<BenchmarkCaseRunEntry> => {
+          throwIfAborted(input.signal);
+          const t0 = Date.now();
+          const repoSpec = repoById.get(spec.repoId);
+          const repoPath = path.resolve(input.reposDir, spec.repoId);
+          const packageRelativeDir = spec.packageRelativeDir ?? repoSpec?.defaultPackage;
+
+          try {
+            if (!(await pathExists(repoPath))) {
+              throw new Error(`Repository mirror for "${spec.repoId}" not found at "${repoPath}".`);
+            }
+            if (replayPath !== undefined && !(await pathExists(replayPath))) {
+              throw new Error(`Replay recording for "${spec.id}" not found at "${replayPath}".`);
+            }
+            if (replayPath === undefined && (await pathExists(recordingPath))) {
+              await fs.rm(recordingPath, { force: true });
+            }
+
+            const report = await input.executeCase(spec, {
+              repoPath,
+              ...(packageRelativeDir !== undefined ? { packageRelativeDir } : {}),
+              recordingPath,
+              ...(replayPath !== undefined ? { replayPath } : {}),
+              ...(input.signal !== undefined ? { signal: input.signal } : {}),
+            });
+
+            const validated = PrVerificationReportSchema.parse(report);
+            await writeJsonAtomic(reportPath, validated);
+            reportsByCaseId.set(spec.id, validated);
+
+            return {
+              caseId: spec.id,
+              repoId: spec.repoId,
+              label: spec.label,
+              split: spec.split,
+              status: 'ok',
+              reportPath,
+              ...((await pathExists(recordingPath)) ? { recordingPath } : {}),
+              durationMs: Math.max(0, Date.now() - t0),
+              surfacedCount: validated.surfacedCatches.length,
+            };
+          } catch (err) {
+            throwIfAborted(input.signal);
+            return {
+              caseId: spec.id,
+              repoId: spec.repoId,
+              label: spec.label,
+              split: spec.split,
+              status: 'error',
+              durationMs: Math.max(0, Date.now() - t0),
+              error: err instanceof Error ? err.message : String(err),
+            };
+          }
+        }),
+      );
+
+      entries[index] = entry;
+      input.onCaseComplete?.(entry);
+    }),
+  );
+
+  const succeeded = entries.filter((e) => e.status === 'ok').length;
+  const resumed = entries.filter((e) => e.status === 'resumed').length;
+  const failed = entries.filter((e) => e.status === 'error').length;
+
+  const summary = BenchmarkRunSummarySchema.parse({
+    schemaVersion: '1.0',
+    manifestName: input.manifest.name,
+    startedAt,
+    completedAt: new Date().toISOString(),
+    replayMode: input.replayDir !== undefined,
+    totalSelected: selected.length,
+    succeeded,
+    resumed,
+    failed,
+    entries,
+  });
+
+  await writeJsonAtomic(path.join(absOutDir, 'summary.json'), summary);
+  return { summary, reportsByCaseId };
+}
+
+/**
+ * Loads all captured `PrVerificationReport` JSON files from a benchmark run directory
+ * (`<runDir>/cases/*.report.json`) keyed by case ID from the manifest.
+ */
+export async function loadBenchmarkRunReports(
+  manifest: BenchmarkManifest,
+  runDir: string,
+): Promise<Map<string, PrVerificationReport>> {
+  const casesDir = path.join(path.resolve(runDir), 'cases');
+  const map = new Map<string, PrVerificationReport>();
+
+  for (const spec of manifest.cases) {
+    const filePath = path.join(casesDir, `${safeCaseFileStem(spec.id)}.report.json`);
+    if (!(await pathExists(filePath))) continue;
+    const raw = await fs.readFile(filePath, 'utf8');
+    map.set(spec.id, PrVerificationReportSchema.parse(JSON.parse(raw)));
+  }
+
+  return map;
+}

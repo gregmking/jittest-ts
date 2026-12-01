@@ -20,6 +20,7 @@
   },
   "dependencies": {
     "@jittest-ts/assessor": "workspace:*",
+    "@jittest-ts/benchmark": "workspace:*",
     "@jittest-ts/core": "workspace:*",
     "@jittest-ts/diff-context": "workspace:*",
     "@jittest-ts/generators": "workspace:*",

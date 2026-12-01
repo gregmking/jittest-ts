@@ -49,6 +49,7 @@ import {
 } from './options.js';
 import { runPrVerificationPipeline } from './pipeline.js';
 import { createLlmClientFromSpec, parseModelSpec } from './providers.js';
+import { benchmarkCommand } from './benchmark-command.js';
 
 export interface CliIo {
   stdout: (chunk: string) => void;
@@ -637,6 +638,7 @@ export const COMMANDS: Readonly<Record<string, CommandDefinition>> = {
   'extract-context': extractContextCommand,
   'verify-candidate': verifyCandidateCommand,
   'filter-candidate': filterCandidateCommand,
+  benchmark: benchmarkCommand,
 };
 
 export function renderGlobalHelp(version: string): string {

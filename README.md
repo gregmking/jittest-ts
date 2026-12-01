@@ -25,9 +25,10 @@ packages/
   generators/      Dodgy-Diff + Intent-Aware test generators with strict base-only 1-shot compile repair
   assessor/        Multi-model judge ensemble & unified PR catch ranker
   report/          Text and PR-comment Markdown renderers
-  cli/             `jittest-ts` (`run`, `extract-context`, `verify-candidate`, `filter-candidate`)
+  benchmark/       Reproducible PR benchmark harness, offline ablation matrix, Wilson CIs, McNemar & fusion calibration
+  cli/             `jittest-ts` (`run`, `extract-context`, `verify-candidate`, `filter-candidate`, `benchmark`)
 docs/
-  adr/             Architecture Decision Records (ADR-001 through ADR-009)
+  adr/             Architecture Decision Records (ADR-001 through ADR-010)
   reviews/         Code reviews and remediation plans
 ```
 
@@ -69,7 +70,7 @@ Run `jittest-ts <command> --help` for every option. Exit codes: `0` success, `1`
 - **Phase 2 (Complete):** Deterministic `@jittest-ts/rubfake` false-positive killer & true-positive booster (`ADR-006`) + `filter-candidate` CLI command, audited against labeled synthetic, adversarial, and OSS regression fixtures.
 - **Phase 3 (Complete — `v0.1`):** Pluggable Dodgy-Diff & Intent-Aware generators, multi-model judge ensemble, model-agnostic `LlmClient` adapters (`ADR-007`), and end-to-end `jittest-ts run` CLI pipeline.
 - **Review remediation (Complete):** All findings of the [2026-12-01 full review](docs/reviews/2026-12-01-full-code-review.md), including the Phase 4/5 foundations (keyed record/replay, RubFake weight/ablation config, report provenance, backend-neutral sandbox contract, Markdown reporting).
-- **Phase 4 (Next):** Reproducible empirical benchmark across 50–100 historical bug-introducing and clean TypeScript PRs with ablations, and calibration of the judge/RubFake fusion.
+- **Phase 4 (In Progress — Harness Complete):** `@jittest-ts/benchmark` reproducible benchmark runner, offline ablation matrix (strategy, RubFake/LORO, single-judge vs ensemble), statistical significance (Wilson 95% CIs, exact McNemar), and `dev`→`eval` fusion calibration (`ADR-010`). Corpus curation (50–100 historical OSS PRs) & empirical results report next.
 - **Phase 5 (Planned):** GitHub Action, `DockerSandboxBackend`, and local execution receipt viewer (`v0.2`).
 
 ## Development

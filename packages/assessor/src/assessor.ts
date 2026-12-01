@@ -62,6 +62,12 @@ export interface AssessorConfig {
    * zero-judge ablation (`judges: []`) always ranks on the prior.
    */
   allowRubFakeOnlySurfacing?: boolean;
+  /**
+   * Benchmark-only capture flag (ADR-010): when true, RubFake KILL candidates still output
+   * `decision: 'SUPPRESS'` and `finalScore: 0` in the primary report while also recording
+   * judge votes so offline `without RubFake` ablations have zero selection bias.
+   */
+  assessKilledCandidatesForAblation?: boolean;
 }
 
 export interface AssessCandidateInput {
@@ -191,17 +197,52 @@ async function runSingleJudge(
   };
 }
 
+export interface FusedVoteOutcome {
+  meanJudgeProbability: number;
+  voteSpread: number;
+  majorityLabel: JudgeLabel;
+  finalScore: number;
+  decision: AssessorDecision;
+}
+
+/**
+ * Pure fusion formula shared by online assessment and Phase 4 offline ablation/calibration
+ * (ADR-007, ADR-010). Caller passes only `parseStatus === 'OK'` votes (non-empty).
+ */
+export function fuseJudgeVotes(
+  okVotes: readonly JudgeVote[],
+  rubFakePriorScore: number,
+  config: AssessorConfig = {},
+): FusedVoteOutcome {
+  const rubFakeWeight = clamp01(config.rubFakeWeight ?? 0.25);
+  const disagreementPenalty = clamp01(config.disagreementPenalty ?? 0.15);
+  const disagreementThreshold = clamp01(config.disagreementThreshold ?? 0.4);
+  const thresholds: Thresholds = {
+    surface: clamp01(config.surfaceThreshold ?? 0.7),
+    borderline: clamp01(config.borderlineThreshold ?? 0.45),
+  };
+
+  const probs = okVotes.map((v) => v.regressionProbability);
+  const meanJudgeProbability = round4(probs.reduce((a, b) => a + b, 0) / probs.length);
+  const voteSpread = round4(Math.max(...probs) - Math.min(...probs));
+  const majorityLabel = computeConservativeMajorityLabel(okVotes);
+  const penalty = disagreementPenalty * Math.max(0, voteSpread - disagreementThreshold);
+  const finalScore = clamp01(
+    round4(
+      (1 - rubFakeWeight) * meanJudgeProbability + rubFakeWeight * rubFakePriorScore - penalty,
+    ),
+  );
+  const decision = decideFromScore(finalScore, thresholds, majorityLabel === 'TRUE_REGRESSION');
+  return { meanJudgeProbability, voteSpread, majorityLabel, finalScore, decision };
+}
+
 /**
  * Runs the multi-model judge ensemble on a single candidate and fuses it with RubFake's
- * deterministic prior (ADR-007). The fusion is a weighted blend; it is not statistically
- * calibrated until Phase 4 fits calibration parameters on labeled data.
+ * deterministic prior (ADR-007).
  */
 export async function assessCandidate(input: AssessCandidateInput): Promise<AssessCandidateResult> {
   const { candidate, receipt, rubFake, diffContext, judges } = input;
   const config = input.config ?? {};
-  const rubFakeWeight = clamp01(config.rubFakeWeight ?? 0.25);
-  const disagreementPenalty = clamp01(config.disagreementPenalty ?? 0.15);
-  const disagreementThreshold = clamp01(config.disagreementThreshold ?? 0.4);
   const thresholds: Thresholds = {
     surface: clamp01(config.surfaceThreshold ?? 0.7),
     borderline: clamp01(config.borderlineThreshold ?? 0.45),
@@ -229,8 +270,16 @@ export async function assessCandidate(input: AssessCandidateInput): Promise<Asse
     usage,
   });
 
-  // 1. Pipeline gate: RubFake KILL or non-weak-catch receipts are suppressed without LLM calls.
-  if (rubFake.action === 'KILL' || receipt.verdict !== 'VERIFIED_WEAK_CATCH') {
+  const isKilled = rubFake.action === 'KILL';
+  const assessKilled =
+    isKilled &&
+    receipt.verdict === 'VERIFIED_WEAK_CATCH' &&
+    config.assessKilledCandidatesForAblation === true &&
+    judges.length > 0;
+
+  // 1. Pipeline gate: non-weak-catch receipts (and RubFake KILL unless ablation capture is enabled)
+  //    are suppressed immediately without LLM calls.
+  if (receipt.verdict !== 'VERIFIED_WEAK_CATCH' || (isKilled && !assessKilled)) {
     return build(
       {
         decision: 'SUPPRESS',
@@ -279,17 +328,15 @@ export async function assessCandidate(input: AssessCandidateInput): Promise<Asse
   // 4. All judges failed -> degrade to RubFake prior, but never surface on the prior alone
   //    unless explicitly allowed (precision-first: an outage must not change what is surfaced).
   if (okVotes.length === 0) {
-    const finalScore = round4(rubFake.priorScore);
+    const finalScore = isKilled ? 0 : round4(rubFake.priorScore);
     return build(
       {
-        decision: decideFromScore(
-          finalScore,
-          thresholds,
-          config.allowRubFakeOnlySurfacing ?? false,
-        ),
+        decision: isKilled
+          ? 'SUPPRESS'
+          : decideFromScore(finalScore, thresholds, config.allowRubFakeOnlySurfacing ?? false),
         finalScore,
         voteSpread: 0,
-        majorityLabel: 'UNCERTAIN',
+        majorityLabel: isKilled ? 'BRITTLE_OR_FAKE_TEST' : 'UNCERTAIN',
         ensembleStatus: 'DEGRADED_RUBFAKE_ONLY',
         votes,
       },
@@ -297,26 +344,17 @@ export async function assessCandidate(input: AssessCandidateInput): Promise<Asse
     );
   }
 
-  const probs = okVotes.map((v) => v.regressionProbability);
-  const meanJudgeProbability = round4(probs.reduce((a, b) => a + b, 0) / probs.length);
-  const voteSpread = round4(Math.max(...probs) - Math.min(...probs));
-  const majorityLabel = computeConservativeMajorityLabel(okVotes);
+  const fused = fuseJudgeVotes(okVotes, rubFake.priorScore, config);
   const ensembleStatus: EnsembleStatus =
     okVotes.length === judges.length ? 'OK' : 'PARTIAL_DEGRADED';
-  const penalty = disagreementPenalty * Math.max(0, voteSpread - disagreementThreshold);
-  const finalScore = clamp01(
-    round4(
-      (1 - rubFakeWeight) * meanJudgeProbability + rubFakeWeight * rubFake.priorScore - penalty,
-    ),
-  );
 
   return build(
     {
-      decision: decideFromScore(finalScore, thresholds, majorityLabel === 'TRUE_REGRESSION'),
-      finalScore,
-      meanJudgeProbability,
-      voteSpread,
-      majorityLabel,
+      decision: isKilled ? 'SUPPRESS' : fused.decision,
+      finalScore: isKilled ? 0 : fused.finalScore,
+      meanJudgeProbability: fused.meanJudgeProbability,
+      voteSpread: fused.voteSpread,
+      majorityLabel: fused.majorityLabel,
       ensembleStatus,
       votes,
     },

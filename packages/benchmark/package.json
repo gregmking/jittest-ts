@@ -1,0 +1,29 @@
+{
+  "name": "@jittest-ts/benchmark",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b"
+  },
+  "dependencies": {
+    "@jittest-ts/assessor": "workspace:*",
+    "@jittest-ts/core": "workspace:*",
+    "@jittest-ts/llm": "workspace:*",
+    "@jittest-ts/platform": "workspace:*",
+    "@jittest-ts/rubfake": "workspace:*",
+    "zod": "^3.24.2"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}
