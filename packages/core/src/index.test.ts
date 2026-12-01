@@ -655,6 +655,68 @@ describe('LlmClient adapters', () => {
     expect(gemApiKeyHeader).toBe('gem-test');
     expect(gemRes.content).toBe('{"ok":"gemini"}');
     expect(gemRes.usage).toEqual({ inputTokens: 15, outputTokens: 6 });
+
+    // Contextual error wrapping includes provider + model when fetch rejects/aborts
+    const abortClient = new OpenAiCompatibleLlmClient({
+      apiKey: 'sk-test',
+      defaultModel: 'deepseek-test',
+      providerName: 'openrouter',
+      defaultTimeoutMs: 5000,
+      fetchImpl: async () => {
+        throw new Error('The operation was aborted due to timeout');
+      },
+    });
+    await expect(
+      abortClient.complete({ model: 'deepseek-test', systemPrompt: 's', userPrompt: 'u' }),
+    ).rejects.toThrow(/\[openrouter:deepseek-test\] LLM request failed after \d+ms: The operation was aborted/);
+
+    // Body-read timeout (after 200 OK headers) must also be wrapped with provider + model context
+    const bodyAbortClient = new OpenAiCompatibleLlmClient({
+      apiKey: 'sk-test',
+      defaultModel: 'deepseek-test',
+      providerName: 'openrouter',
+      fetchImpl: async () =>
+        ({
+          ok: true,
+          status: 200,
+          json: async () => {
+            throw new Error('The operation was aborted due to timeout');
+          },
+          text: async () => '',
+        }) as unknown as Response,
+    });
+    await expect(
+      bodyAbortClient.complete({ model: 'deepseek-test', systemPrompt: 's', userPrompt: 'u' }),
+    ).rejects.toThrow(/\[openrouter:deepseek-test\] LLM request failed after \d+ms: The operation was aborted/);
+
+    // supportsJsonMode: false omits response_format and extraBody merges custom fields
+    let capturedBody = '';
+    const noJsonModeClient = new OpenAiCompatibleLlmClient({
+      apiKey: 'sk-test',
+      defaultModel: 'deepseek-test',
+      providerName: 'openrouter',
+      supportsJsonMode: false,
+      extraBody: { reasoning: { max_tokens: 2000 } },
+      fetchImpl: async (_url, init) => {
+        capturedBody = String(init?.body ?? '');
+        return new Response(
+          JSON.stringify({
+            model: 'deepseek-test',
+            choices: [{ message: { content: '{"ok":true}' }, finish_reason: 'stop' }],
+          }),
+          { status: 200 },
+        );
+      },
+    });
+    await noJsonModeClient.complete({
+      model: 'deepseek-test',
+      systemPrompt: 's',
+      userPrompt: 'u',
+      jsonMode: true,
+    });
+    const parsedReq = JSON.parse(capturedBody) as Record<string, unknown>;
+    expect(parsedReq).not.toHaveProperty('response_format');
+    expect(parsedReq.reasoning).toEqual({ max_tokens: 2000 });
   });
 
   it('supports MockLlmClient and ReplayLlmClient deterministically', async () => {

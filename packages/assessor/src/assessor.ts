@@ -123,6 +123,7 @@ async function runSingleJudge(
             ? userPrompt
             : `${userPrompt}\n\nIMPORTANT: Your previous response was not valid JSON matching the required schema. Respond with STRICT JSON ONLY.`,
         temperature: judge.temperature ?? 0.0,
+        maxTokens: 6_000,
         jsonMode: true,
         ...(judge.timeoutMs !== undefined ? { timeoutMs: judge.timeoutMs } : {}),
       });

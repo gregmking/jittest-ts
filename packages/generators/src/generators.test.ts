@@ -283,6 +283,25 @@ describe('@jittest-ts/generators', () => {
     expect(result.candidates).toHaveLength(2);
     expect(deduplicateCandidates(result.candidates)).toHaveLength(2);
     expect(result.usage.inputTokens).toBeGreaterThan(0);
+
+    // Partial-strategy resilience: if one strategy throws, the other still succeeds
+    const partialClient = new MockLlmClient((req) => {
+      if (req.systemPrompt.includes('INTENT-AWARE')) {
+        throw new Error('transient provider length error');
+      }
+      return JSON.stringify({
+        candidates: [{ title: 'survived', targetSymbol: 'clamp', hypothesis: 'h', code: uniqueCode }],
+      });
+    });
+    const partialRes = await generateCandidates({
+      diffContext: makeDiffContext(),
+      client: partialClient,
+      strategyMode: 'both',
+      maxCandidates: 2,
+      packageRelativeDir: 'packages/math',
+    });
+    expect(partialRes.candidates).toHaveLength(1);
+    expect(partialRes.candidates[0]?.strategy).toBe('dodgy-diff');
   });
 
   it('repairs BASE COLLECTION_OR_SETUP_ERROR at most once without leaking any HEAD data', async () => {

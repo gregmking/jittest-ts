@@ -82,6 +82,8 @@ export const ChangedSymbolSchema = z
     signatureChanged: z.boolean(),
     baseRange: LineRangeSchema.optional(),
     headRange: LineRangeSchema.optional(),
+    /** Bounded source excerpt of the symbol's BASE declaration for catching-test grounding. */
+    baseSourceExcerpt: z.string().max(4000).optional(),
     /** True only when the symbol exists on both base and head so a direct base=PASS test can target it. */
     eligibleForCatchingTest: z.boolean(),
   })

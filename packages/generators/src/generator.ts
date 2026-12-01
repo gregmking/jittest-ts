@@ -59,6 +59,7 @@ function createStrategyGenerator(strategy: GenerationStrategy): CandidateGenerat
         systemPrompt: built.systemPrompt,
         userPrompt: built.userPrompt,
         temperature: input.temperature ?? 0.2,
+        maxTokens: 24_000,
         jsonMode: true,
       });
 
@@ -136,7 +137,7 @@ export async function generateCandidates(
     strategies.push({ generator: IntentAwareGenerator, budget: totalBudget });
   }
 
-  const results = await Promise.all(
+  const settled = await Promise.allSettled(
     strategies.map(({ generator, budget }) =>
       generator.generate({
         diffContext: input.diffContext,
@@ -150,6 +151,15 @@ export async function generateCandidates(
       }),
     ),
   );
+
+  const results = settled
+    .filter((s): s is PromiseFulfilledResult<GenerateStrategyResult> => s.status === 'fulfilled')
+    .map((s) => s.value);
+
+  if (results.length === 0) {
+    const firstErr = settled.find((s): s is PromiseRejectedResult => s.status === 'rejected');
+    throw firstErr?.reason ?? new Error('All candidate generation strategies failed.');
+  }
 
   const allCandidates = results.flatMap((r) => r.candidates);
   const deduped = deduplicateCandidates(allCandidates).slice(0, totalBudget);
@@ -235,6 +245,7 @@ export async function verifyCandidateWithBaseRepair(
       systemPrompt: prompt.systemPrompt,
       userPrompt: prompt.userPrompt,
       temperature: 0.1,
+      maxTokens: 8_000,
       jsonMode: true,
     });
 

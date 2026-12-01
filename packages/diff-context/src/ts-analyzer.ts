@@ -200,8 +200,8 @@ function createOverlayProgram(
 ): ts.Program {
   const compilerOptions: ts.CompilerOptions = {
     target: ts.ScriptTarget.ES2024,
-    module: ts.ModuleKind.NodeNext,
-    moduleResolution: ts.ModuleResolutionKind.NodeNext,
+    module: ts.ModuleKind.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
     jsx: ts.JsxEmit.Preserve,
     strict: true,
     allowJs: true,
@@ -436,6 +436,13 @@ export function analyzeTypeScriptDiff(
 
       if (baseSym && headSym) {
         headNodesForTypes.push(headSym.node);
+        const rawBaseText = baseSf ? baseSym.node.getText(baseSf).trim() : '';
+        const baseSourceExcerpt =
+          rawBaseText.length > 0
+            ? rawBaseText.length > 3500
+              ? `${rawBaseText.slice(0, 3500)}\n// ...truncated`
+              : rawBaseText
+            : undefined;
         changedSymbols.push({
           name: headSym.name,
           qualifiedName: headSym.qualifiedName,
@@ -448,6 +455,7 @@ export function analyzeTypeScriptDiff(
           signatureChanged: baseSym.signature !== headSym.signature,
           baseRange: baseSym.range,
           headRange: headSym.range,
+          ...(baseSourceExcerpt !== undefined ? { baseSourceExcerpt } : {}),
           eligibleForCatchingTest: true,
         });
       } else if (headSym && !baseSym) {

@@ -39,7 +39,10 @@ export interface ResolvedModelSpec {
 export function createLlmClientFromSpec(
   spec: string,
   env: NodeJS.ProcessEnv = process.env,
+  options: { defaultTimeoutMs?: number } = {},
 ): ResolvedModelSpec {
+  const timeoutOpt =
+    options.defaultTimeoutMs !== undefined ? { defaultTimeoutMs: options.defaultTimeoutMs } : {};
   const colonIdx = spec.indexOf(':');
   if (colonIdx === -1) {
     throw new Error(
@@ -64,6 +67,7 @@ export function createLlmClientFromSpec(
         defaultModel: model,
         providerName: 'openai',
         ...(env.OPENAI_BASE_URL ? { baseUrl: env.OPENAI_BASE_URL } : {}),
+        ...timeoutOpt,
       }),
     };
   }
@@ -82,6 +86,15 @@ export function createLlmClientFromSpec(
         defaultModel: model,
         providerName: 'openrouter',
         baseUrl: env.OPENROUTER_BASE_URL ?? 'https://openrouter.ai/api/v1',
+        // Many OpenRouter reasoning/open-weight models stall on strict json_object decoding
+        // or exhaust output budgets on unbounded reasoning; cap reasoning and use resilient parsers.
+        supportsJsonMode: false,
+        extraBody: {
+          reasoning: {
+            max_tokens: Number.parseInt(env.OPENROUTER_REASONING_MAX_TOKENS ?? '2000', 10) || 2000,
+          },
+        },
+        ...timeoutOpt,
       }),
     };
   }
@@ -96,6 +109,7 @@ export function createLlmClientFromSpec(
         defaultModel: model,
         providerName: 'ollama',
         baseUrl: env.OLLAMA_BASE_URL ?? 'http://127.0.0.1:11434/v1',
+        ...timeoutOpt,
       }),
     };
   }
@@ -113,6 +127,7 @@ export function createLlmClientFromSpec(
         apiKey,
         defaultModel: model,
         ...(env.ANTHROPIC_BASE_URL ? { baseUrl: env.ANTHROPIC_BASE_URL } : {}),
+        ...timeoutOpt,
       }),
     };
   }
@@ -132,6 +147,7 @@ export function createLlmClientFromSpec(
         apiKey,
         defaultModel: model,
         ...(env.GEMINI_BASE_URL ? { baseUrl: env.GEMINI_BASE_URL } : {}),
+        ...timeoutOpt,
       }),
     };
   }

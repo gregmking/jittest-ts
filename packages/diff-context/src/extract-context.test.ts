@@ -268,7 +268,51 @@ describe('extractDiffContext (integration on real git repo)', () => {
     expect(bundle.changedSymbols[0]?.qualifiedName).toBe('isExpired');
     expect(bundle.changedSymbols[0]?.eligibleForCatchingTest).toBe(true);
     expect(bundle.changedSymbols[0]?.signatureChanged).toBe(false);
+    expect(bundle.changedSymbols[0]?.baseSourceExcerpt).toContain('return token.exp <= nowSec;');
     expect(bundle.referencedTypes.some((t) => t.name === 'UserToken')).toBe(true);
     expect(bundle.referencedTypes[0]?.declarationText).toContain('exp: number;');
+  });
+
+  it('resolves extensionless Vite/Bundler cross-file return types and populates baseSourceExcerpt', async () => {
+    const repo = await initTempGitRepo();
+
+    await writeFixtureFile(repo, 'package.json', JSON.stringify({ name: 'bundler-repo', type: 'module' }));
+    await writeFixtureFile(
+      repo,
+      'src/errors.ts',
+      "export interface HeaderRejection {\n  kind: 'reject';\n  cell: string;\n  code: number;\n}\n",
+    );
+    await writeFixtureFile(
+      repo,
+      'src/validate.ts',
+      [
+        "import type { HeaderRejection } from './errors';",
+        'export function checkHeader(val: unknown): HeaderRejection | undefined {',
+        "  if (typeof val === 'object') return { kind: 'reject', cell: 'mismatch', code: -32020 };",
+        '  return undefined;',
+        '}',
+      ].join('\n'),
+    );
+    await runGit(repo, ['add', '-A']);
+    await runGit(repo, ['commit', '-m', 'feat: initial header check']);
+    const baseSha = (await runGit(repo, ['rev-parse', 'HEAD'])).trim();
+
+    await writeFixtureFile(
+      repo,
+      'src/validate.ts',
+      [
+        "import type { HeaderRejection } from './errors';",
+        'export function checkHeader(val: unknown): HeaderRejection | undefined {',
+        '  return undefined;',
+        '}',
+      ].join('\n'),
+    );
+    await runGit(repo, ['add', '-A']);
+    await runGit(repo, ['commit', '-m', 'refactor: simplify checkHeader']);
+    const headSha = (await runGit(repo, ['rev-parse', 'HEAD'])).trim();
+
+    const bundle = await extractDiffContext({ repoRoot: repo, baseRef: baseSha, headRef: headSha });
+    expect(bundle.referencedTypes.some((t) => t.name === 'HeaderRejection')).toBe(true);
+    expect(bundle.changedSymbols[0]?.baseSourceExcerpt).toContain("cell: 'mismatch'");
   });
 });

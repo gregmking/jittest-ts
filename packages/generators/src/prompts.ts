@@ -87,7 +87,10 @@ function formatSymbols(diffContext: DiffContextBundle): string {
         s.baseSignature || s.headSignature
           ? `\n  baseSig: ${s.baseSignature ?? 'n/a'}\n  headSig: ${s.headSignature ?? 'n/a'}`
           : '';
-      return `- ${s.qualifiedName} (${s.kind} in ${s.filePath}; ${flags})${sig}`;
+      const baseBody = s.baseSourceExcerpt
+        ? `\n  baseImplementation:\n\`\`\`ts\n${s.baseSourceExcerpt.slice(0, 2500)}\n\`\`\``
+        : '';
+      return `- ${s.qualifiedName} (${s.kind} in ${s.filePath}; ${flags})${sig}${baseBody}`;
     })
     .join('\n');
 }
@@ -126,7 +129,8 @@ const SHARED_RULES = `Hard rules for every generated Vitest catching test:
 3. Target symbols marked eligible=true and exported=true (prefer signatureChanged=false). Do NOT target removed or newly added symbols that do not exist on BASE.
 4. Write clean black-box Vitest tests using value/structural/error-class assertions (toBe, toEqual, toStrictEqual, toMatchObject, toContain, toThrow(ErrorClass)).
 5. NEVER use snapshot matchers, source-text/stack inspection, vi.mock() on the changed SUT module, timing assertions (Date.now/performance.now), null as any / @ts-ignore casts, or .skip/.only modifiers.
-6. Return STRICT JSON ONLY matching:
+6. Keep any internal reasoning concise and focused; emit the JSON promptly.
+7. Return STRICT JSON ONLY matching:
 {
   "candidates": [
     {

@@ -92,7 +92,8 @@ run Options:
   --pr-body <text>          Optional PR description metadata
   --confirm <n>             Additional confirmation runs per revision (default: 2)
   --clean-install           Force frozen dependency install instead of fast node_modules linking
-  --timeout-ms <ms>         Hard outer process timeout per run in ms (default: 30000)
+  --timeout-ms <ms>         Hard outer Vitest process timeout per run in ms (default: 30000)
+  --llm-timeout-ms <ms>     HTTP timeout per LLM completion request in ms (default: 180000)
   --fail-on-catch           Exit with code 2 when surfacedCatches.length > 0
 `;
 
@@ -203,6 +204,7 @@ export async function runCli(
           confirm: { type: 'string', default: '2' },
           'clean-install': { type: 'boolean', default: false },
           'timeout-ms': { type: 'string', default: '30000' },
+          'llm-timeout-ms': { type: 'string', default: '180000' },
           'fail-on-catch': { type: 'boolean', default: false },
           out: { type: 'string' },
           json: { type: 'boolean', default: false },
@@ -236,6 +238,7 @@ export async function runCli(
       const maxSurfacedPerPr = Number.parseInt(values['max-surfaced'], 10);
       const confirmationRuns = Number.parseInt(values.confirm, 10);
       const processTimeoutMs = Number.parseInt(values['timeout-ms'], 10);
+      const llmTimeoutMs = Number.parseInt(values['llm-timeout-ms'], 10);
       const surfaceThreshold = Number.parseFloat(values['surface-threshold']);
       const rubFakeWeight = Number.parseFloat(values['rubfake-weight']);
 
@@ -259,6 +262,10 @@ export async function runCli(
         io.stderr(`Error: invalid --timeout-ms "${values['timeout-ms']}".\n`);
         return 1;
       }
+      if (!Number.isInteger(llmTimeoutMs) || llmTimeoutMs < 1000) {
+        io.stderr(`Error: invalid --llm-timeout-ms "${values['llm-timeout-ms']}".\n`);
+        return 1;
+      }
       if (!Number.isFinite(surfaceThreshold) || surfaceThreshold < 0 || surfaceThreshold > 1) {
         io.stderr(`Error: invalid --surface-threshold "${values['surface-threshold']}".\n`);
         return 1;
@@ -278,7 +285,9 @@ export async function runCli(
           );
           return 1;
         }
-        resolvedGenSpec = createLlmClientFromSpec(values['generator-model'], deps.env);
+        resolvedGenSpec = createLlmClientFromSpec(values['generator-model'], deps.env, {
+          defaultTimeoutMs: llmTimeoutMs,
+        });
         generatorClient = resolvedGenSpec.client;
         generatorModel = resolvedGenSpec.model;
       }
@@ -292,7 +301,9 @@ export async function runCli(
           judges = [];
         } else if (rawJudgeSpecs.length > 0) {
           judges = rawJudgeSpecs.map((spec) => {
-            const r = createLlmClientFromSpec(spec, deps.env);
+            const r = createLlmClientFromSpec(spec, deps.env, {
+              defaultTimeoutMs: llmTimeoutMs,
+            });
             return { judgeId: r.judgeId, client: r.client, model: r.model };
           });
         } else if (resolvedGenSpec) {

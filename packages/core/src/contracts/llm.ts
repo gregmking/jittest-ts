@@ -30,18 +30,30 @@ export interface LlmClient {
 
 export type FetchLike = typeof fetch;
 
+export const DEFAULT_LLM_TIMEOUT_MS = 180_000 as const;
+
 export interface OpenAiCompatibleClientOptions {
   apiKey: string;
   defaultModel: string;
   baseUrl?: string;
   providerName?: string;
   extraHeaders?: Record<string, string>;
+  /** Optional extra top-level JSON fields merged into the request body (e.g. OpenRouter `reasoning` cap). */
+  extraBody?: Record<string, unknown>;
+  defaultTimeoutMs?: number;
+  /** Whether to send `response_format: { type: 'json_object' }` when `jsonMode: true` (default true). */
+  supportsJsonMode?: boolean;
   fetchImpl?: FetchLike;
 }
 
 function buildTimeoutSignal(timeoutMs: number | undefined): AbortSignal | undefined {
   if (timeoutMs === undefined || timeoutMs <= 0) return undefined;
   return AbortSignal.timeout(timeoutMs);
+}
+
+function wrapFetchError(provider: string, model: string, elapsedMs: number, err: unknown): Error {
+  const msg = err instanceof Error ? err.message : String(err);
+  return new Error(`[${provider}:${model}] LLM request failed after ${elapsedMs}ms: ${msg}`);
 }
 
 /**
@@ -54,6 +66,9 @@ export class OpenAiCompatibleLlmClient implements LlmClient {
   private readonly apiKey: string;
   private readonly baseUrl: string;
   private readonly extraHeaders: Record<string, string>;
+  private readonly extraBody: Record<string, unknown>;
+  private readonly defaultTimeoutMs: number;
+  private readonly supportsJsonMode: boolean;
   private readonly fetchImpl: FetchLike;
 
   constructor(options: OpenAiCompatibleClientOptions) {
@@ -62,6 +77,9 @@ export class OpenAiCompatibleLlmClient implements LlmClient {
     this.apiKey = options.apiKey;
     this.baseUrl = (options.baseUrl ?? 'https://api.openai.com/v1').replace(/\/+$/, '');
     this.extraHeaders = options.extraHeaders ?? {};
+    this.extraBody = options.extraBody ?? {};
+    this.defaultTimeoutMs = options.defaultTimeoutMs ?? DEFAULT_LLM_TIMEOUT_MS;
+    this.supportsJsonMode = options.supportsJsonMode ?? true;
     this.fetchImpl = options.fetchImpl ?? fetch;
   }
 
@@ -69,6 +87,7 @@ export class OpenAiCompatibleLlmClient implements LlmClient {
     const start = Date.now();
     const model = request.model || this.defaultModel;
     const body: Record<string, unknown> = {
+      ...this.extraBody,
       model,
       messages: [
         { role: 'system', content: request.systemPrompt },
@@ -76,7 +95,9 @@ export class OpenAiCompatibleLlmClient implements LlmClient {
       ],
       ...(request.temperature !== undefined ? { temperature: request.temperature } : {}),
       ...(request.maxTokens !== undefined ? { max_tokens: request.maxTokens } : {}),
-      ...(request.jsonMode ? { response_format: { type: 'json_object' } } : {}),
+      ...(request.jsonMode && this.supportsJsonMode
+        ? { response_format: { type: 'json_object' } }
+        : {}),
     };
 
     const headers: Record<string, string> = {
@@ -85,31 +106,39 @@ export class OpenAiCompatibleLlmClient implements LlmClient {
       ...this.extraHeaders,
     };
 
-    const signal = buildTimeoutSignal(request.timeoutMs ?? 60_000);
-    const res = await this.fetchImpl(`${this.baseUrl}/chat/completions`, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(body),
-      ...(signal !== undefined ? { signal } : {}),
-    });
-
-    if (!res.ok) {
-      const errText = await res.text().catch(() => '');
-      throw new Error(
-        `[${this.provider}] HTTP ${res.status} from /chat/completions: ${errText.slice(0, 400)}`,
-      );
-    }
-
-    const data = (await res.json()) as {
+    const signal = buildTimeoutSignal(request.timeoutMs ?? this.defaultTimeoutMs);
+    let data: {
       model?: string;
       choices?: { message?: { content?: string | null }; finish_reason?: string | null }[];
       usage?: { prompt_tokens?: number; completion_tokens?: number };
     };
+    try {
+      const res = await this.fetchImpl(`${this.baseUrl}/chat/completions`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(body),
+        ...(signal !== undefined ? { signal } : {}),
+      });
+
+      if (!res.ok) {
+        const errText = await res.text().catch(() => '');
+        throw new Error(
+          `HTTP ${res.status} from /chat/completions: ${errText.slice(0, 400)}`,
+        );
+      }
+
+      data = (await res.json()) as typeof data;
+    } catch (err) {
+      throw wrapFetchError(this.provider, model, Date.now() - start, err);
+    }
 
     const first = data.choices?.[0];
     const content = first?.message?.content;
-    if (typeof content !== 'string') {
-      throw new Error(`[${this.provider}] Missing string content in completion response.`);
+    if (typeof content !== 'string' || content.trim().length === 0) {
+      const reason = first?.finish_reason ? ` (finish_reason=${first.finish_reason})` : '';
+      throw new Error(
+        `[${this.provider}:${model}] Empty or missing string content in completion response${reason}.`,
+      );
     }
 
     const usage =
@@ -136,6 +165,7 @@ export interface AnthropicClientOptions {
   defaultModel: string;
   baseUrl?: string;
   anthropicVersion?: string;
+  defaultTimeoutMs?: number;
   fetchImpl?: FetchLike;
 }
 
@@ -148,6 +178,7 @@ export class AnthropicLlmClient implements LlmClient {
   private readonly apiKey: string;
   private readonly baseUrl: string;
   private readonly anthropicVersion: string;
+  private readonly defaultTimeoutMs: number;
   private readonly fetchImpl: FetchLike;
 
   constructor(options: AnthropicClientOptions) {
@@ -155,6 +186,7 @@ export class AnthropicLlmClient implements LlmClient {
     this.apiKey = options.apiKey;
     this.baseUrl = (options.baseUrl ?? 'https://api.anthropic.com/v1').replace(/\/+$/, '');
     this.anthropicVersion = options.anthropicVersion ?? '2023-06-01';
+    this.defaultTimeoutMs = options.defaultTimeoutMs ?? DEFAULT_LLM_TIMEOUT_MS;
     this.fetchImpl = options.fetchImpl ?? fetch;
   }
 
@@ -169,31 +201,34 @@ export class AnthropicLlmClient implements LlmClient {
       ...(request.temperature !== undefined ? { temperature: request.temperature } : {}),
     };
 
-    const signal = buildTimeoutSignal(request.timeoutMs ?? 60_000);
-    const res = await this.fetchImpl(`${this.baseUrl}/messages`, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-api-key': this.apiKey,
-        'anthropic-version': this.anthropicVersion,
-      },
-      body: JSON.stringify(body),
-      ...(signal !== undefined ? { signal } : {}),
-    });
-
-    if (!res.ok) {
-      const errText = await res.text().catch(() => '');
-      throw new Error(
-        `[anthropic] HTTP ${res.status} from /messages: ${errText.slice(0, 400)}`,
-      );
-    }
-
-    const data = (await res.json()) as {
+    const signal = buildTimeoutSignal(request.timeoutMs ?? this.defaultTimeoutMs);
+    let data: {
       model?: string;
       content?: { type?: string; text?: string }[];
       stop_reason?: string | null;
       usage?: { input_tokens?: number; output_tokens?: number };
     };
+    try {
+      const res = await this.fetchImpl(`${this.baseUrl}/messages`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-api-key': this.apiKey,
+          'anthropic-version': this.anthropicVersion,
+        },
+        body: JSON.stringify(body),
+        ...(signal !== undefined ? { signal } : {}),
+      });
+
+      if (!res.ok) {
+        const errText = await res.text().catch(() => '');
+        throw new Error(`HTTP ${res.status} from /messages: ${errText.slice(0, 400)}`);
+      }
+
+      data = (await res.json()) as typeof data;
+    } catch (err) {
+      throw wrapFetchError(this.provider, model, Date.now() - start, err);
+    }
 
     const textBlocks = (data.content ?? [])
       .filter((b) => b.type === 'text' && typeof b.text === 'string')
@@ -225,6 +260,7 @@ export interface GeminiClientOptions {
   apiKey: string;
   defaultModel: string;
   baseUrl?: string;
+  defaultTimeoutMs?: number;
   fetchImpl?: FetchLike;
 }
 
@@ -236,6 +272,7 @@ export class GeminiLlmClient implements LlmClient {
   readonly defaultModel: string;
   private readonly apiKey: string;
   private readonly baseUrl: string;
+  private readonly defaultTimeoutMs: number;
   private readonly fetchImpl: FetchLike;
 
   constructor(options: GeminiClientOptions) {
@@ -244,6 +281,7 @@ export class GeminiLlmClient implements LlmClient {
     this.baseUrl = (
       options.baseUrl ?? 'https://generativelanguage.googleapis.com/v1beta'
     ).replace(/\/+$/, '');
+    this.defaultTimeoutMs = options.defaultTimeoutMs ?? DEFAULT_LLM_TIMEOUT_MS;
     this.fetchImpl = options.fetchImpl ?? fetch;
   }
 
@@ -263,31 +301,34 @@ export class GeminiLlmClient implements LlmClient {
     };
 
     const url = `${this.baseUrl}/models/${encodeURIComponent(model)}:generateContent`;
-    const signal = buildTimeoutSignal(request.timeoutMs ?? 60_000);
-    const res = await this.fetchImpl(url, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-goog-api-key': this.apiKey,
-      },
-      body: JSON.stringify(body),
-      ...(signal !== undefined ? { signal } : {}),
-    });
-
-    if (!res.ok) {
-      const errText = await res.text().catch(() => '');
-      throw new Error(
-        `[gemini] HTTP ${res.status} from generateContent: ${errText.slice(0, 400)}`,
-      );
-    }
-
-    const data = (await res.json()) as {
+    const signal = buildTimeoutSignal(request.timeoutMs ?? this.defaultTimeoutMs);
+    let data: {
       candidates?: {
         content?: { parts?: { text?: string }[] };
         finishReason?: string;
       }[];
       usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number };
     };
+    try {
+      const res = await this.fetchImpl(url, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-goog-api-key': this.apiKey,
+        },
+        body: JSON.stringify(body),
+        ...(signal !== undefined ? { signal } : {}),
+      });
+
+      if (!res.ok) {
+        const errText = await res.text().catch(() => '');
+        throw new Error(`HTTP ${res.status} from generateContent: ${errText.slice(0, 400)}`);
+      }
+
+      data = (await res.json()) as typeof data;
+    } catch (err) {
+      throw wrapFetchError(this.provider, model, Date.now() - start, err);
+    }
 
     const first = data.candidates?.[0];
     const parts = (first?.content?.parts ?? [])
