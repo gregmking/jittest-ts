@@ -6,6 +6,9 @@ import {
   DiffContextBundleSchema,
   LineRangeSchema,
   RevisionExecutionReceiptSchema,
+  RubFakeFindingSchema,
+  RubFakeMetricsSchema,
+  RubFakeVerdictSchema,
   computeWeakCatchVerdict,
   type RevisionExecutionReceipt,
 } from './index.js';
@@ -327,5 +330,178 @@ describe('core Zod schema invariants', () => {
       lockfileChanged: false,
     });
     expect(parsed.changeMetadata?.prTitle).toBe('Guard empty token header');
+  });
+
+  it('enforces RubFakeFinding, RubFakeMetrics, and RubFakeVerdict invariants', () => {
+    const baseMetrics = {
+      activeTestCount: 1,
+      skippedOrOnlyCount: 0,
+      assertionCount: 2,
+      strongAssertionCount: 2,
+      weakAssertionCount: 0,
+      mockCallCount: 0,
+      typeEscapeHatchCount: 0,
+      targetedChangedSymbols: ['parseToken'],
+      matchedChangedFiles: ['src/auth.ts'],
+    };
+
+    // Weight sign must match severity
+    expect(
+      RubFakeFindingSchema.safeParse({
+        ruleId: 'RF_KILL_SNAPSHOT_ASSERTION',
+        severity: 'KILL',
+        weight: -0.5,
+        message: 'bad kill weight',
+      }).success,
+    ).toBe(false);
+    expect(
+      RubFakeFindingSchema.safeParse({
+        ruleId: 'RF_DOWNRANK_TYPE_ESCAPE_HATCH',
+        severity: 'DOWNRANK',
+        weight: 0.2,
+        message: 'bad downrank weight',
+      }).success,
+    ).toBe(false);
+    expect(
+      RubFakeFindingSchema.safeParse({
+        ruleId: 'RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT',
+        severity: 'BOOST',
+        weight: 0,
+        message: 'bad boost weight',
+      }).success,
+    ).toBe(false);
+
+    // Metrics assertion count invariant
+    expect(
+      RubFakeMetricsSchema.safeParse({
+        ...baseMetrics,
+        assertionCount: 1,
+        strongAssertionCount: 1,
+        weakAssertionCount: 1,
+      }).success,
+    ).toBe(false);
+
+    // Valid KILL verdict
+    expect(
+      RubFakeVerdictSchema.safeParse({
+        schemaVersion: '1.0',
+        candidateId: 'cand-kill',
+        action: 'KILL',
+        priorScore: 0,
+        scoreDelta: 0,
+        summary: 'Killed by snapshot assertion.',
+        findings: [
+          {
+            ruleId: 'RF_KILL_SNAPSHOT_ASSERTION',
+            severity: 'KILL',
+            weight: 0,
+            message: 'Snapshot assertion detected.',
+            line: 12,
+          },
+        ],
+        metrics: baseMetrics,
+      }).success,
+    ).toBe(true);
+
+    // Reject KILL verdict with non-zero priorScore or missing KILL finding
+    expect(
+      RubFakeVerdictSchema.safeParse({
+        schemaVersion: '1.0',
+        candidateId: 'cand-bad-kill',
+        action: 'KILL',
+        priorScore: 0.5,
+        scoreDelta: 0,
+        summary: 'Invalid kill score.',
+        findings: [
+          {
+            ruleId: 'RF_KILL_SNAPSHOT_ASSERTION',
+            severity: 'KILL',
+            weight: 0,
+            message: 'Snapshot assertion detected.',
+          },
+        ],
+        metrics: baseMetrics,
+      }).success,
+    ).toBe(false);
+    expect(
+      RubFakeVerdictSchema.safeParse({
+        schemaVersion: '1.0',
+        candidateId: 'cand-bad-kill2',
+        action: 'KILL',
+        priorScore: 0,
+        scoreDelta: 0,
+        summary: 'Missing kill finding.',
+        findings: [],
+        metrics: baseMetrics,
+      }).success,
+    ).toBe(false);
+
+    // Reject non-KILL verdict when KILL finding is present
+    expect(
+      RubFakeVerdictSchema.safeParse({
+        schemaVersion: '1.0',
+        candidateId: 'cand-kill-mismatch',
+        action: 'PASS',
+        priorScore: 0.5,
+        scoreDelta: 0,
+        summary: 'Should have been KILL.',
+        findings: [
+          {
+            ruleId: 'RF_KILL_SNAPSHOT_ASSERTION',
+            severity: 'KILL',
+            weight: 0,
+            message: 'Snapshot assertion detected.',
+          },
+        ],
+        metrics: baseMetrics,
+      }).success,
+    ).toBe(false);
+
+    // Threshold enforcement for BOOST / DOWNRANK / PASS
+    expect(
+      RubFakeVerdictSchema.safeParse({
+        schemaVersion: '1.0',
+        candidateId: 'cand-boost-valid',
+        action: 'BOOST',
+        priorScore: 0.8,
+        scoreDelta: 0.3,
+        summary: 'Boosted clean public contract.',
+        findings: [
+          {
+            ruleId: 'RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION',
+            severity: 'BOOST',
+            weight: 0.2,
+            message: 'Clean public assertion.',
+          },
+          {
+            ruleId: 'RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT',
+            severity: 'BOOST',
+            weight: 0.1,
+            message: 'Direct import.',
+          },
+        ],
+        metrics: baseMetrics,
+      }).success,
+    ).toBe(true);
+
+    expect(
+      RubFakeVerdictSchema.safeParse({
+        schemaVersion: '1.0',
+        candidateId: 'cand-pass-out-of-band',
+        action: 'PASS',
+        priorScore: 0.7,
+        scoreDelta: 0.2,
+        summary: 'PASS should have been BOOST.',
+        findings: [
+          {
+            ruleId: 'RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION',
+            severity: 'BOOST',
+            weight: 0.2,
+            message: 'Clean public assertion.',
+          },
+        ],
+        metrics: baseMetrics,
+      }).success,
+    ).toBe(false);
   });
 });

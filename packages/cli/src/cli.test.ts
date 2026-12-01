@@ -3,7 +3,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { CandidateVerificationReceiptSchema, DiffContextBundleSchema } from '@jittest-ts/core';
+import {
+  CandidateVerificationReceiptSchema,
+  DiffContextBundleSchema,
+  RubFakeVerdictSchema,
+} from '@jittest-ts/core';
 import { runGit } from '@jittest-ts/diff-context';
 import { runCli } from './index.js';
 
@@ -97,6 +101,7 @@ describe('@jittest-ts/cli', () => {
     expect(await runCli(['--help'], helpCap.io)).toBe(0);
     expect(helpCap.stdout).toContain('extract-context');
     expect(helpCap.stdout).toContain('verify-candidate');
+    expect(helpCap.stdout).toContain('filter-candidate');
 
     const badCap = makeCaptureIo();
     expect(await runCli(['nonexistent'], badCap.io)).toBe(1);
@@ -139,5 +144,89 @@ describe('@jittest-ts/cli', () => {
     const receipt = CandidateVerificationReceiptSchema.parse(JSON.parse(cap.stdout));
     expect(receipt.verdict).toBe('VERIFIED_WEAK_CATCH');
     expect(receipt.determinism.runsPerRevision).toBe(2);
+  }, 45_000);
+
+  it('composes extract-context -> verify-candidate -> filter-candidate end to end', async () => {
+    const outDir = await fs.mkdtemp(path.join(os.tmpdir(), 'jittest-cli-filter-'));
+    const contextOut = path.join(outDir, 'context.json');
+    const receiptOut = path.join(outDir, 'receipt.json');
+    const verdictOut = path.join(outDir, 'verdict.json');
+    try {
+      const ctxCap = makeCaptureIo();
+      expect(
+        await runCli(
+          [
+            'extract-context',
+            '--repo',
+            repoDir,
+            '--base',
+            baseSha,
+            '--head',
+            headSha,
+            '--out',
+            contextOut,
+          ],
+          ctxCap.io,
+        ),
+      ).toBe(0);
+
+      const verCap = makeCaptureIo();
+      expect(
+        await runCli(
+          [
+            'verify-candidate',
+            '--repo',
+            repoDir,
+            '--base',
+            baseSha,
+            '--head',
+            headSha,
+            '--candidate',
+            candidateFile,
+            '--confirm',
+            '0',
+            '--out',
+            receiptOut,
+          ],
+          verCap.io,
+        ),
+      ).toBe(0);
+
+      const filCap = makeCaptureIo();
+      expect(
+        await runCli(
+          [
+            'filter-candidate',
+            '--candidate',
+            candidateFile,
+            '--receipt',
+            receiptOut,
+            '--context',
+            contextOut,
+            '--out',
+            verdictOut,
+            '--json',
+          ],
+          filCap.io,
+        ),
+      ).toBe(0);
+
+      const verdict = RubFakeVerdictSchema.parse(JSON.parse(filCap.stdout));
+      expect(verdict.action).toBe('BOOST');
+      expect(verdict.priorScore).toBe(0.8);
+      expect(verdict.findings.map((f) => f.ruleId)).toContain(
+        'RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION',
+      );
+      expect(verdict.findings.map((f) => f.ruleId)).toContain(
+        'RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT',
+      );
+
+      // Verify missing-required-args returns exit code 1
+      const errCap = makeCaptureIo();
+      expect(await runCli(['filter-candidate', '--candidate', candidateFile], errCap.io)).toBe(1);
+      expect(errCap.stderr).toContain('--candidate, --receipt, and --context are required');
+    } finally {
+      await fs.rm(outDir, { recursive: true, force: true }).catch(() => undefined);
+    }
   }, 45_000);
 });

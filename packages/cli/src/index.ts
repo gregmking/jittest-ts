@@ -1,8 +1,15 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import type { CandidateVerificationReceipt, DiffContextBundle } from '@jittest-ts/core';
+import {
+  CandidateVerificationReceiptSchema,
+  DiffContextBundleSchema,
+  type CandidateVerificationReceipt,
+  type DiffContextBundle,
+  type RubFakeVerdict,
+} from '@jittest-ts/core';
 import { extractDiffContext, resolveCommitSha } from '@jittest-ts/diff-context';
+import { evaluateRubFake } from '@jittest-ts/rubfake';
 import { LocalWorktreeBackend, verifyCandidate } from '@jittest-ts/sandbox-runner';
 
 export interface CliIo {
@@ -20,10 +27,12 @@ const HELP_TEXT = `jittest-ts — Just-in-Time Catching Test Verification Engine
 Usage:
   jittest-ts extract-context --repo <path> --base <ref> --head <ref> [options]
   jittest-ts verify-candidate --repo <path> --base <ref> --head <ref> --candidate <file> [options]
+  jittest-ts filter-candidate --candidate <file> --receipt <json> --context <json> [options]
 
 Commands:
   extract-context    Extract a DiffContextBundle (hunks, TS symbols, types, tests)
   verify-candidate   Execute a candidate catching test on base vs head and emit a receipt
+  filter-candidate   Run deterministic RubFake filter on a candidate + receipt + context
 
 Common Options:
   --repo <path>          Path to target Git repository (default: ".")
@@ -45,6 +54,12 @@ verify-candidate Options:
   --clean-install        Force frozen dependency install instead of fast node_modules linking
   --timeout-ms <ms>      Hard outer process timeout per run in ms (default: 30000)
   --fail-on-catch        Exit with code 2 when verdict is VERIFIED_WEAK_CATCH (for CI gates)
+
+filter-candidate Options:
+  --candidate <file>     Path to candidate catching test file (.test.ts)
+  --receipt <json>       Path to CandidateVerificationReceipt JSON file
+  --context <json>       Path to DiffContextBundle JSON file
+  --package <relDir>     Optional relative directory of owning package inside repo
 `;
 
 function formatContextSummary(bundle: DiffContextBundle): string {
@@ -79,6 +94,21 @@ function formatReceiptSummary(receipt: CandidateVerificationReceipt): string {
     `  Base runs : ${baseStr}`,
     `  Head runs : ${headStr}`,
   ];
+  return `${lines.join('\n')}\n`;
+}
+
+function formatRubFakeSummary(verdict: RubFakeVerdict): string {
+  const lines = [
+    `RubFakeVerdict [${verdict.candidateId}]`,
+    `  Action     : ${verdict.action} (priorScore=${verdict.priorScore.toFixed(2)}, scoreDelta=${verdict.scoreDelta >= 0 ? '+' : ''}${verdict.scoreDelta.toFixed(2)})`,
+    `  Summary    : ${verdict.summary}`,
+    `  Metrics    : tests=${verdict.metrics.activeTestCount}, assertions=${verdict.metrics.assertionCount} (strong=${verdict.metrics.strongAssertionCount}, weak=${verdict.metrics.weakAssertionCount}), mocks=${verdict.metrics.mockCallCount}, escapes=${verdict.metrics.typeEscapeHatchCount}`,
+    `  Findings   : ${verdict.findings.length}`,
+  ];
+  for (const finding of verdict.findings) {
+    const loc = finding.line !== undefined ? ` (line ${finding.line})` : '';
+    lines.push(`    - [${finding.severity}] ${finding.ruleId}${loc}: ${finding.message}`);
+  }
   return `${lines.join('\n')}\n`;
 }
 
@@ -231,6 +261,59 @@ export async function runCli(argv: readonly string[], io: CliIo = DEFAULT_IO): P
 
       if (values['fail-on-catch'] && receipt.verdict === 'VERIFIED_WEAK_CATCH') {
         return 2;
+      }
+      return 0;
+    }
+
+    if (command === 'filter-candidate') {
+      const { values } = parseArgs({
+        args: rest,
+        strict: true,
+        options: {
+          candidate: { type: 'string' },
+          receipt: { type: 'string' },
+          context: { type: 'string' },
+          package: { type: 'string' },
+          out: { type: 'string' },
+          json: { type: 'boolean', default: false },
+          help: { type: 'boolean', short: 'h', default: false },
+        },
+      });
+
+      if (values.help) {
+        io.stdout(HELP_TEXT);
+        return 0;
+      }
+      if (!values.candidate || !values.receipt || !values.context) {
+        io.stderr(
+          'Error: --candidate, --receipt, and --context are required for filter-candidate.\n',
+        );
+        return 1;
+      }
+
+      const [candidateCode, receiptRaw, contextRaw] = await Promise.all([
+        fs.readFile(path.resolve(values.candidate), 'utf8'),
+        fs.readFile(path.resolve(values.receipt), 'utf8'),
+        fs.readFile(path.resolve(values.context), 'utf8'),
+      ]);
+
+      const receipt = CandidateVerificationReceiptSchema.parse(JSON.parse(receiptRaw));
+      const diffContext = DiffContextBundleSchema.parse(JSON.parse(contextRaw));
+      const verdict = evaluateRubFake({
+        candidateCode,
+        receipt,
+        diffContext,
+        ...(values.package !== undefined ? { packageRelativeDir: values.package } : {}),
+      });
+
+      if (values.out) {
+        await writeOutFile(values.out, verdict);
+      }
+
+      if (values.json) {
+        io.stdout(`${JSON.stringify(verdict, null, 2)}\n`);
+      } else {
+        io.stdout(formatRubFakeSummary(verdict));
       }
       return 0;
     }

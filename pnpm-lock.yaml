@@ -203,6 +203,9 @@ importers:
       '@jittest-ts/diff-context':
         specifier: workspace:*
         version: link:../diff-context
+      '@jittest-ts/rubfake':
+        specifier: workspace:*
+        version: link:../rubfake
       '@jittest-ts/sandbox-runner':
         specifier: workspace:*
         version: link:../sandbox-runner
@@ -214,6 +217,15 @@ importers:
         version: 3.25.76
 
   packages/diff-context:
+    dependencies:
+      '@jittest-ts/core':
+        specifier: workspace:*
+        version: link:../core
+      typescript:
+        specifier: ^5.8.2
+        version: 5.9.3
+
+  packages/rubfake:
     dependencies:
       '@jittest-ts/core':
         specifier: workspace:*

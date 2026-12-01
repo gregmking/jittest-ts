@@ -18,17 +18,18 @@ packages/
   core/            Zod-validated schemas, SandboxBackend contract, shared types
   diff-context/    Git hunk parser + TypeScript Compiler API symbol/signature extractor
   sandbox-runner/  LocalWorktreeBackend, Vitest overlay runner, 5-state classifier, flake check
+  rubfake/         Deterministic AST + receipt + diff false-positive filter & true-positive booster
   cli/             Command-line entrypoints for each pipeline stage
 docs/
-  adr/             Architecture Decision Records (ADR-001 through ADR-005)
+  adr/             Architecture Decision Records (ADR-001 through ADR-006)
 ```
 
 ## Build Roadmap & Status
 
 - **Phase 0 (Complete):** Architecture & ADRs ([docs/adr/](docs/adr/)).
 - **Phase 1 (Complete):** Deterministic core (`core`, `diff-context`, `sandbox-runner`, `cli`) verified against unit/adversarial suites and real historical commits from `colinhacks/zod` and `modelcontextprotocol/typescript-sdk`.
-- **Phase 2 (Next):** Deterministic `rubfake` false-positive filter engine.
-- **Phase 3 (Planned):** Pluggable Dodgy-Diff & Intent-Aware test generators + multi-model assessor ensemble (`v0.1`).
+- **Phase 2 (Complete):** Deterministic `@jittest-ts/rubfake` false-positive killer & true-positive booster (`ADR-006`) + `filter-candidate` CLI command, audited against 38 labeled synthetic, adversarial, and OSS regression fixtures.
+- **Phase 3 (Next):** Pluggable Dodgy-Diff & Intent-Aware test generators + multi-model assessor ensemble (`v0.1`).
 - **Phase 4 (Planned):** Reproducible empirical benchmark across historical bug-introducing and clean TypeScript PRs.
 - **Phase 5 (Planned):** GitHub Action, `DockerSandboxBackend`, and local execution receipt viewer (`v0.2`).
 
