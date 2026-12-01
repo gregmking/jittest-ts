@@ -153,3 +153,11 @@ Add `jittest-ts run --repo <path> --base <ref> --head <ref> [options]` composing
 - Delivers a complete, end-to-end, vendor-neutral Catching JiTTests engine (`v0.1`) from git diff to ranked PR verification report.
 - Exposes every ablation knob (`--strategy`, `--judge`, `--rubfake-weight`) cleanly as first-class configuration for Phase 4's reproducible empirical benchmark.
 - Strict `base`-only repair prevents generator reward-hacking against `head`, preserving high precision at the cost of occasionally discarding valid hypotheses that fail to assert on `base` due to subtle fixture mismatches (an intentional precision-first trade-off).
+
+## Addendum (2026-12-01, review remediation)
+
+- **Terminology:** the ensemble is a weighted blend of the mean judge probability and RubFake's prior with a disagreement penalty. It is **not yet calibrated**; Phase 4 will fit calibration parameters on labeled data.
+- **Adapters moved:** provider adapters now live in `@jittest-ts/llm` (retries with backoff and `Retry-After`, Zod-validated responses, per-model capabilities, keyed record/replay). `@jittest-ts/core` keeps only the `LlmClient` contract.
+- **Degraded-mode policy:** if every configured judge fails, the RubFake prior alone caps at `BORDERLINE_REVIEW` unless `allowRubFakeOnlySurfacing` is set; the explicit zero-judge ablation (`--judge none`) still ranks on the prior. RubFake/receipt-gated candidates report `ensembleStatus: 'GATED'`.
+- **Concurrency:** judge calls share a bounded limiter (`llmConcurrency`, default 4).
+- **Trust boundary:** untrusted inputs are fenced per [ADR-009](009-llm-trust-boundary.md).

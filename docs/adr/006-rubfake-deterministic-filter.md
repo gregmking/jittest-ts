@@ -191,3 +191,9 @@ Before starting Phase 3, `@jittest-ts/rubfake` must pass an audited fixture suit
 - Eliminates high-frequency LLM false catches deterministically in <10ms at zero token cost.
 - Provides calibrated, human-auditable `priorScore` and `findings[]` signals for Phase 3 Assessor prompting and Phase 4 ablation studies (`with RubFake` vs. `without RubFake`).
 - **Known Limitation (Accepted for `v0.1`):** Because `rubfake` uses single-file AST parsing rather than a full TypeScript `Program`, `RF_DOWNRANK_SIGNATURE_CHANGED` cannot semantically distinguish backwards-compatible optional parameter additions from breaking required parameter changes; treating signature changes as a strong `DOWNRANK` (`-0.35`) rather than an unconditional `KILL` prevents false kills while flagging the risk for the Assessor.
+
+## Addendum (2026-12-01, review remediation)
+
+- Rules are now declared in a registry (`RUBFAKE_RULES`, `satisfies Record<RubFakeRuleId, RuleDefinition>`) with `suppressedBy` relationships replacing ad-hoc flags. `RubFakeConfig` supports weight overrides (sign/range validated) and `disabledRules` for Phase 4 calibration and ablations.
+- Candidates are parsed as TS (not TSX) so `<any>value` casts are visible; `expect.soft`, `expect.poll`, and chai-style assertions are recognized; `.stack` counts as source-text inspection only on error-like receivers; symbol targeting requires the import to come from the symbol's own module or a barrel/package exposing it; and relative barrels couple only when their directory contains a changed file.
+- `priorScore` is a bounded heuristic prior, not a calibrated probability.

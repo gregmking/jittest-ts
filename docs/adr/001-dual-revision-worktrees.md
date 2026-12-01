@@ -27,3 +27,11 @@ A Catching JiTTest must execute identically against both `base` (parent commit) 
 - Zero mutation of the caller's working tree or git index.
 - Sub-second setup on the common same-lockfile case while preserving correctness when dependencies change.
 - Vite symlink/realpath behavior on Windows junctions must be explicitly verified in Phase 1 integration tests.
+
+## Addendum (2026-12-01, review remediation)
+
+- **Stale cleanup implemented:** every run directory records an `owner.json` (`pid`, `createdAt`, `repoRoot`). `prepare()` sweeps runs older than 10 minutes whose owning process is gone, removing their worktree registrations and directories. The CLI also aborts cooperatively on `SIGINT`/`SIGTERM` so sessions dispose normally.
+- **Lockfile scope clarified:** only the root lockfile is hashed. Package manifests are not hashed separately because every supported install path is frozen against the lockfile, which already captures manifest dependency changes.
+- **Workspace diffs:** linking the caller's `node_modules` resolves workspace sibling packages to the caller's checkout, not the revision under test. When a workspace diff touches packages other than the target, dependencies are installed per revision instead of linked.
+- **Per-revision config:** the Vitest/Vite config is resolved independently in each worktree (the PR may add, rename, or delete it), using the diff-context bundle's path as a hint.
+- **Install provenance:** a non-frozen pnpm fallback on lockfile-config skew is recorded as `installStrategy: 'unfrozen-install'` in every receipt.
