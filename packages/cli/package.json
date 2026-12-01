@@ -17,8 +17,10 @@
     "build": "tsc -b"
   },
   "dependencies": {
+    "@jittest-ts/assessor": "workspace:*",
     "@jittest-ts/core": "workspace:*",
     "@jittest-ts/diff-context": "workspace:*",
+    "@jittest-ts/generators": "workspace:*",
     "@jittest-ts/rubfake": "workspace:*",
     "@jittest-ts/sandbox-runner": "workspace:*"
   }

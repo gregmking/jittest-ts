@@ -195,14 +195,29 @@ importers:
         specifier: ^3.1.0
         version: 3.2.7(@types/node@22.20.7)
 
+  packages/assessor:
+    dependencies:
+      '@jittest-ts/core':
+        specifier: workspace:*
+        version: link:../core
+      zod:
+        specifier: ^3.24.2
+        version: 3.25.76
+
   packages/cli:
     dependencies:
+      '@jittest-ts/assessor':
+        specifier: workspace:*
+        version: link:../assessor
       '@jittest-ts/core':
         specifier: workspace:*
         version: link:../core
       '@jittest-ts/diff-context':
         specifier: workspace:*
         version: link:../diff-context
+      '@jittest-ts/generators':
+        specifier: workspace:*
+        version: link:../generators
       '@jittest-ts/rubfake':
         specifier: workspace:*
         version: link:../rubfake
@@ -224,6 +239,15 @@ importers:
       typescript:
         specifier: ^5.8.2
         version: 5.9.3
+
+  packages/generators:
+    dependencies:
+      '@jittest-ts/core':
+        specifier: workspace:*
+        version: link:../core
+      zod:
+        specifier: ^3.24.2
+        version: 3.25.76
 
   packages/rubfake:
     dependencies:

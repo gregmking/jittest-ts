@@ -5,6 +5,8 @@
     { "path": "./packages/diff-context" },
     { "path": "./packages/sandbox-runner" },
     { "path": "./packages/rubfake" },
+    { "path": "./packages/generators" },
+    { "path": "./packages/assessor" },
     { "path": "./packages/cli" }
   ]
 }

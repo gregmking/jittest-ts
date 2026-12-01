@@ -6,10 +6,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   CandidateVerificationReceiptSchema,
   DiffContextBundleSchema,
+  MockLlmClient,
+  PrVerificationReportSchema,
   RubFakeVerdictSchema,
 } from '@jittest-ts/core';
 import { runGit } from '@jittest-ts/diff-context';
-import { runCli } from './index.js';
+import { createLlmClientFromSpec, runCli } from './index.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const WORKSPACE_NODE_MODULES = path.resolve(__dirname, '../../../node_modules');
@@ -99,6 +101,7 @@ describe('@jittest-ts/cli', () => {
   it('prints help with exit code 0 and rejects unknown commands with exit code 1', async () => {
     const helpCap = makeCaptureIo();
     expect(await runCli(['--help'], helpCap.io)).toBe(0);
+    expect(helpCap.stdout).toContain('run');
     expect(helpCap.stdout).toContain('extract-context');
     expect(helpCap.stdout).toContain('verify-candidate');
     expect(helpCap.stdout).toContain('filter-candidate');
@@ -229,4 +232,144 @@ describe('@jittest-ts/cli', () => {
       await fs.rm(outDir, { recursive: true, force: true }).catch(() => undefined);
     }
   }, 45_000);
+
+  it('validates provider:model specs cleanly in createLlmClientFromSpec', () => {
+    expect(() => createLlmClientFromSpec('badspec', {})).toThrow(/Expected "<provider>:<model>"/);
+    expect(() => createLlmClientFromSpec('openai:gpt-5', {})).toThrow(/OPENAI_API_KEY/);
+    expect(() => createLlmClientFromSpec('anthropic:claude-sonnet', {})).toThrow(/ANTHROPIC_API_KEY/);
+    expect(() => createLlmClientFromSpec('gemini:gemini-2.5-pro', {})).toThrow(/GEMINI_API_KEY/);
+
+    const oai = createLlmClientFromSpec('openai:gpt-5', { OPENAI_API_KEY: 'sk-test' });
+    expect(oai.provider).toBe('openai');
+    expect(oai.model).toBe('gpt-5');
+
+    const ollama = createLlmClientFromSpec('ollama:qwen2.5-coder:32b', {});
+    expect(ollama.provider).toBe('ollama');
+    expect(ollama.model).toBe('qwen2.5-coder:32b');
+  });
+
+  it('runs full 5-stage `jittest-ts run` end to end with base-only repair, RubFake KILL gate, and 2-judge ensemble', async () => {
+    const brokenImportTest = [
+      "import { expect, it } from 'vitest';",
+      "import { clamp } from '../src/clmp.js';",
+      "it('clamps below min', () => {",
+      '  expect(clamp(-5, 0, 10)).toBe(0);',
+      '});',
+    ].join('\n');
+
+    const repairedTest = [
+      "import { expect, it } from 'vitest';",
+      "import { clamp } from '../src/clamp.js';",
+      "it('clamps below min', () => {",
+      '  expect(clamp(-5, 0, 10)).toBe(0);',
+      '});',
+    ].join('\n');
+
+    const timingKillTest = [
+      "import { expect, it } from 'vitest';",
+      "import { clamp } from '../src/clamp.js';",
+      "it('checks clamp with unmocked timing threshold', () => {",
+      '  const t0 = performance.now();',
+      '  expect(clamp(-5, 0, 10)).toBe(0);',
+      '  expect(performance.now() - t0).toBeLessThan(10000);',
+      '});',
+    ].join('\n');
+
+    const generatorClient = new MockLlmClient((req) => {
+      if (req.systemPrompt.includes('repairing a TypeScript/Vitest test')) {
+        return JSON.stringify({ code: repairedTest });
+      }
+      if (req.systemPrompt.includes('DODGY-DIFF')) {
+        return JSON.stringify({
+          candidates: [
+            {
+              title: 'clamps below min',
+              targetSymbol: 'clamp',
+              hypothesis: 'head dropped lower bound clamp',
+              code: brokenImportTest,
+            },
+          ],
+        });
+      }
+      return JSON.stringify({
+        candidates: [
+          {
+            title: 'timing threshold test',
+            targetSymbol: 'clamp',
+            hypothesis: 'timing-coupled clamp check',
+            code: timingKillTest,
+          },
+        ],
+      });
+    });
+
+    const judge1Client = new MockLlmClient(() =>
+      JSON.stringify({
+        label: 'TRUE_REGRESSION',
+        regressionProbability: 0.92,
+        severity: 'HIGH',
+        rationale: 'Refactor unintentionally dropped the min bound check.',
+        citedRubFakeRules: ['RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION'],
+      }),
+    );
+    const judge2Client = new MockLlmClient(() =>
+      JSON.stringify({
+        label: 'TRUE_REGRESSION',
+        regressionProbability: 0.88,
+        severity: 'HIGH',
+        rationale: 'Confirmed silent lower-bound regression.',
+        citedRubFakeRules: ['RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT'],
+      }),
+    );
+
+    const cap = makeCaptureIo();
+    const exitCode = await runCli(
+      [
+        'run',
+        '--repo',
+        repoDir,
+        '--base',
+        baseSha,
+        '--head',
+        headSha,
+        '--pr-title',
+        'refactor: simplify clamp',
+        '--pr-body',
+        'Pure readability cleanup with no intended behavior changes.',
+        '--confirm',
+        '0',
+        '--max-candidates',
+        '2',
+        '--fail-on-catch',
+        '--json',
+      ],
+      cap.io,
+      {
+        generatorClient,
+        judges: [
+          { judgeId: 'mock:judge-1', client: judge1Client },
+          { judgeId: 'mock:judge-2', client: judge2Client },
+        ],
+      },
+    );
+
+    expect(exitCode).toBe(2);
+    const report = PrVerificationReportSchema.parse(JSON.parse(cap.stdout));
+    expect(report.telemetry.funnel).toEqual({
+      generated: 2,
+      repairedOnBase: 1,
+      verifiedWeakCatches: 2,
+      survivedRubFake: 1,
+      assessed: 1,
+      surfaced: 1,
+    });
+    expect(report.surfacedCatches).toHaveLength(1);
+    expect(report.surfacedCatches[0]?.candidateId).toBe('dodgy-diff-01');
+    expect(report.surfacedCatches[0]?.decision).toBe('SURFACE_CATCH');
+    expect(report.surfacedCatches[0]?.finalScore).toBe(0.875);
+
+    // Confirm RubFake KILL candidate was never sent to LLM judges
+    expect(judge1Client.calls).toHaveLength(1);
+    expect(judge2Client.calls).toHaveLength(1);
+  }, 60_000);
 });

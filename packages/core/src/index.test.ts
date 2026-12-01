@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
+  AnthropicLlmClient,
+  CandidateAssessmentSchema,
   CandidateVerificationReceiptSchema,
   ChangedFileSchema,
   ChangedSymbolSchema,
   DiffContextBundleSchema,
+  GeminiLlmClient,
   LineRangeSchema,
+  MockLlmClient,
+  OpenAiCompatibleLlmClient,
+  ReplayLlmClient,
   RevisionExecutionReceiptSchema,
   RubFakeFindingSchema,
   RubFakeMetricsSchema,
@@ -503,5 +509,169 @@ describe('core Zod schema invariants', () => {
         metrics: baseMetrics,
       }).success,
     ).toBe(false);
+  });
+
+  it('enforces CandidateAssessmentSchema invariants', () => {
+    const validVote = {
+      judgeId: 'openai:gpt-5',
+      provider: 'openai',
+      model: 'gpt-5',
+      label: 'TRUE_REGRESSION' as const,
+      regressionProbability: 0.9,
+      severity: 'HIGH' as const,
+      rationale: 'Unintended regression on empty token.',
+      citedRubFakeRules: ['RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION' as const],
+      parseStatus: 'OK' as const,
+      latencyMs: 120,
+    };
+
+    expect(
+      CandidateAssessmentSchema.safeParse({
+        schemaVersion: '1.0',
+        candidateId: 'cand-1',
+        decision: 'SURFACE_CATCH',
+        finalScore: 0.85,
+        meanJudgeProbability: 0.9,
+        voteSpread: 0,
+        majorityLabel: 'TRUE_REGRESSION',
+        ensembleStatus: 'OK',
+        rubFakeAction: 'BOOST',
+        rubFakePriorScore: 0.8,
+        votes: [validVote],
+        assessedAt: new Date().toISOString(),
+      }).success,
+    ).toBe(true);
+
+    // Reject SURFACE_CATCH when RubFake action is KILL
+    expect(
+      CandidateAssessmentSchema.safeParse({
+        schemaVersion: '1.0',
+        candidateId: 'cand-kill',
+        decision: 'SURFACE_CATCH',
+        finalScore: 0.85,
+        meanJudgeProbability: 0.9,
+        voteSpread: 0,
+        majorityLabel: 'TRUE_REGRESSION',
+        ensembleStatus: 'OK',
+        rubFakeAction: 'KILL',
+        rubFakePriorScore: 0,
+        votes: [validVote],
+        assessedAt: new Date().toISOString(),
+      }).success,
+    ).toBe(false);
+
+    // Reject SURFACE_CATCH when majorityLabel is not TRUE_REGRESSION
+    expect(
+      CandidateAssessmentSchema.safeParse({
+        schemaVersion: '1.0',
+        candidateId: 'cand-intentional',
+        decision: 'SURFACE_CATCH',
+        finalScore: 0.75,
+        meanJudgeProbability: 0.75,
+        voteSpread: 0,
+        majorityLabel: 'INTENTIONAL_CHANGE',
+        ensembleStatus: 'OK',
+        rubFakeAction: 'PASS',
+        rubFakePriorScore: 0.5,
+        votes: [{ ...validVote, label: 'INTENTIONAL_CHANGE' }],
+        assessedAt: new Date().toISOString(),
+      }).success,
+    ).toBe(false);
+  });
+});
+
+describe('LlmClient adapters', () => {
+  it('formats requests and parses responses for OpenAI-compatible, Anthropic, and Gemini clients', async () => {
+    const openaiClient = new OpenAiCompatibleLlmClient({
+      apiKey: 'sk-test',
+      defaultModel: 'gpt-test',
+      fetchImpl: async () =>
+        new Response(
+          JSON.stringify({
+            model: 'gpt-test',
+            choices: [{ message: { content: '{"ok":true}' }, finish_reason: 'stop' }],
+            usage: { prompt_tokens: 12, completion_tokens: 8 },
+          }),
+          { status: 200 },
+        ),
+    });
+    const oaiRes = await openaiClient.complete({
+      model: 'gpt-test',
+      systemPrompt: 'sys',
+      userPrompt: 'usr',
+      jsonMode: true,
+    });
+    expect(oaiRes.content).toBe('{"ok":true}');
+    expect(oaiRes.usage).toEqual({ inputTokens: 12, outputTokens: 8 });
+
+    const anthropicClient = new AnthropicLlmClient({
+      apiKey: 'ant-test',
+      defaultModel: 'claude-test',
+      fetchImpl: async () =>
+        new Response(
+          JSON.stringify({
+            model: 'claude-test',
+            content: [{ type: 'text', text: '{"ok":"anthropic"}' }],
+            stop_reason: 'end_turn',
+            usage: { input_tokens: 20, output_tokens: 10 },
+          }),
+          { status: 200 },
+        ),
+    });
+    const antRes = await anthropicClient.complete({
+      model: 'claude-test',
+      systemPrompt: 'sys',
+      userPrompt: 'usr',
+    });
+    expect(antRes.content).toBe('{"ok":"anthropic"}');
+    expect(antRes.usage).toEqual({ inputTokens: 20, outputTokens: 10 });
+
+    let gemUrl = '';
+    let gemApiKeyHeader = '';
+    const geminiClient = new GeminiLlmClient({
+      apiKey: 'gem-test',
+      defaultModel: 'gemini-test',
+      fetchImpl: async (input, init) => {
+        gemUrl = String(input);
+        gemApiKeyHeader = String((init?.headers as Record<string, string> | undefined)?.['x-goog-api-key'] ?? '');
+        return new Response(
+          JSON.stringify({
+            candidates: [
+              { content: { parts: [{ text: '{"ok":"gemini"}' }] }, finishReason: 'STOP' },
+            ],
+            usageMetadata: { promptTokenCount: 15, candidatesTokenCount: 6 },
+          }),
+          { status: 200 },
+        );
+      },
+    });
+    const gemRes = await geminiClient.complete({
+      model: 'gemini-test',
+      systemPrompt: 'sys',
+      userPrompt: 'usr',
+      jsonMode: true,
+    });
+    expect(gemUrl).not.toContain('gem-test');
+    expect(gemApiKeyHeader).toBe('gem-test');
+    expect(gemRes.content).toBe('{"ok":"gemini"}');
+    expect(gemRes.usage).toEqual({ inputTokens: 15, outputTokens: 6 });
+  });
+
+  it('supports MockLlmClient and ReplayLlmClient deterministically', async () => {
+    const mock = new MockLlmClient((req) => `echo:${req.userPrompt}`);
+    const r1 = await mock.complete({ model: 'm', systemPrompt: 's', userPrompt: 'hello' });
+    expect(r1.content).toBe('echo:hello');
+    expect(mock.calls).toHaveLength(1);
+
+    const replay = new ReplayLlmClient(['first', 'second']);
+    expect((await replay.complete({ model: 'r', systemPrompt: 's', userPrompt: '1' })).content).toBe(
+      'first',
+    );
+    expect((await replay.complete({ model: 'r', systemPrompt: 's', userPrompt: '2' })).content).toBe(
+      'second',
+    );
+    await expect(
+      replay.complete({ model: 'r', systemPrompt: 's', userPrompt: '3' }),
+    ).rejects.toThrow(/Exhausted all 2 recorded LLM responses/);
   });
 });

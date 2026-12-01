@@ -15,13 +15,15 @@ Grounded in Meta's FSE 2026 architecture (*Just-in-Time Catching Test Generation
 
 ```text
 packages/
-  core/            Zod-validated schemas, SandboxBackend contract, shared types
+  core/            Zod-validated schemas, SandboxBackend & LlmClient contracts, native-fetch adapters
   diff-context/    Git hunk parser + TypeScript Compiler API symbol/signature extractor
   sandbox-runner/  LocalWorktreeBackend, Vitest overlay runner, 5-state classifier, flake check
   rubfake/         Deterministic AST + receipt + diff false-positive filter & true-positive booster
-  cli/             Command-line entrypoints for each pipeline stage
+  generators/      Dodgy-Diff + Intent-Aware test generators with strict base-only 1-shot compile repair
+  assessor/        Calibrated multi-model judge ensemble & unified PR catch ranker
+  cli/             Command-line entrypoints (`run`, `extract-context`, `verify-candidate`, `filter-candidate`)
 docs/
-  adr/             Architecture Decision Records (ADR-001 through ADR-006)
+  adr/             Architecture Decision Records (ADR-001 through ADR-007)
 ```
 
 ## Build Roadmap & Status
@@ -29,8 +31,8 @@ docs/
 - **Phase 0 (Complete):** Architecture & ADRs ([docs/adr/](docs/adr/)).
 - **Phase 1 (Complete):** Deterministic core (`core`, `diff-context`, `sandbox-runner`, `cli`) verified against unit/adversarial suites and real historical commits from `colinhacks/zod` and `modelcontextprotocol/typescript-sdk`.
 - **Phase 2 (Complete):** Deterministic `@jittest-ts/rubfake` false-positive killer & true-positive booster (`ADR-006`) + `filter-candidate` CLI command, audited against 38 labeled synthetic, adversarial, and OSS regression fixtures.
-- **Phase 3 (Next):** Pluggable Dodgy-Diff & Intent-Aware test generators + multi-model assessor ensemble (`v0.1`).
-- **Phase 4 (Planned):** Reproducible empirical benchmark across historical bug-introducing and clean TypeScript PRs.
+- **Phase 3 (Complete — `v0.1`):** Pluggable Dodgy-Diff & Intent-Aware generators (`@jittest-ts/generators`), calibrated multi-model judge ensemble (`@jittest-ts/assessor`), model-agnostic `LlmClient` adapters (`ADR-007`), and end-to-end `jittest-ts run` CLI pipeline.
+- **Phase 4 (Next):** Reproducible empirical benchmark across 50–100 historical bug-introducing and clean TypeScript PRs with ablations.
 - **Phase 5 (Planned):** GitHub Action, `DockerSandboxBackend`, and local execution receipt viewer (`v0.2`).
 
 ## Development

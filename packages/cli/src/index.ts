@@ -6,15 +6,30 @@ import {
   DiffContextBundleSchema,
   type CandidateVerificationReceipt,
   type DiffContextBundle,
+  type LlmClient,
+  type PrVerificationReport,
   type RubFakeVerdict,
 } from '@jittest-ts/core';
+import type { JudgeSpec } from '@jittest-ts/assessor';
 import { extractDiffContext, resolveCommitSha } from '@jittest-ts/diff-context';
+import type { GenerationStrategyMode } from '@jittest-ts/generators';
 import { evaluateRubFake } from '@jittest-ts/rubfake';
 import { LocalWorktreeBackend, verifyCandidate } from '@jittest-ts/sandbox-runner';
+import { createLlmClientFromSpec, runPrVerificationPipeline } from './pipeline.js';
+
+export { createLlmClientFromSpec, runPrVerificationPipeline } from './pipeline.js';
+export type { ResolvedModelSpec, RunPrPipelineInput } from './pipeline.js';
 
 export interface CliIo {
   stdout: (chunk: string) => void;
   stderr: (chunk: string) => void;
+}
+
+export interface CliDeps {
+  generatorClient?: LlmClient;
+  generatorModel?: string;
+  judges?: readonly JudgeSpec[];
+  env?: NodeJS.ProcessEnv;
 }
 
 const DEFAULT_IO: CliIo = {
@@ -25,11 +40,13 @@ const DEFAULT_IO: CliIo = {
 const HELP_TEXT = `jittest-ts — Just-in-Time Catching Test Verification Engine
 
 Usage:
+  jittest-ts run --repo <path> --base <ref> --head <ref> --generator-model <provider:model> [options]
   jittest-ts extract-context --repo <path> --base <ref> --head <ref> [options]
   jittest-ts verify-candidate --repo <path> --base <ref> --head <ref> --candidate <file> [options]
   jittest-ts filter-candidate --candidate <file> --receipt <json> --context <json> [options]
 
 Commands:
+  run                Run full 5-stage Catching JiTTests pipeline and emit a PrVerificationReport
   extract-context    Extract a DiffContextBundle (hunks, TS symbols, types, tests)
   verify-candidate   Execute a candidate catching test on base vs head and emit a receipt
   filter-candidate   Run deterministic RubFake filter on a candidate + receipt + context
@@ -60,6 +77,23 @@ filter-candidate Options:
   --receipt <json>       Path to CandidateVerificationReceipt JSON file
   --context <json>       Path to DiffContextBundle JSON file
   --package <relDir>     Optional relative directory of owning package inside repo
+
+run Options:
+  --generator-model <spec>  Generator model "<provider>:<model>" (openai|anthropic|gemini|openrouter|ollama)
+  --judge <spec>            Repeatable judge model "<provider>:<model>" or "none" (default: same as generator)
+  --strategy <mode>         dodgy-diff | intent-aware | both (default: both)
+  --max-candidates <n>      Max candidates generated per PR (default: 6)
+  --max-base-repairs <n>    Max base-only compile repair attempts (default: 1)
+  --max-surfaced <n>        Max surfaced catches per PR (default: 3)
+  --surface-threshold <f>   Score threshold in [0,1] for SURFACE_CATCH (default: 0.70)
+  --rubfake-weight <f>      RubFake prior weight alpha in [0,1] (default: 0.25)
+  --package <relDir>        Optional relative directory of owning package inside repo
+  --pr-title <text>         Optional PR title metadata
+  --pr-body <text>          Optional PR description metadata
+  --confirm <n>             Additional confirmation runs per revision (default: 2)
+  --clean-install           Force frozen dependency install instead of fast node_modules linking
+  --timeout-ms <ms>         Hard outer process timeout per run in ms (default: 30000)
+  --fail-on-catch           Exit with code 2 when surfacedCatches.length > 0
 `;
 
 function formatContextSummary(bundle: DiffContextBundle): string {
@@ -112,13 +146,33 @@ function formatRubFakeSummary(verdict: RubFakeVerdict): string {
   return `${lines.join('\n')}\n`;
 }
 
+function formatPrReportSummary(report: PrVerificationReport): string {
+  const f = report.telemetry.funnel;
+  const lines = [
+    `PrVerificationReport (${report.baseSha.slice(0, 7)}..${report.headSha.slice(0, 7)})`,
+    `  Funnel    : generated=${f.generated} (repaired=${f.repairedOnBase}) -> weakCatches=${f.verifiedWeakCatches} -> survivedRubFake=${f.survivedRubFake} -> assessed=${f.assessed} -> surfaced=${f.surfaced}`,
+    `  Telemetry : duration=${report.telemetry.totalDurationMs}ms, tokens=${report.telemetry.inputTokens}in/${report.telemetry.outputTokens}out`,
+    `  Surfaced  : ${report.surfacedCatches.length}`,
+  ];
+  for (const catchItem of report.surfacedCatches) {
+    lines.push(
+      `    - [${catchItem.candidateId}] score=${catchItem.finalScore.toFixed(2)} label=${catchItem.majorityLabel} rubfake=${catchItem.rubFakeAction}(${catchItem.rubFakePriorScore.toFixed(2)})`,
+    );
+  }
+  return `${lines.join('\n')}\n`;
+}
+
 async function writeOutFile(outPath: string, payload: unknown): Promise<void> {
   const abs = path.resolve(outPath);
   await fs.mkdir(path.dirname(abs), { recursive: true });
   await fs.writeFile(abs, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
 }
 
-export async function runCli(argv: readonly string[], io: CliIo = DEFAULT_IO): Promise<number> {
+export async function runCli(
+  argv: readonly string[],
+  io: CliIo = DEFAULT_IO,
+  deps: CliDeps = {},
+): Promise<number> {
   const [command, ...rest] = argv;
 
   if (!command || command === '-h' || command === '--help') {
@@ -127,6 +181,172 @@ export async function runCli(argv: readonly string[], io: CliIo = DEFAULT_IO): P
   }
 
   try {
+    if (command === 'run') {
+      const { values } = parseArgs({
+        args: rest,
+        strict: true,
+        options: {
+          repo: { type: 'string', default: '.' },
+          base: { type: 'string' },
+          head: { type: 'string' },
+          package: { type: 'string' },
+          'pr-title': { type: 'string' },
+          'pr-body': { type: 'string' },
+          'generator-model': { type: 'string' },
+          judge: { type: 'string', multiple: true },
+          strategy: { type: 'string', default: 'both' },
+          'max-candidates': { type: 'string', default: '6' },
+          'max-base-repairs': { type: 'string', default: '1' },
+          'max-surfaced': { type: 'string', default: '3' },
+          'surface-threshold': { type: 'string', default: '0.7' },
+          'rubfake-weight': { type: 'string', default: '0.25' },
+          confirm: { type: 'string', default: '2' },
+          'clean-install': { type: 'boolean', default: false },
+          'timeout-ms': { type: 'string', default: '30000' },
+          'fail-on-catch': { type: 'boolean', default: false },
+          out: { type: 'string' },
+          json: { type: 'boolean', default: false },
+          help: { type: 'boolean', short: 'h', default: false },
+        },
+      });
+
+      if (values.help) {
+        io.stdout(HELP_TEXT);
+        return 0;
+      }
+      if (!values.base || !values.head) {
+        io.stderr('Error: --base and --head are required for run.\n');
+        return 1;
+      }
+
+      const strategyMode = values.strategy as GenerationStrategyMode;
+      if (
+        strategyMode !== 'dodgy-diff' &&
+        strategyMode !== 'intent-aware' &&
+        strategyMode !== 'both'
+      ) {
+        io.stderr(
+          `Error: invalid --strategy "${values.strategy}". Expected dodgy-diff, intent-aware, or both.\n`,
+        );
+        return 1;
+      }
+
+      const maxCandidates = Number.parseInt(values['max-candidates'], 10);
+      const maxBaseRepairAttempts = Number.parseInt(values['max-base-repairs'], 10);
+      const maxSurfacedPerPr = Number.parseInt(values['max-surfaced'], 10);
+      const confirmationRuns = Number.parseInt(values.confirm, 10);
+      const processTimeoutMs = Number.parseInt(values['timeout-ms'], 10);
+      const surfaceThreshold = Number.parseFloat(values['surface-threshold']);
+      const rubFakeWeight = Number.parseFloat(values['rubfake-weight']);
+
+      if (!Number.isInteger(maxCandidates) || maxCandidates < 1) {
+        io.stderr(`Error: invalid --max-candidates "${values['max-candidates']}".\n`);
+        return 1;
+      }
+      if (!Number.isInteger(maxBaseRepairAttempts) || maxBaseRepairAttempts < 0) {
+        io.stderr(`Error: invalid --max-base-repairs "${values['max-base-repairs']}".\n`);
+        return 1;
+      }
+      if (!Number.isInteger(maxSurfacedPerPr) || maxSurfacedPerPr < 0) {
+        io.stderr(`Error: invalid --max-surfaced "${values['max-surfaced']}".\n`);
+        return 1;
+      }
+      if (!Number.isInteger(confirmationRuns) || confirmationRuns < 0) {
+        io.stderr(`Error: invalid --confirm "${values.confirm}".\n`);
+        return 1;
+      }
+      if (!Number.isInteger(processTimeoutMs) || processTimeoutMs < 1000) {
+        io.stderr(`Error: invalid --timeout-ms "${values['timeout-ms']}".\n`);
+        return 1;
+      }
+      if (!Number.isFinite(surfaceThreshold) || surfaceThreshold < 0 || surfaceThreshold > 1) {
+        io.stderr(`Error: invalid --surface-threshold "${values['surface-threshold']}".\n`);
+        return 1;
+      }
+      if (!Number.isFinite(rubFakeWeight) || rubFakeWeight < 0 || rubFakeWeight > 1) {
+        io.stderr(`Error: invalid --rubfake-weight "${values['rubfake-weight']}".\n`);
+        return 1;
+      }
+
+      let generatorClient = deps.generatorClient;
+      let generatorModel = deps.generatorModel;
+      let resolvedGenSpec: ReturnType<typeof createLlmClientFromSpec> | undefined;
+      if (!generatorClient) {
+        if (!values['generator-model']) {
+          io.stderr(
+            'Error: --generator-model <provider:model> is required for run (e.g. openai:gpt-5).\n',
+          );
+          return 1;
+        }
+        resolvedGenSpec = createLlmClientFromSpec(values['generator-model'], deps.env);
+        generatorClient = resolvedGenSpec.client;
+        generatorModel = resolvedGenSpec.model;
+      }
+
+      let judges: readonly JudgeSpec[];
+      if (deps.judges !== undefined) {
+        judges = deps.judges;
+      } else {
+        const rawJudgeSpecs = values.judge ?? [];
+        if (rawJudgeSpecs.length === 1 && rawJudgeSpecs[0]?.toLowerCase() === 'none') {
+          judges = [];
+        } else if (rawJudgeSpecs.length > 0) {
+          judges = rawJudgeSpecs.map((spec) => {
+            const r = createLlmClientFromSpec(spec, deps.env);
+            return { judgeId: r.judgeId, client: r.client, model: r.model };
+          });
+        } else if (resolvedGenSpec) {
+          judges = [
+            {
+              judgeId: resolvedGenSpec.judgeId,
+              client: resolvedGenSpec.client,
+              model: resolvedGenSpec.model,
+            },
+          ];
+        } else {
+          judges = [];
+        }
+      }
+
+      const report = await runPrVerificationPipeline({
+        repoRoot: path.resolve(values.repo),
+        baseRef: values.base,
+        headRef: values.head,
+        ...(values.package !== undefined ? { packageRelativeDir: values.package } : {}),
+        ...(values['pr-title'] !== undefined ? { prTitle: values['pr-title'] } : {}),
+        ...(values['pr-body'] !== undefined ? { prBody: values['pr-body'] } : {}),
+        strategyMode,
+        maxCandidates,
+        maxBaseRepairAttempts,
+        confirmationRuns,
+        cleanInstall: values['clean-install'],
+        processTimeoutMs,
+        generatorClient,
+        ...(generatorModel !== undefined ? { generatorModel } : {}),
+        judges,
+        assessorConfig: {
+          maxSurfacedPerPr,
+          surfaceThreshold,
+          rubFakeWeight,
+        },
+      });
+
+      if (values.out) {
+        await writeOutFile(values.out, report);
+      }
+
+      if (values.json) {
+        io.stdout(`${JSON.stringify(report, null, 2)}\n`);
+      } else {
+        io.stdout(formatPrReportSummary(report));
+      }
+
+      if (values['fail-on-catch'] && report.surfacedCatches.length > 0) {
+        return 2;
+      }
+      return 0;
+    }
+
     if (command === 'extract-context') {
       const { values } = parseArgs({
         args: rest,
