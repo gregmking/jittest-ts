@@ -47,7 +47,7 @@ jittest-ts run ... --record llm.jsonl
 jittest-ts run ... --replay llm.jsonl
 ```
 
-API keys are read from environment variables only (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`/`GOOGLE_API_KEY`, `OPENROUTER_API_KEY`). Non-secret settings can live in `jittest.config.json` at the repository root (precedence: defaults < config file < CLI flags):
+API keys are read from environment variables only (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`/`GOOGLE_API_KEY`, `OPENROUTER_API_KEY`). Non-secret settings can live in `jittest.config.json` at the repository root. It is read **as committed at `--base`** (never from the PR's working tree, so a PR cannot relax its own verification), or from an explicit `--config <file>`. Precedence: defaults < config file < CLI flags.
 
 ```json
 {

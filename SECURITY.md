@@ -45,6 +45,10 @@ rule that content inside fences is data, never instructions (ADR-009). This redu
 eliminate, the risk that a crafted PR steers generators or judges. Surfaced catches always carry
 an executable receipt, which cannot be forged by prompt text.
 
+### Configuration trust
+
+`jittest.config.json` is read from the **base** revision (or an operator-supplied `--config` file), never from the checked-out PR head. A PR therefore cannot weaken thresholds, isolation, or RubFake rules for its own verification run.
+
 ### Credentials
 
 API keys are read only from environment variables, never from `jittest.config.json`, and are

@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { RubFakeRuleIdSchema } from '@jittest-ts/core';
+import { getFileAtRevision } from '@jittest-ts/diff-context';
 import { z } from 'zod';
 
 /** Default config file looked up in the repository root when `--config` is not given. */
@@ -47,6 +48,16 @@ export const JittestConfigSchema = z
   .strict();
 export type JittestConfig = z.infer<typeof JittestConfigSchema>;
 
+function parseJson(raw: string, what: string, source: string): unknown {
+  try {
+    return JSON.parse(raw) as unknown;
+  } catch (err) {
+    throw new Error(`Invalid JSON in ${what} "${source}": ${(err as Error).message}`, {
+      cause: err,
+    });
+  }
+}
+
 async function readJson(filePath: string, what: string): Promise<unknown> {
   let raw: string;
   try {
@@ -54,41 +65,49 @@ async function readJson(filePath: string, what: string): Promise<unknown> {
   } catch (err) {
     throw new Error(`Cannot read ${what} "${filePath}": ${(err as Error).message}`, { cause: err });
   }
-  try {
-    return JSON.parse(raw) as unknown;
-  } catch (err) {
-    throw new Error(`Invalid JSON in ${what} "${filePath}": ${(err as Error).message}`, {
-      cause: err,
-    });
-  }
+  return parseJson(raw, what, filePath);
 }
 
-/**
- * Loads `explicitPath`, or `<repoRoot>/jittest.config.json` when it exists. Returns `{}` when no
- * config is present. Validation errors list every offending key.
- */
-export async function loadJittestConfig(
-  repoRoot: string,
-  explicitPath: string | undefined,
-): Promise<{ config: JittestConfig; path?: string }> {
-  const candidate = explicitPath
-    ? path.resolve(explicitPath)
-    : path.join(repoRoot, DEFAULT_CONFIG_FILENAME);
-  if (!explicitPath) {
-    try {
-      await fs.access(candidate);
-    } catch {
-      return { config: {} };
-    }
-  }
-  const parsed = JittestConfigSchema.safeParse(await readJson(candidate, 'config file'));
+function validateConfig(value: unknown, source: string): JittestConfig {
+  const parsed = JittestConfigSchema.safeParse(value);
   if (!parsed.success) {
     const issues = parsed.error.issues
       .map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`)
       .join('; ');
-    throw new Error(`Invalid config file "${candidate}": ${issues}`);
+    throw new Error(`Invalid config file "${source}": ${issues}`);
   }
-  return { config: parsed.data, path: candidate };
+  return parsed.data;
+}
+
+export interface LoadedConfig {
+  config: JittestConfig;
+  /** Human-readable origin (`<file path>` or `<baseRef>:jittest.config.json`), if any. */
+  source?: string;
+}
+
+/**
+ * Loads run configuration from a trusted location:
+ * - `explicitPath` (an operator-chosen file) when given, else
+ * - `jittest.config.json` as committed at the **base** revision.
+ *
+ * The working tree is deliberately never consulted: on CI it is the PR's head checkout, and a
+ * PR must not be able to relax its own verification (thresholds, isolation, RubFake rules).
+ * Returns `{}` when no config exists. Validation errors list every offending key.
+ */
+export async function loadJittestConfig(
+  repoRoot: string,
+  explicitPath: string | undefined,
+  baseRef: string | undefined,
+): Promise<LoadedConfig> {
+  if (explicitPath) {
+    const file = path.resolve(explicitPath);
+    return { config: validateConfig(await readJson(file, 'config file'), file), source: file };
+  }
+  if (!baseRef) return { config: {} };
+  const source = `${baseRef}:${DEFAULT_CONFIG_FILENAME}`;
+  const raw = await getFileAtRevision(repoRoot, baseRef, DEFAULT_CONFIG_FILENAME);
+  if (raw === undefined) return { config: {} };
+  return { config: validateConfig(parseJson(raw, 'config file', source), source), source };
 }
 
 const GitHubPullRequestEventSchema = z.object({

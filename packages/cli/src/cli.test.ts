@@ -10,6 +10,7 @@ import {
   runCli,
   splitBudget,
 } from './index.js';
+import { runGit } from '@jittest-ts/platform';
 
 function capture() {
   const out = { stdout: '', stderr: '' };
@@ -52,14 +53,17 @@ describe('cli surface', () => {
 
   it('reports usage errors without stack traces', async () => {
     const c = capture();
-    expect(await runCli(['run', '--base', 'a', '--head', 'b', '--max-candidates', '0'], c.io)).toBe(
-      1,
-    );
+    expect(
+      await runCli(['run', '--base', 'HEAD', '--head', 'HEAD', '--max-candidates', '0'], c.io),
+    ).toBe(1);
     expect(c.out.stderr).toContain('invalid --max-candidates "0"');
 
     const r = capture();
     expect(
-      await runCli(['run', '--base', 'a', '--head', 'b', '--record', 'x', '--replay', 'y'], r.io),
+      await runCli(
+        ['run', '--base', 'HEAD', '--head', 'HEAD', '--record', 'x', '--replay', 'y'],
+        r.io,
+      ),
     ).toBe(1);
     expect(r.out.stderr).toContain('mutually exclusive');
   });
@@ -79,9 +83,15 @@ describe('cli surface', () => {
 });
 
 describe('config file and GitHub event inputs', () => {
-  it('loads jittest.config.json from the repo root and rejects unknown keys', async () => {
+  it('loads jittest.config.json from the base revision, never the PR working tree', async () => {
     const dir = await tempDir();
-    expect((await loadJittestConfig(dir, undefined)).config).toEqual({});
+    await runGit(dir, ['init', '-b', 'main']);
+    await runGit(dir, ['config', 'user.name', 'Test Author']);
+    await runGit(dir, ['config', 'user.email', 'test@example.com']);
+    await fs.writeFile(path.join(dir, 'README.md'), 'x');
+    await runGit(dir, ['add', '-A']);
+    await runGit(dir, ['commit', '-m', 'no config yet']);
+    expect((await loadJittestConfig(dir, undefined, 'HEAD')).config).toEqual({});
 
     await fs.writeFile(
       path.join(dir, 'jittest.config.json'),
@@ -91,13 +101,23 @@ describe('config file and GitHub event inputs', () => {
         rubfake: { disabledRules: ['RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT'] },
       }),
     );
-    const loaded = await loadJittestConfig(dir, undefined);
+    await runGit(dir, ['add', '-A']);
+    await runGit(dir, ['commit', '-m', 'trusted config']);
+
+    // A PR edits the config in its checkout to relax verification: it must be ignored.
+    await fs.writeFile(
+      path.join(dir, 'jittest.config.json'),
+      JSON.stringify({ maxCandidates: 1, strictFs: false, surfaceThreshold: 1 }),
+    );
+    const loaded = await loadJittestConfig(dir, undefined, 'HEAD');
     expect(loaded.config.maxCandidates).toBe(4);
-    expect(loaded.path).toBe(path.join(dir, 'jittest.config.json'));
+    expect(loaded.config.strictFs).toBe(true);
+    expect(loaded.source).toBe('HEAD:jittest.config.json');
+    expect((await loadJittestConfig(dir, undefined, undefined)).config).toEqual({});
 
     const bad = path.join(dir, 'bad.json');
     await fs.writeFile(bad, JSON.stringify({ maxCandidates: 0, apiKey: 'sk-secret' }));
-    await expect(loadJittestConfig(dir, bad)).rejects.toThrow(
+    await expect(loadJittestConfig(dir, bad, 'HEAD')).rejects.toThrow(
       /maxCandidates.*apiKey|Unrecognized key/s,
     );
   });

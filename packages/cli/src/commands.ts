@@ -222,7 +222,7 @@ const runCommand: CommandDefinition = {
   summary: 'Run the full 5-stage Catching JiTTests pipeline and emit a PrVerificationReport',
   usage:
     'jittest-ts run --repo <path> --base <ref> --head <ref> --generator-model <provider:model> [options]',
-  help: `  --config <file>           Config file (default: <repo>/jittest.config.json when present)
+  help: `  --config <file>           Config file (default: jittest.config.json committed at --base)
   --github-event <file>     Read PR title/body/base/head from a GitHub Actions event payload
   --pr-title <text>         PR title metadata
   --pr-body <text>          PR description metadata (or --pr-body-file <file>)
@@ -259,8 +259,8 @@ const runCommand: CommandDefinition = {
       'run',
     );
     const repoRoot = path.resolve(values.repo ?? '.');
-    const { config, path: configPath } = await loadJittestConfig(repoRoot, values.config);
-    if (configPath) ctx.io.stderr(`Using config ${configPath}\n`);
+    const { config, source: configSource } = await loadJittestConfig(repoRoot, values.config, base);
+    if (configSource) ctx.io.stderr(`Using config ${configSource}\n`);
 
     if (values.record && values.replay)
       throw new CliUsageError('--record and --replay are mutually exclusive.');
