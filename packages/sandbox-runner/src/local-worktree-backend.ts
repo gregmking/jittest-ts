@@ -40,9 +40,12 @@ import { generateVitestOverlayConfigSource } from './overlay-config.js';
 import {
   generateStructuredReporterSource,
   isStructuredVitestReport,
-  type StructuredVitestReport,
 } from './structured-reporter.js';
-import { classifyVitestExecution } from './vitest-classifier.js';
+import {
+  classifyVitestExecution,
+  isVitestJsonReport,
+  type PathRedaction,
+} from './vitest-classifier.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -247,6 +250,61 @@ interface RunOwnerRecord {
   repoRoot: string;
 }
 
+/** Run directories prepared (and not yet cleaned up) by this process. */
+const ACTIVE_RUN_DIRS = new Set<string>();
+
+async function readOwnerRecord(runDir: string): Promise<RunOwnerRecord | undefined> {
+  try {
+    const parsed = JSON.parse(await fs.readFile(path.join(runDir, OWNER_FILE), 'utf8')) as Partial<
+      Record<keyof RunOwnerRecord, unknown>
+    >;
+    if (
+      typeof parsed.pid === 'number' &&
+      typeof parsed.createdAt === 'number' &&
+      typeof parsed.repoRoot === 'string'
+    ) {
+      return { pid: parsed.pid, createdAt: parsed.createdAt, repoRoot: parsed.repoRoot };
+    }
+  } catch {
+    // Missing or malformed owner record
+  }
+  return undefined;
+}
+
+/**
+ * Adds realpath spellings of each redacted path (e.g. macOS `/var` -> `/private/var`), since
+ * Vite reports resolved paths in stack traces.
+ */
+export async function withRealpathVariants(
+  redactions: readonly PathRedaction[],
+): Promise<PathRedaction[]> {
+  const out: PathRedaction[] = [...redactions];
+  for (const r of redactions) {
+    try {
+      const real = await fs.realpath(r.path);
+      if (real !== r.path) out.push({ path: real, placeholder: r.placeholder });
+    } catch {
+      // Not a filesystem path (e.g. a file-name nonce) or already removed
+    }
+  }
+  return out;
+}
+
+const STRICT_FS_PROBE_ID = 'jittest-strict-fs-probe';
+const STRICT_FS_PROBE_CODE = [
+  "import fs from 'node:fs';",
+  "import { expect, it } from 'vitest';",
+  "it('cannot write outside the ephemeral directory', () => {",
+  '  let code: string | undefined;',
+  '  try {',
+  "    fs.writeFileSync(new URL('../.jittest-strict-fs-probe', import.meta.url), 'x');",
+  '  } catch (err) {',
+  '    code = (err as { code?: string }).code;',
+  '  }',
+  "  expect(code).toBe('ERR_ACCESS_DENIED');",
+  '});',
+].join('\n');
+
 function localState(prepared: PreparedRevisions): LocalWorktreeState {
   if (prepared.backendState.backend !== 'local-worktree') {
     throw new Error(
@@ -283,6 +341,7 @@ export class LocalWorktreeBackend implements SandboxBackend {
 
     await LocalWorktreeBackend.sweepStaleRuns(tempBase);
     await fs.mkdir(tempRunDir, { recursive: true });
+    ACTIVE_RUN_DIRS.add(path.resolve(tempRunDir));
     const owner: RunOwnerRecord = { pid: process.pid, createdAt: Date.now(), repoRoot };
     await fs.writeFile(path.join(tempRunDir, OWNER_FILE), JSON.stringify(owner), 'utf8');
 
@@ -359,12 +418,7 @@ export class LocalWorktreeBackend implements SandboxBackend {
       ]);
 
       const isolation: SandboxIsolation = { ...DEFAULT_SANDBOX_ISOLATION, ...req.isolation };
-      if (isolation.fsWrite === 'ephemeral-only') {
-        // Fail fast during prepare (not per run) when the runtime cannot enforce it.
-        await buildPermissionExecArgv([tempRunDir]);
-      }
-
-      return {
+      const prepared: PreparedRevisions = {
         runId,
         repoRoot,
         baseSha: req.baseSha,
@@ -380,6 +434,11 @@ export class LocalWorktreeBackend implements SandboxBackend {
         isolation,
         backendState: state,
       };
+
+      if (isolation.fsWrite === 'ephemeral-only') {
+        await this.verifyStrictFsEnforced(prepared, req.signal);
+      }
+      return prepared;
     } catch (err) {
       // Ensure partial worktrees are cleaned up if prepare fails midway
       await this.cleanupState(repoRoot, state, relPkg);
@@ -410,6 +469,7 @@ export class LocalWorktreeBackend implements SandboxBackend {
     const reporterAbsPath = path.join(ephemeralRoot, `${runStem}.reporter.mjs`);
     const overlayConfigAbsPath = path.join(ephemeralRoot, `${runStem}.vitest.overlay.mts`);
     const reportOutAbsPath = path.join(state.tempRunDir, `report-${revision}-${runStem}.json`);
+    const jsonReportOutAbsPath = path.join(state.tempRunDir, `vitest-${revision}-${runStem}.json`);
 
     const testTimeoutMs = req.testTimeoutMs ?? 10_000;
     const processTimeoutMs = req.processTimeoutMs ?? 30_000;
@@ -441,6 +501,7 @@ export class LocalWorktreeBackend implements SandboxBackend {
             networkGuardAbsPath,
             reporterAbsPath,
             reporterOutputAbsPath: reportOutAbsPath,
+            jsonReportOutputAbsPath: jsonReportOutAbsPath,
             packageRootAbsPath: pkgDir,
             worktreeRootAbsPath: worktreeDir,
             callerRepoRootAbsPath: req.prepared.repoRoot,
@@ -460,12 +521,13 @@ export class LocalWorktreeBackend implements SandboxBackend {
         runIndex: req.runIndex,
         candidateCode: req.candidateCode,
         candidateFileHint: `${EPHEMERAL_TEST_DIR}/${stableStem}.test.ts`,
-        pathRedactions: [
+        strictFs: isolation.fsWrite === 'ephemeral-only',
+        pathRedactions: await withRealpathVariants([
           { path: worktreeDir, placeholder: '<worktree>' },
           { path: state.tempRunDir, placeholder: '<run>' },
           { path: req.prepared.repoRoot, placeholder: '<repo>' },
           { path: runStem, placeholder: stableStem },
-        ],
+        ]),
       };
 
       const vitestEntrypoint = await resolveVitestEntrypoint(pkgDir, worktreeDir);
@@ -504,13 +566,15 @@ export class LocalWorktreeBackend implements SandboxBackend {
       );
       if (spawnRes.aborted) throwIfAborted(req.signal);
 
-      let structured: StructuredVitestReport | null = null;
-      try {
-        const parsed: unknown = JSON.parse(await fs.readFile(reportOutAbsPath, 'utf8'));
-        structured = isStructuredVitestReport(parsed) ? parsed : null;
-      } catch {
-        structured = null;
-      }
+      const readJson = async (file: string): Promise<unknown> => {
+        try {
+          return JSON.parse(await fs.readFile(file, 'utf8')) as unknown;
+        } catch {
+          return undefined;
+        }
+      };
+      const structuredRaw = await readJson(reportOutAbsPath);
+      const jsonRaw = await readJson(jsonReportOutAbsPath);
 
       return classifyVitestExecution({
         ...baseClassification,
@@ -519,8 +583,9 @@ export class LocalWorktreeBackend implements SandboxBackend {
         durationMs: spawnRes.durationMs,
         stdout: spawnRes.stdout,
         stderr: spawnRes.stderr,
-        report: null,
-        structured,
+        // Built-in JSON report is the fallback when the structured reporter produced nothing.
+        report: isVitestJsonReport(jsonRaw) ? jsonRaw : null,
+        structured: isStructuredVitestReport(structuredRaw) ? structuredRaw : null,
       });
     } finally {
       await Promise.all(
@@ -530,9 +595,37 @@ export class LocalWorktreeBackend implements SandboxBackend {
           reporterAbsPath,
           overlayConfigAbsPath,
           reportOutAbsPath,
+          jsonReportOutAbsPath,
         ].map((p) => fs.rm(p, { force: true }).catch(() => undefined)),
       );
       await fs.rm(runTmpDir, { recursive: true, force: true }).catch(() => undefined);
+    }
+  }
+
+  /**
+   * Fails closed unless the target's Vitest actually applies the permission flags to its test
+   * workers: a probe candidate must observe `ERR_ACCESS_DENIED` when writing outside its
+   * ephemeral directory. Different Vitest majors read worker flags from different config keys,
+   * so trusting the overlay alone could silently run candidates unrestricted.
+   */
+  private async verifyStrictFsEnforced(
+    prepared: PreparedRevisions,
+    signal: AbortSignal | undefined,
+  ): Promise<void> {
+    await buildPermissionExecArgv([localState(prepared).tempRunDir]);
+    const probe = await this.runCandidate({
+      prepared,
+      revision: 'base',
+      candidateId: STRICT_FS_PROBE_ID,
+      candidateCode: STRICT_FS_PROBE_CODE,
+      runIndex: 1,
+      ...(signal !== undefined ? { signal } : {}),
+    });
+    if (probe.outcome !== 'PASS') {
+      const detail = probe.errors[0]?.message ?? probe.stderrExcerpt.slice(0, 300);
+      throw new Error(
+        `Strict filesystem isolation could not be verified with this repository's Vitest (probe outcome ${probe.outcome}: ${detail}). Run without --strict-fs or use a Vitest version that honors worker execArgv.`,
+      );
     }
   }
 
@@ -561,11 +654,14 @@ export class LocalWorktreeBackend implements SandboxBackend {
 
     await runGit(repoRoot, ['worktree', 'prune']).catch(() => undefined);
     await fs.rm(state.tempRunDir, { recursive: true, force: true }).catch(() => undefined);
+    ACTIVE_RUN_DIRS.delete(path.resolve(state.tempRunDir));
   }
 
   /**
    * Removes run directories (and their git worktree registrations) left behind by crashed or
-   * interrupted processes: the owning PID is gone and the run is older than a safety margin.
+   * interrupted processes. Only directories carrying a valid jittest `owner.json` are ever
+   * touched, and only when the run is older than a safety margin and is not live: its owning
+   * process is gone, or (on PID reuse by this process) it is not one of this process's runs.
    */
   static async sweepStaleRuns(tempBase: string, now = Date.now()): Promise<string[]> {
     let entries: string[];
@@ -578,28 +674,26 @@ export class LocalWorktreeBackend implements SandboxBackend {
     for (const entry of entries) {
       if (!entry.startsWith('run-')) continue;
       const runDir = path.join(tempBase, entry);
-      let owner: RunOwnerRecord | undefined;
-      try {
-        owner = JSON.parse(
-          await fs.readFile(path.join(runDir, OWNER_FILE), 'utf8'),
-        ) as RunOwnerRecord;
-      } catch {
-        owner = undefined;
-      }
-      const createdAt = owner?.createdAt ?? (await fs.stat(runDir).catch(() => undefined))?.mtimeMs;
-      if (createdAt === undefined || now - createdAt < STALE_RUN_MIN_AGE_MS) continue;
-      if (owner && owner.pid !== process.pid && isProcessAlive(owner.pid)) continue;
+      const owner = await readOwnerRecord(runDir);
+      if (!owner) continue; // Not created by jittest-ts (or unreadable): never delete.
+      if (now - owner.createdAt < STALE_RUN_MIN_AGE_MS) continue;
+      const live =
+        owner.pid === process.pid
+          ? ACTIVE_RUN_DIRS.has(path.resolve(runDir))
+          : isProcessAlive(owner.pid);
+      if (live) continue;
 
+      const repoExists = await pathExists(owner.repoRoot);
       for (const side of ['base', 'head']) {
         const wt = path.join(runDir, side);
         await unlinkIfSymlink(path.join(wt, 'node_modules'));
-        if (owner && (await pathExists(owner.repoRoot))) {
+        if (repoExists) {
           await runGit(owner.repoRoot, ['worktree', 'remove', '--force', wt]).catch(
             () => undefined,
           );
         }
       }
-      if (owner && (await pathExists(owner.repoRoot))) {
+      if (repoExists) {
         await runGit(owner.repoRoot, ['worktree', 'prune']).catch(() => undefined);
       }
       await fs.rm(runDir, { recursive: true, force: true }).catch(() => undefined);

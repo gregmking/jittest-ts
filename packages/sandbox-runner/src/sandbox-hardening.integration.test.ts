@@ -228,7 +228,18 @@ describe('LocalWorktreeBackend.sweepStaleRuns', () => {
       const stale = path.join(tempBase, 'run-1-stale');
       const fresh = path.join(tempBase, 'run-2-fresh');
       const unrelated = path.join(tempBase, 'keep-me');
-      for (const dir of [stale, fresh, unrelated]) await fs.mkdir(dir, { recursive: true });
+      const unowned = path.join(tempBase, 'run-3-not-ours');
+      const reusedPid = path.join(tempBase, 'run-4-reused-pid');
+      for (const dir of [stale, fresh, unrelated, unowned, reusedPid]) {
+        await fs.mkdir(dir, { recursive: true });
+      }
+      // Old, but has no owner.json: never deleted (may not belong to jittest-ts).
+      await fs.utimes(unowned, new Date(0), new Date(0));
+      // Owned by this PID but not an active run of this process (PID reuse): stale.
+      await fs.writeFile(
+        path.join(reusedPid, 'owner.json'),
+        JSON.stringify({ pid: process.pid, createdAt: 0, repoRoot: path.join(tempBase, 'gone') }),
+      );
       const deadPid = 2_147_483_000;
       await fs.writeFile(
         path.join(stale, 'owner.json'),
@@ -240,10 +251,41 @@ describe('LocalWorktreeBackend.sweepStaleRuns', () => {
       );
 
       const removed = await LocalWorktreeBackend.sweepStaleRuns(tempBase);
-      expect(removed).toEqual([stale]);
-      expect((await fs.readdir(tempBase)).sort()).toEqual(['keep-me', 'run-2-fresh']);
+      expect(removed.sort()).toEqual([stale, reusedPid].sort());
+      expect((await fs.readdir(tempBase)).sort()).toEqual([
+        'keep-me',
+        'run-2-fresh',
+        'run-3-not-ours',
+      ]);
     } finally {
       await fs.rm(tempBase, { recursive: true, force: true });
     }
   });
+
+  it('never sweeps a live session owned by this process, however old', async () => {
+    const tempBase = await fs.mkdtemp(path.join(os.tmpdir(), 'jittest-sweep-live-'));
+    const fixture = await createFixtureRepo(
+      "import { defineConfig } from 'vitest/config';\nexport default defineConfig({});\n",
+    );
+    const backend = new LocalWorktreeBackend();
+    try {
+      const prepared = await backend.prepare({
+        repoRoot: fixture.repoDir,
+        baseSha: fixture.baseSha,
+        headSha: fixture.headSha,
+        packageRelativeDir: '',
+        tempBaseDir: tempBase,
+      });
+      const runDir = path.join(tempBase, prepared.runId);
+      const ownerFile = path.join(runDir, 'owner.json');
+      const owner = JSON.parse(await fs.readFile(ownerFile, 'utf8')) as Record<string, unknown>;
+      await fs.writeFile(ownerFile, JSON.stringify({ ...owner, createdAt: 0 }));
+
+      expect(await LocalWorktreeBackend.sweepStaleRuns(tempBase)).toEqual([]);
+      await backend.cleanup(prepared);
+    } finally {
+      await removeFixtureRepo(fixture.repoDir);
+      await fs.rm(tempBase, { recursive: true, force: true });
+    }
+  }, 60_000);
 });

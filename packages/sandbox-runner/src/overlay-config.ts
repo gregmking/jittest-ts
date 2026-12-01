@@ -13,6 +13,8 @@ export interface GenerateOverlayConfigInput {
   reporterAbsPath: string;
   /** Absolute path the structured reporter writes its JSON report to. */
   reporterOutputAbsPath: string;
+  /** Absolute path Vitest's built-in JSON reporter writes to (fallback when structured data is missing). */
+  jsonReportOutputAbsPath: string;
   /** Absolute path to the owning package directory inside the worktree. */
   packageRootAbsPath: string;
   /** Absolute path to the worktree root. */
@@ -59,6 +61,7 @@ const CANDIDATE = ${json(candidate)};
 const GUARD = ${json(guard)};
 const REPORTER = ${json(reporter)};
 const REPORT_OUT = ${json(reportOut)};
+const JSON_REPORT_OUT = ${json(toPosix(input.jsonReportOutputAbsPath))};
 const WORKER_EXEC_ARGV = ${json(input.workerExecArgv ?? [])};
 
 function isWithin(parent, child) {
@@ -115,6 +118,10 @@ export default defineConfig(async (configEnv) => {
 
   const test = merged.test ?? {};
   const forks = test.poolOptions?.forks ?? {};
+  const withWorkerArgs = (existing) => [
+    ...(Array.isArray(existing) ? existing : []),
+    ...WORKER_EXEC_ARGV,
+  ];
   // Overlay settings must strictly win over anything the target config declares.
   merged.test = {
     ...test,
@@ -134,14 +141,15 @@ export default defineConfig(async (configEnv) => {
     coverage: { ...(test.coverage ?? {}), enabled: false },
     typecheck: { ...(test.typecheck ?? {}), enabled: false },
     sequence: { ...(test.sequence ?? {}), shuffle: false, concurrent: false },
-    reporters: [[REPORTER, { outputFile: REPORT_OUT }]],
-    outputFile: undefined,
+    // Structured reporter first; Vitest's JSON reporter is kept as a fallback data source.
+    reporters: [[REPORTER, { outputFile: REPORT_OUT }], 'json'],
+    outputFile: { json: JSON_REPORT_OUT },
+    // Worker Node flags are set in both the Vitest <= 3 location (poolOptions.forks) and the
+    // top-level location used by newer majors; enforcement is verified by a probe at prepare().
+    execArgv: withWorkerArgs(test.execArgv),
     poolOptions: {
       ...(test.poolOptions ?? {}),
-      forks: {
-        ...forks,
-        execArgv: [...(Array.isArray(forks.execArgv) ? forks.execArgv : []), ...WORKER_EXEC_ARGV],
-      },
+      forks: { ...forks, execArgv: withWorkerArgs(forks.execArgv) },
     },
   };
   return merged;

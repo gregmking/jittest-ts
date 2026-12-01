@@ -7,6 +7,7 @@ export {
   LocalWorktreeBackend,
   buildPermissionExecArgv,
   shouldUseFastNodeModulesLink,
+  withRealpathVariants,
   type FastLinkDecisionInput,
 } from './local-worktree-backend.js';
 export {
@@ -25,6 +26,7 @@ export {
   classifyStructuredError,
   classifyVitestExecution,
   createPathRedactor,
+  isVitestJsonReport,
   findTopUserFrame,
   parseStackFrames,
   type ClassifyVitestExecutionInput,

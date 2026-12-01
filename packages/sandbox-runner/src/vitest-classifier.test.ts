@@ -1,12 +1,19 @@
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { SANDBOX_NET_BLOCKED_CODE } from '@jittest-ts/core';
 import {
   buildSanitizedEnv,
   classifyStructuredError,
   classifyVitestExecution,
+  createPathRedactor,
   generateNetworkGuardSetupSource,
   generateStructuredReporterSource,
   generateVitestOverlayConfigSource,
+  isStructuredVitestReport,
+  withRealpathVariants,
   findTopUserFrame,
   parseStackFrames,
   shouldUseFastNodeModulesLink,
@@ -288,7 +295,8 @@ describe('structured reporter classification', () => {
 
   it('maps permission-model denials and suite errors appropriately', () => {
     expect(
-      classifyStructuredError({ name: 'Error', code: 'ERR_ACCESS_DENIED' }).classification,
+      classifyStructuredError({ name: 'Error', code: 'ERR_ACCESS_DENIED' }, undefined, true)
+        .classification,
     ).toBe('SANDBOX_VIOLATION');
     const receipt = classifyVitestExecution({
       ...base,
@@ -326,6 +334,7 @@ describe('generated sandbox sources', () => {
       networkGuardAbsPath: '/w/pkg/__ephemeral_catch__/c.guard.mjs',
       reporterAbsPath: '/w/pkg/__ephemeral_catch__/c.reporter.mjs',
       reporterOutputAbsPath: '/w/run/report.json',
+      jsonReportOutputAbsPath: '/w/run/vitest.json',
       packageRootAbsPath: '/w/pkg',
       worktreeRootAbsPath: '/w',
       callerRepoRootAbsPath: '/repo',
@@ -339,6 +348,8 @@ describe('generated sandbox sources', () => {
       'shuffle: false',
       'projects: undefined',
       'reporters: [[REPORTER',
+      "'json'",
+      'execArgv: withWorkerArgs(test.execArgv)',
       '"--permission"',
     ]) {
       expect(src).toContain(fragment);
@@ -351,5 +362,110 @@ describe('generated sandbox sources', () => {
     expect(src).toContain('guardResolver(dns, name)');
     expect(src).toContain('dgram.Socket.prototype.send');
     expect(generateStructuredReporterSource()).toContain('onFinished(files = [], errors = [])');
+  });
+});
+
+describe('review fixes: access-denied gating, reporter API, realpath redaction', () => {
+  it('treats ERR_ACCESS_DENIED from the SUT as ordinary failure when strict-fs is off', () => {
+    const sutAuthError = {
+      name: 'Error',
+      message: 'ERR_ACCESS_DENIED: user lacks role admin',
+      code: 'ERR_ACCESS_DENIED',
+      stack:
+        'Error: ERR_ACCESS_DENIED: user lacks role admin\n    at authorize (/w/head/src/auth.ts:9:11)\n    at /w/head/__ephemeral_catch__/c-r1.test.ts:4:5',
+    };
+    expect(classifyStructuredError(sutAuthError).classification).toBe('SUT_RUNTIME_CRASH');
+    expect(classifyStructuredError(sutAuthError, undefined, true).classification).toBe(
+      'SANDBOX_VIOLATION',
+    );
+
+    const receipt = classifyVitestExecution({
+      revision: 'head',
+      sha: 'bbbb',
+      runIndex: 1,
+      exitCode: 1,
+      timedOut: false,
+      durationMs: 5,
+      stdout: 'log: ERR_ACCESS_DENIED for guest',
+      stderr: '',
+      report: null,
+      candidateCode: 'expect(1)',
+      structured: {
+        version: 1,
+        suiteErrors: [],
+        unhandledErrors: [],
+        tests: [{ fullName: 'denies guests', state: 'fail', errors: [sutAuthError] }],
+      },
+    });
+    expect(receipt.outcome).toBe('SUT_RUNTIME_CRASH');
+  });
+
+  it('structured reporter supports the onTestRunEnd API (TestModule/TestCase)', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'jt-reporter-'));
+    try {
+      const reporterFile = path.join(dir, 'reporter.mjs');
+      const outFile = path.join(dir, 'out.json');
+      await fs.writeFile(reporterFile, generateStructuredReporterSource());
+      const mod = (await import(pathToFileURL(reporterFile).href)) as {
+        default: new (o: { outputFile: string }) => {
+          onTestRunEnd(modules: unknown[], errors: unknown[]): void;
+        };
+      };
+      const reporter = new mod.default({ outputFile: outFile });
+      const testCase = {
+        fullName: 'suite > fails',
+        result: () => ({
+          state: 'failed',
+          errors: [
+            { name: 'AssertionError', message: 'x', actual: 1, expected: 2, showDiff: true },
+          ],
+        }),
+      };
+      reporter.onTestRunEnd(
+        [
+          {
+            errors: () => [{ name: 'Error', message: 'hook failed' }],
+            children: { allTests: () => [testCase], allSuites: () => [] },
+          },
+        ],
+        [],
+      );
+      const written = JSON.parse(await fs.readFile(outFile, 'utf8')) as Record<string, unknown>;
+      expect(isStructuredVitestReport(written)).toBe(true);
+      expect(written).toMatchObject({
+        tests: [
+          {
+            fullName: 'suite > fails',
+            state: 'fail',
+            errors: [{ name: 'AssertionError', actual: '1', expected: '2', showDiff: true }],
+          },
+        ],
+        suiteErrors: [{ message: 'hook failed' }],
+      });
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('adds realpath spellings of redacted paths', async () => {
+    const dir = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'jt-realpath-')));
+    try {
+      const target = path.join(dir, 'target');
+      const link = path.join(dir, 'link');
+      await fs.mkdir(target);
+      await fs.symlink(target, link, process.platform === 'win32' ? 'junction' : 'dir');
+      const out = await withRealpathVariants([
+        { path: link, placeholder: '<worktree>' },
+        { path: 'nonce-abc', placeholder: 'stable' },
+      ]);
+      expect(out).toContainEqual({ path: target, placeholder: '<worktree>' });
+      expect(out).toHaveLength(3);
+      const scrub = createPathRedactor(out);
+      expect(scrub(`at ${target.replaceAll('\\', '/')}/src/a.ts:1:1`)).toBe(
+        'at <worktree>/src/a.ts:1:1',
+      );
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
   });
 });

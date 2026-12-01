@@ -61,8 +61,14 @@ function extractErrorNameAndMessage(raw: string): { name: string; message: strin
   return { name: 'Error', message: firstLine };
 }
 
-function isSandboxViolationText(text: string): boolean {
-  return text.includes(SANDBOX_NET_BLOCKED_CODE) || text.includes(NODE_ACCESS_DENIED_CODE);
+/**
+ * Sandbox-violation markers in raw text. `ERR_ACCESS_DENIED` only counts while strict filesystem
+ * isolation is active; otherwise it is ordinary SUT behavior (e.g. an auth library error code).
+ */
+function isSandboxViolationText(text: string, strictFs: boolean): boolean {
+  return (
+    text.includes(SANDBOX_NET_BLOCKED_CODE) || (strictFs && text.includes(NODE_ACCESS_DENIED_CODE))
+  );
 }
 
 /**
@@ -112,6 +118,7 @@ function finalizeError(
 export function classifyStructuredError(
   err: StructuredTestError,
   candidateFileHint?: string,
+  strictFs = false,
 ): ClassifiedError {
   const message = err.message ?? '';
   const stack = err.stack ?? (message ? `${err.name ?? 'Error'}: ${message}` : '');
@@ -123,9 +130,9 @@ export function classifyStructuredError(
 
   if (
     err.code === SANDBOX_NET_BLOCKED_CODE ||
-    err.code === NODE_ACCESS_DENIED_CODE ||
+    (strictFs && err.code === NODE_ACCESS_DENIED_CODE) ||
     name === 'SandboxNetworkBlockedError' ||
-    isSandboxViolationText(message)
+    isSandboxViolationText(message, strictFs)
   ) {
     return finalizeError(name, message, 'SANDBOX_VIOLATION', extras, stack);
   }
@@ -141,9 +148,13 @@ export function classifyStructuredError(
 }
 
 /** Fallback classification of a flattened `failureMessages` string (no structured data). */
-function classifyFailureMessage(rawMessage: string, candidateFileHint?: string): ClassifiedError {
+function classifyFailureMessage(
+  rawMessage: string,
+  candidateFileHint: string | undefined,
+  strictFs: boolean,
+): ClassifiedError {
   const { name, message } = extractErrorNameAndMessage(rawMessage);
-  if (isSandboxViolationText(rawMessage) || name === 'SandboxNetworkBlockedError') {
+  if (isSandboxViolationText(rawMessage, strictFs) || name === 'SandboxNetworkBlockedError') {
     return finalizeError(name, message, 'SANDBOX_VIOLATION', {}, rawMessage);
   }
   const topUserFrame = findTopUserFrame(rawMessage, candidateFileHint);
@@ -155,8 +166,8 @@ function classifyFailureMessage(rawMessage: string, candidateFileHint?: string):
   return finalizeError(name, message, classification, frameExtra, rawMessage);
 }
 
-function suiteLevelError(text: string): ClassifiedError {
-  const sandbox = isSandboxViolationText(text);
+function suiteLevelError(text: string, strictFs: boolean): ClassifiedError {
+  const sandbox = isSandboxViolationText(text, strictFs);
   return finalizeError(
     sandbox ? 'SandboxNetworkBlockedError' : 'CollectionOrSetupError',
     text,
@@ -184,6 +195,8 @@ export interface ClassifyVitestExecutionInput {
   candidateFileHint?: string;
   /** Run-specific absolute paths to replace with stable placeholders before classification. */
   pathRedactions?: readonly PathRedaction[];
+  /** True when strict filesystem isolation was active (enables `ERR_ACCESS_DENIED` detection). */
+  strictFs?: boolean;
 }
 
 export interface PathRedaction {
@@ -265,10 +278,11 @@ interface CollectedFailures {
 function collectFromStructured(
   structured: StructuredVitestReport,
   hint: string | undefined,
+  strictFs: boolean,
 ): CollectedFailures {
   const errors: ClassifiedError[] = [];
   for (const e of structured.suiteErrors) {
-    const classified = classifyStructuredError(e, hint);
+    const classified = classifyStructuredError(e, hint, strictFs);
     errors.push(
       classified.classification === 'SANDBOX_VIOLATION'
         ? classified
@@ -276,7 +290,7 @@ function collectFromStructured(
     );
   }
   for (const e of structured.unhandledErrors) {
-    errors.push(classifyStructuredError(e, hint));
+    errors.push(classifyStructuredError(e, hint, strictFs));
   }
   for (const t of structured.tests) {
     if (t.state !== 'fail') continue;
@@ -292,7 +306,7 @@ function collectFromStructured(
       );
       continue;
     }
-    for (const e of t.errors) errors.push(classifyStructuredError(e, hint));
+    for (const e of t.errors) errors.push(classifyStructuredError(e, hint, strictFs));
   }
   return {
     numTotalTests: structured.tests.length,
@@ -306,7 +320,11 @@ function collectFromStructured(
   };
 }
 
-function collectFromJson(report: VitestJsonReport, hint: string | undefined): CollectedFailures {
+function collectFromJson(
+  report: VitestJsonReport,
+  hint: string | undefined,
+  strictFs: boolean,
+): CollectedFailures {
   const errors: ClassifiedError[] = [];
   let hasSuiteLevelError = false;
   let firstSuiteMessage: string | undefined;
@@ -317,7 +335,10 @@ function collectFromJson(report: VitestJsonReport, hint: string | undefined): Co
     if (suiteResult.status === 'failed' && assertions.length === 0) {
       hasSuiteLevelError = true;
       errors.push(
-        suiteLevelError(suiteResult.message ?? 'Suite failed during collection or lifecycle hook.'),
+        suiteLevelError(
+          suiteResult.message ?? 'Suite failed during collection or lifecycle hook.',
+          strictFs,
+        ),
       );
       continue;
     }
@@ -336,7 +357,7 @@ function collectFromJson(report: VitestJsonReport, hint: string | undefined): Co
         );
         continue;
       }
-      for (const m of messages) errors.push(classifyFailureMessage(m, hint));
+      for (const m of messages) errors.push(classifyFailureMessage(m, hint, strictFs));
     }
   }
 
@@ -358,6 +379,7 @@ export function classifyVitestExecution(
   rawInput: ClassifyVitestExecutionInput,
 ): RevisionExecutionReceipt {
   const input = redactExecutionInput(rawInput);
+  const strictFs = input.strictFs ?? false;
   const stdoutExcerpt = truncate(input.stdout, LIMITS.processOutputExcerpt);
   const stderrExcerpt = truncate(input.stderr, LIMITS.processOutputExcerpt);
 
@@ -382,9 +404,9 @@ export function classifyVitestExecution(
     });
 
   const collected: CollectedFailures | null = input.structured
-    ? collectFromStructured(input.structured, input.candidateFileHint)
+    ? collectFromStructured(input.structured, input.candidateFileHint, strictFs)
     : input.report
-      ? collectFromJson(input.report, input.candidateFileHint)
+      ? collectFromJson(input.report, input.candidateFileHint, strictFs)
       : null;
   const counts = {
     numTotalTests: collected?.numTotalTests ?? 0,
@@ -394,10 +416,10 @@ export function classifyVitestExecution(
 
   // 1. Hard timeout or a sandbox guard trigger (network or filesystem) always yields SANDBOX_VIOLATION.
   const combinedLogs = `${input.stdout}\n${input.stderr}`;
-  if (input.timedOut || isSandboxViolationText(combinedLogs)) {
+  if (input.timedOut || isSandboxViolationText(combinedLogs, strictFs)) {
     const reason = input.timedOut
       ? 'Candidate process exceeded hard timeout and was terminated.'
-      : combinedLogs.includes(NODE_ACCESS_DENIED_CODE)
+      : strictFs && combinedLogs.includes(NODE_ACCESS_DENIED_CODE)
         ? 'Candidate attempted filesystem or process access denied by the sandbox permission model.'
         : 'Candidate attempted blocked outbound network access.';
     return build(
@@ -422,7 +444,7 @@ export function classifyVitestExecution(
       stderrExcerpt ||
       stdoutExcerpt ||
       'Vitest did not collect or execute any tests.';
-    return build('COLLECTION_OR_SETUP_ERROR', [suiteLevelError(suiteMsg)], {
+    return build('COLLECTION_OR_SETUP_ERROR', [suiteLevelError(suiteMsg, strictFs)], {
       numTotalTests: 0,
       numPassedTests: 0,
       numFailedTests: 0,
@@ -459,4 +481,11 @@ export function classifyVitestExecution(
   }
 
   return build(outcome, collected.errors, counts);
+}
+
+/** Narrow runtime check for a parsed Vitest JSON reporter payload. */
+export function isVitestJsonReport(value: unknown): value is VitestJsonReport {
+  if (typeof value !== 'object' || value === null) return false;
+  const v = value as Partial<Record<keyof VitestJsonReport, unknown>>;
+  return typeof v.numTotalTests === 'number' && Array.isArray(v.testResults);
 }
