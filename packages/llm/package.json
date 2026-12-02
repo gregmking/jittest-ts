@@ -1,6 +1,6 @@
 {
   "name": "@jittest-ts/llm",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "private": true,
   "description": "Zero-SDK LLM provider adapters, retries, capabilities, and record/replay for jittest-ts.",
   "type": "module",

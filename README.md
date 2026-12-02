@@ -106,7 +106,7 @@ pnpm bundle:action      # self-contained GitHub Action bundle in dist/action/
 
 Set `JITTEST_DEBUG=1` to print stack traces for unexpected CLI errors.
 
-For live model runs, copy [.env.example](.env.example) to `.env` (git-ignored), add your keys, and load it explicitly with Node's flag. The CLI never reads `.env` itself, because a PR checkout could ship one that redirects `*_BASE_URL` to collect your keys.
+For live model runs, copy [.env.example](.env.example) to `.env` (git-ignored), add your keys, and load it explicitly with Node's flag. The CLI never reads `.env` itself, because a PR checkout could ship one that redirects `*_BASE_URL` to collect your keys. Variables already set in your shell or OS take precedence over `.env`, so remove stale ones if a key seems to be ignored.
 
 ```bash
 node --env-file=.env packages/cli/dist/bin.js check-models --generator-model anthropic:claude-opus-5-5
