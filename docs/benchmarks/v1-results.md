@@ -7,15 +7,40 @@
 
 **Captured run:** [`benchmarks/v1/run`](../../benchmarks/v1/run) (all 52 case reports and LLM recordings; regenerate any table below offline with `jittest-ts benchmark ablate --manifest benchmarks/v1/manifest.json --run-dir benchmarks/v1/run`)
 
-> **Re-analysis note (post-Phase-5 review, 2026-12-01):** §1–§9 are the results **as captured and
-> published**, and they remain the headline numbers. [§10](#10-re-analysis-with-post-review-tooling-2026-12-01)
-> regenerates the offline analysis from the committed run with the corrected tooling. Its baseline
-> recall is one case higher (77.8%), because a RubFake fix made after seeing an `eval` case now
-> applies; that number is therefore **not** a clean held-out estimate.
+> [!IMPORTANT]
+> **Read this first: v1 is a preliminary pilot, not a validated accuracy estimate.** A review after
+> publication (2026-12-02) found problems that likely overstate precision, understate the
+> false-positive rate, and may overstate recall. The numbers below are reported as captured, for transparency. Do not read
+> them as how `jittest-ts` performs on real pull requests. [§9](#9-threats-to-validity--next-steps)
+> has the details. In short:
+>
+> 1. **The PR title leaked the label.** All 27 bug-introducing cases have a constructed title
+>    starting with `refactor:` and a body saying "no intended behavioral change". None of the 25
+>    clean cases do; they keep their real `fix:` / `feat:` / `refactor:` titles. The judge prompt
+>    includes this PR intent metadata, and its task is to tell unintended regressions from intended
+>    changes. Its rationales cite the claim directly (for example on `hono-bug-01`: the failure
+>    contradicts "the PR's stated no-behavioral-change intent").
+> 2. **The judge was the generator's own model**, so self-preference bias is unmeasured.
+> 3. **Possible training-data overlap.** 17 of the 52 cases were committed before the model's
+>    2026-10-17 release, and its training cutoff is not published.
+> 4. **Small sample.** 52 cases give wide confidence intervals: recall's 95% CI is 55%–87%.
+>
+> The [v2 study plan](pilot-and-v2-study-plan.md) addresses each of these. It uses label-blind
+> titles built from changed paths only (`benchmark mine`), post-release cases, a cross-family judge
+> panel, and a larger corpus.
+>
+> **Re-analysis note (post-Phase-5 review, 2026-12-01):** §1–§9 are the results as captured and
+> published. [§10](#10-re-analysis-with-post-review-tooling-2026-12-01) regenerates the offline
+> analysis from the committed run with the corrected tooling. Its baseline recall is one case
+> higher (77.8%), because a RubFake fix made after seeing an `eval` case now applies; that number is
+> therefore **not** a clean held-out estimate.
 
 ---
 
 ## 1. Executive Summary
+
+_As captured. These numbers are affected by the label leak described at the top of this report, so
+treat them as a pilot, not as expected real-world accuracy._
 
 Across **52 real open-source TypeScript + Vitest pull requests** spanning four production repositories (`modelcontextprotocol/typescript-sdk`, `honojs/hono`, `open-circle/valibot`, and `TanStack/query`), `jittest-ts` achieved:
 
@@ -196,10 +221,22 @@ To verify full experimental reproducibility without network access or API creden
 
 ## 9. Threats to Validity & Next Steps
 
-1. **Single-model self-judge baseline:** This budget run used `deepseek/deepseek-v4.1-flash-1017` for both generation and judging. A heterogeneous cross-family judge ensemble (e.g., Claude + GPT + Gemini, or DeepSeek + Qwen + Claude) is required to measure self-judge bias and inter-judge disagreement calibration (`disagreementPenalty` is inactive with 1 judge).
-2. **`reverted_fix_proxy` positive construction:** All `27` positive cases were constructed by reversing historical bugfix commits (`fixCommit -> fixCommit~1`) and pairing them with plausible PR titles. While faithful for differential execution, `true_historical_bug` commits (original bug-introducing commits before a later fix) carry natural non-reverted diffs and real author PR descriptions; adding `true_historical_bug` cases is planned for `v2`.
-3. **Single confirmation run (`--confirm 1`):** Used to fit the single-model budget run; production CI defaults to `--confirm 2` (3 total runs per revision) to catch low-probability flakes.
-4. **Immediate engineering follow-ups surfaced by this benchmark:**
+1. **Label leakage through PR metadata (found after publication; the most serious threat):** Every
+   positive was given a constructed `refactor: simplify …` title and a "no intended behavioral change"
+   body, while every negative kept its real upstream title. The judge receives PR intent metadata, and
+   its question (unintended regression versus intentional change) is almost answered by that claim.
+   The `intent-aware` generator also sees it; only `dodgy-diff` withholds PR metadata. This likely
+   explains much of the 100% precision and 0% false-positive rate. It also weakens takeaway 2 in §1
+   ("LLM judging is indispensable"): the judge-versus-RubFake-only gap partly measures the judge's
+   access to the leaked label. A fair re-test needs label-blind titles for every case. `benchmark
+mine` now generates these by default.
+2. **Possible training-data overlap:** Case commits span 2026-03-07 to 2026-11-30, and 17 of 52
+   predate the model's 2026-10-17 release. Its training cutoff is not published, so some fixes may
+   be in its training data. v2 restricts cases to commits after the cutoff of every model in the run.
+3. **Single-model self-judge baseline:** This budget run used `deepseek/deepseek-v4.1-flash-1017` for both generation and judging. A heterogeneous cross-family judge ensemble (e.g., Claude + GPT + Gemini, or DeepSeek + Qwen + Claude) is required to measure self-judge bias and inter-judge disagreement calibration (`disagreementPenalty` is inactive with 1 judge).
+4. **`reverted_fix_proxy` positive construction:** All `27` positive cases were constructed by reversing historical bugfix commits (`fixCommit -> fixCommit~1`) and pairing them with plausible PR titles. While faithful for differential execution, `true_historical_bug` commits (original bug-introducing commits before a later fix) carry natural non-reverted diffs and real author PR descriptions; adding `true_historical_bug` cases is planned for `v2`.
+5. **Single confirmation run (`--confirm 1`):** Used to fit the single-model budget run; production CI defaults to `--confirm 2` (3 total runs per revision) to catch low-probability flakes.
+6. **Immediate engineering follow-ups surfaced by this benchmark:**
    - ~~Gate `RF_KILL_EMPTY_OR_NO_ACTIVE_TESTS` so dynamic test runners (`@typescript-eslint/rule-tester`) are never falsely killed.~~ Done (§10).
    - Run a heterogeneous multi-model judge ensemble study on `benchmarks/v1/manifest.json` to compare cross-family ensemble calibration against this single-model baseline.
 
