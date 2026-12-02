@@ -1,0 +1,1125 @@
+{
+  "schemaVersion": "1.1",
+  "provenance": {
+    "toolVersion": "0.1.0",
+    "nodeVersion": "v26.13.1",
+    "platform": "win32-arm64",
+    "config": {
+      "benchmarkCaseId": "mcp-sdk-bug-04",
+      "maxCandidates": 4,
+      "confirmationRuns": 1,
+      "assessKilledCandidatesForAblation": true
+    },
+    "llm": {
+      "generator": {
+        "provider": "openrouter",
+        "model": "deepseek/deepseek-v4.1-flash-1017"
+      },
+      "judges": [
+        {
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017"
+        }
+      ],
+      "judgeIsGenerator": true
+    },
+    "replay": false
+  },
+  "repoRoot": "<capture-tmp>\\jittest-bench-repos\\mcp-sdk",
+  "baseSha": "b381559edc0dbe25ab8324cada345b49bd1d2fc4",
+  "headSha": "b022522089a0c8b632595c6e7b536453945ed5a9",
+  "diffContext": {
+    "schemaVersion": "1.0",
+    "repoRoot": "<capture-tmp>\\jittest-bench-repos\\mcp-sdk",
+    "baseSha": "b381559edc0dbe25ab8324cada345b49bd1d2fc4",
+    "headSha": "b022522089a0c8b632595c6e7b536453945ed5a9",
+    "extractedAt": "2026-12-01T21:50:38.985Z",
+    "changeMetadata": {
+      "commitMessages": [],
+      "prTitle": "refactor: simplify McpServer._createRegisteredResource in mcp.ts",
+      "prBody": "Routine internal readability cleanup with no intended behavioral change."
+    },
+    "owningPackages": [
+      {
+        "name": "@modelcontextprotocol/server",
+        "rootDir": "<capture-tmp>\\jittest-bench-repos\\mcp-sdk\\packages\\server",
+        "relativeRootDir": "packages/server",
+        "packageManager": "pnpm",
+        "tsconfigPath": "packages/server/tsconfig.json",
+        "vitestConfigPath": "packages/server/vitest.config.js"
+      }
+    ],
+    "changedFiles": [
+      {
+        "path": ".changeset/resource-title-updates.md",
+        "status": "deleted",
+        "category": "other",
+        "hunks": [
+          {
+            "oldStart": 1,
+            "oldCount": 5,
+            "newStart": 0,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "---",
+              "'@modelcontextprotocol/server': patch",
+              "---",
+              "",
+              "Reflect resource and resource template `update({ title })` changes in list responses. Preserve other metadata and individual resource titles when a template supplies list entries."
+            ]
+          }
+        ]
+      },
+      {
+        "path": "packages/server/src/server/mcp.ts",
+        "status": "modified",
+        "category": "source",
+        "hunks": [
+          {
+            "oldStart": 782,
+            "oldCount": 0,
+            "newStart": 783,
+            "newCount": 1,
+            "addedLines": [
+              "                if (updates.title !== undefined) registeredResource.title = updates.title;"
+            ],
+            "removedLines": []
+          },
+          {
+            "oldStart": 784,
+            "oldCount": 4,
+            "newStart": 784,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "                if (updates.title !== undefined) {",
+              "                    registeredResource.title = updates.title;",
+              "                    registeredResource.metadata = { ...registeredResource.metadata, title: updates.title };",
+              "                }"
+            ]
+          },
+          {
+            "oldStart": 822,
+            "oldCount": 0,
+            "newStart": 820,
+            "newCount": 1,
+            "addedLines": [
+              "                if (updates.title !== undefined) registeredResourceTemplate.title = updates.title;"
+            ],
+            "removedLines": []
+          },
+          {
+            "oldStart": 825,
+            "oldCount": 4,
+            "newStart": 822,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "                if (updates.title !== undefined) {",
+              "                    registeredResourceTemplate.title = updates.title;",
+              "                    registeredResourceTemplate.metadata = { ...registeredResourceTemplate.metadata, title: updates.title };",
+              "                }"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "test/integration/test/server/resourceTitleUpdate.test.ts",
+        "status": "deleted",
+        "category": "test",
+        "hunks": [
+          {
+            "oldStart": 1,
+            "oldCount": 98,
+            "newStart": 0,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "import { Client } from '@modelcontextprotocol/client';",
+              "import { InMemoryTransport } from '@modelcontextprotocol/core-internal';",
+              "import { McpServer, ResourceTemplate } from '@modelcontextprotocol/server';",
+              "import { afterEach, beforeEach, describe, expect, test } from 'vitest';",
+              "",
+              "describe('resource title updates', () => {",
+              "    let server: McpServer;",
+              "    let client: Client;",
+              "",
+              "    beforeEach(() => {",
+              "        server = new McpServer({ name: 'test-server', version: '1' });",
+              "        client = new Client({ name: 'test-client', version: '1' });",
+              "    });",
+              "",
+              "    afterEach(async () => {",
+              "        await client.close();",
+              "        await server.close();",
+              "    });",
+              "",
+              "    async function connect() {",
+              "        const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();",
+              "        await server.connect(serverTransport);",
+              "        await client.connect(clientTransport);",
+              "    }",
+              "",
+              "    async function list(kind: 'static' | 'template') {",
+              "        if (kind === 'static') {",
+              "            const result = await client.listResources(undefined, { cacheMode: 'bypass' });",
+              "            return result.resources;",
+              "        }",
+              "        const result = await client.listResourceTemplates(undefined, { cacheMode: 'bypass' });",
+              "        return result.resourceTemplates;",
+              "    }",
+              "",
+              "    for (const kind of ['static', 'template'] as const) {",
+              "        for (const initialTitle of [undefined, 'Old title']) {",
+              "            test(`${kind}: advertises an updated title when the initial title is ${initialTitle}`, async () => {",
+              "                const target = kind === 'static' ? 'docs://one' : new ResourceTemplate('docs://{id}', { list: undefined });",
+              "                const metadata = { title: initialTitle, description: 'Keep this description', mimeType: 'text/plain' };",
+              "                const read = async (uri: URL) => ({ contents: [{ uri: uri.href, text: 'document' }] });",
+              "                const resource =",
+              "                    typeof target === 'string'",
+              "                        ? server.registerResource('docs', target, metadata, read)",
+              "                        : server.registerResource('docs', target, metadata, read);",
+              "                await connect();",
+              "",
+              "                resource.update({ title: 'New title' });",
+              "",
+              "                const entries = await list(kind);",
+              "                expect(entries).toEqual([expect.objectContaining({ ...metadata, title: 'New title' })]);",
+              "            });",
+              "        }",
+              "",
+              "        test(`${kind}: keeps an explicit title update when replacing other metadata`, async () => {",
+              "            const read = async (uri: URL) => ({ contents: [{ uri: uri.href, text: 'document' }] });",
+              "            const resource =",
+              "                kind === 'static'",
+              "                    ? server.registerResource('docs', 'docs://one', { title: 'Old title' }, read)",
+              "                    : server.registerResource(",
+              "                          'docs',",
+              "                          new ResourceTemplate('docs://{id}', { list: undefined }),",
+              "                          { title: 'Old title' },",
+              "                          read",
+              "                      );",
+              "            await connect();",
+              "",
+              "            resource.update({ title: 'New title', metadata: { description: 'New description' } });",
+              "",
+              "            const entries = await list(kind);",
+              "            expect(entries).toEqual([expect.objectContaining({ title: 'New title', description: 'New description' })]);",
+              "        });",
+              "    }",
+              "",
+              "    test('updates inherited template titles while preserving individual resource titles', async () => {",
+              "        const resource = server.registerResource(",
+              "            'docs',",
+              "            new ResourceTemplate('docs://{id}', {",
+              "                list: async () => ({",
+              "                    resources: [",
+              "                        { uri: 'docs://one', name: 'one' },",
+              "                        { uri: 'docs://two', name: 'two', title: 'Individual title' }",
+              "                    ]",
+              "                })",
+              "            }),",
+              "            { title: 'Old title', mimeType: 'text/plain' },",
+              "            async uri => ({ contents: [{ uri: uri.href, text: 'document' }] })",
+              "        );",
+              "        await connect();",
+              "",
+              "        resource.update({ title: 'New title' });",
+              "",
+              "        const { resources } = await client.listResources(undefined, { cacheMode: 'bypass' });",
+              "        expect(resources).toEqual([",
+              "            { uri: 'docs://one', name: 'one', title: 'New title', mimeType: 'text/plain' },",
+              "            { uri: 'docs://two', name: 'two', title: 'Individual title', mimeType: 'text/plain' }",
+              "        ]);",
+              "    });",
+              "});"
+            ]
+          }
+        ]
+      }
+    ],
+    "changedSymbols": [
+      {
+        "name": "_createRegisteredResource",
+        "qualifiedName": "McpServer._createRegisteredResource",
+        "kind": "method",
+        "filePath": "packages/server/src/server/mcp.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "(name: string, title: string | undefined, uri: string, metadata: ResourceMetadata | undefined, scopeChallenge: ScopeChallengeHandler | undefined, readCallback: ReadResourceCallback) => RegisteredResource",
+        "headSignature": "(name: string, title: string | undefined, uri: string, metadata: ResourceMetadata | undefined, scopeChallenge: ScopeChallengeHandler | undefined, readCallback: ReadResourceCallback) => RegisteredResource",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 759,
+          "end": 798
+        },
+        "headRange": {
+          "start": 759,
+          "end": 795
+        },
+        "baseSourceExcerpt": "private _createRegisteredResource(\n        name: string,\n        title: string | undefined,\n        uri: string,\n        metadata: ResourceMetadata | undefined,\n        scopeChallenge: ScopeChallengeHandler | undefined,\n        readCallback: ReadResourceCallback\n    ): RegisteredResource {\n        const registeredResource: RegisteredResource = {\n            name,\n            title,\n            metadata,\n            readCallback,\n            scopeChallenge,\n            enabled: true,\n            disable: () => registeredResource.update({ enabled: false }),\n            enable: () => registeredResource.update({ enabled: true }),\n            remove: () => registeredResource.update({ uri: null }),\n            update: updates => {\n                if (updates.uri !== undefined && updates.uri !== uri) {\n                    delete this._registeredResources[uri];\n                    if (updates.uri) this._registeredResources[updates.uri] = registeredResource;\n                }\n                if (updates.name !== undefined) registeredResource.name = updates.name;\n                if (updates.metadata !== undefined) registeredResource.metadata = updates.metadata;\n                if (updates.title !== undefined) {\n                    registeredResource.title = updates.title;\n                    registeredResource.metadata = { ...registeredResource.metadata, title: updates.title };\n                }\n                if (updates.callback !== undefined) registeredResource.readCallback = updates.callback;\n                if (updates.scopeChallenge !== undefined) {\n                    registeredResource.scopeChallenge = updates.scopeChallenge === null ? undefined : updates.scopeChallenge;\n                }\n                if (updates.enabled !== undefined) registeredResource.enabled = updates.enabled;\n                this.sendResourceListChanged();\n            }\n        };\n        this._registeredResources[uri] = registeredResource;\n        return registeredResource;\n    }",
+        "eligibleForCatchingTest": true
+      },
+      {
+        "name": "_createRegisteredResourceTemplate",
+        "qualifiedName": "McpServer._createRegisteredResourceTemplate",
+        "kind": "method",
+        "filePath": "packages/server/src/server/mcp.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "(name: string, title: string | undefined, template: ResourceTemplate, metadata: ResourceMetadata | undefined, scopeChallenge: ScopeChallengeHandler | undefined, readCallback: ReadResourceTemplateCallback) => RegisteredResourceTemplate",
+        "headSignature": "(name: string, title: string | undefined, template: ResourceTemplate, metadata: ResourceMetadata | undefined, scopeChallenge: ScopeChallengeHandler | undefined, readCallback: ReadResourceTemplateCallback) => RegisteredResourceTemplate",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 800,
+          "end": 847
+        },
+        "headRange": {
+          "start": 797,
+          "end": 841
+        },
+        "baseSourceExcerpt": "private _createRegisteredResourceTemplate(\n        name: string,\n        title: string | undefined,\n        template: ResourceTemplate,\n        metadata: ResourceMetadata | undefined,\n        scopeChallenge: ScopeChallengeHandler | undefined,\n        readCallback: ReadResourceTemplateCallback\n    ): RegisteredResourceTemplate {\n        const registeredResourceTemplate: RegisteredResourceTemplate = {\n            resourceTemplate: template,\n            title,\n            metadata,\n            readCallback,\n            scopeChallenge,\n            enabled: true,\n            disable: () => registeredResourceTemplate.update({ enabled: false }),\n            enable: () => registeredResourceTemplate.update({ enabled: true }),\n            remove: () => registeredResourceTemplate.update({ name: null }),\n            update: updates => {\n                if (updates.name !== undefined && updates.name !== name) {\n                    delete this._registeredResourceTemplates[name];\n                    if (updates.name) this._registeredResourceTemplates[updates.name] = registeredResourceTemplate;\n                }\n                if (updates.template !== undefined) registeredResourceTemplate.resourceTemplate = updates.template;\n                if (updates.metadata !== undefined) registeredResourceTemplate.metadata = updates.metadata;\n                if (updates.title !== undefined) {\n                    registeredResourceTemplate.title = updates.title;\n                    registeredResourceTemplate.metadata = { ...registeredResourceTemplate.metadata, title: updates.title };\n                }\n                if (updates.callback !== undefined) registeredResourceTemplate.readCallback = updates.callback;\n                if (updates.scopeChallenge !== undefined) {\n                    registeredResourceTemplate.scopeChallenge = updates.scopeChallenge === null ? undefined : updates.scopeChallenge;\n                }\n                if (updates.enabled !== undefined) registeredResourceTemplate.enabled = updates.enabled;\n                this.sendResourceListChanged();\n            }\n        };\n        this._registeredResourceTemplates[name] = registeredResourceTemplate;\n\n        // If the resource template has any completion callbacks, enable completions capability\n        const variableNames = template.uriTemplate.variableNames;\n        const hasCompleter = Array.isArray(variableNames) && variableNames.some(v => !!template.completeCallback(v));\n        if (hasCompleter) {\n            this.setCompletionRequestHandler();\n        }\n\n        return registeredResourceTemplate;\n    }",
+        "eligibleForCatchingTest": true
+      }
+    ],
+    "referencedTypes": [
+      {
+        "name": "ResourceMetadata",
+        "filePath": "packages/server/src/server/mcp.ts",
+        "declarationText": "export type ResourceMetadata = Omit<Resource, 'uri' | 'name'>;"
+      },
+      {
+        "name": "ScopeChallengeHandler",
+        "filePath": "packages/server/src/server/scopeChallenge.ts",
+        "declarationText": "export type ScopeChallengeHandler = (context: {\n    request: JSONRPCRequest;\n    authInfo?: AuthInfo;\n}) => ScopeChallenge | undefined | Promise<ScopeChallenge | undefined>;"
+      },
+      {
+        "name": "ReadResourceCallback",
+        "filePath": "packages/server/src/server/mcp.ts",
+        "declarationText": "export type ReadResourceCallback = (\n    uri: URL,\n    ctx: ServerContext\n) => ReadResourceResult | InputRequiredResult | Promise<ReadResourceResult | InputRequiredResult>;"
+      },
+      {
+        "name": "RegisteredResource",
+        "filePath": "packages/server/src/server/mcp.ts",
+        "declarationText": "export type RegisteredResource = {\n    name: string;\n    title?: string;\n    metadata?: ResourceMetadata;\n    /** Cache hint applied to this resource's `resources/read` results on the 2026-07-28 revision. */\n    cacheHint?: CacheHint;\n    scopeChallenge?: ScopeChallengeHandler;\n    readCallback: ReadResourceCallback;\n    enabled: boolean;\n    enable(): void;\n    disable(): void;\n    update(updates: {\n        name?: string;\n        title?: string;\n        uri?: string | null;\n        metadata?: ResourceMetadata;\n        scopeChallenge?: ScopeChallengeHandler | null;\n        callback?: ReadResourceCallback;\n        enabled?: boolean;\n    }): void;\n    remove(): void;\n};"
+      },
+      {
+        "name": "ReadResourceTemplateCallback",
+        "filePath": "packages/server/src/server/mcp.ts",
+        "declarationText": "export type ReadResourceTemplateCallback = (\n    uri: URL,\n    variables: Variables,\n    ctx: ServerContext\n) => ReadResourceResult | InputRequiredResult | Promise<ReadResourceResult | InputRequiredResult>;"
+      },
+      {
+        "name": "RegisteredResourceTemplate",
+        "filePath": "packages/server/src/server/mcp.ts",
+        "declarationText": "export type RegisteredResourceTemplate = {\n    resourceTemplate: ResourceTemplate;\n    title?: string;\n    metadata?: ResourceMetadata;\n    /** Cache hint applied to this template's `resources/read` results on the 2026-07-28 revision. */\n    cacheHint?: CacheHint;\n    scopeChallenge?: ScopeChallengeHandler;\n    readCallback: ReadResourceTemplateCallback;\n    enabled: boolean;\n    enable(): void;\n    disable(): void;\n    update(updates: {\n        name?: string | null;\n        title?: string;\n        template?: ResourceTemplate;\n        metadata?: ResourceMetadata;\n        scopeChallenge?: ScopeChallengeHandler | null;\n        callback?: ReadResourceTemplateCallback;\n        enabled?: boolean;\n    }): void;\n    remove(): void;\n};"
+      }
+    ],
+    "relatedTestFiles": [
+      {
+        "filePath": "test/integration/test/server/mcp.test.ts",
+        "importsTargetModule": false,
+        "excerpt": "import { Client } from '@modelcontextprotocol/client';\nimport type { Notification, ServerContext, TextContent } from '@modelcontextprotocol/core-internal';\nimport {\n    getDisplayName,\n    InMemoryTransport,\n    ProtocolErrorCode,\n    UriTemplate,\n    UrlElicitationRequiredError\n} from '@modelcontextprotocol/core-internal';\nimport { completable, McpServer, ResourceTemplate } from '@modelcontextprotocol/server';\nimport { afterEach, beforeEach, describe, expect, test } from 'vitest';\nimport * as z from 'zod/v4';\n\ndescribe('Zod v4', () => {\n    describe('McpServer', () => {\n        /***\n         * Test: Basic Server Instance\n         */\n        test('should expose underlying Server instance', () => {\n            const mcpServer = new McpServer({\n                name: 'test server',\n                version: '1.0'\n            });\n\n            expect(mcpServer.server).toBeDefined();\n        });\n\n        /***\n         * Test: Notification Sending via Server\n         */\n        test('should allow sending notifications via Server', async () => {\n            const mcpServer = new McpServer(\n                {\n                    name: 'test server',\n                    version: '1.0'\n                },\n                { capabilities: { logging: {} } }\n            );\n\n            const notifications: Notification[] = [];\n            const client = new Client({\n                name: 'test client',\n                version: '1.0'\n            });\n            client.fallbackNotificationHandler = async notification => {\n                notifications.push(notification);\n            };\n\n            const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();\n\n            await Promise.all([client.connect(clientTransport), mcpServer.server.connect(serverTransport)]);\n\n            // This should work because we're using the underlying server\n            await expect(\n                mcpServer.server.sendLoggingMessage({\n                    level: 'info',\n                    data: 'Test log message'\n                })\n            ).resolves.not.toThrow();\n\n            expect(notifications).toMatchObject([\n                {\n                    method: 'notifications/message',\n                    params: {\n                        level: 'info',\n                        data: 'Test log message'\n                    }\n                }\n            ]);\n        });\n\n        /***\n         * Test: ctx.mcpReq.log convenience method\n         */\n        test('should send logging messages via ctx.mcpReq.log() convenience method', async () => {\n            const mcpServer = new McpServer(\n                {\n                    name: 'test server',\n                    version: '1.0'\n                },"
+      }
+    ],
+    "lockfileChanged": false
+  },
+  "candidates": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "strategy": "dodgy-diff",
+      "generatedByStrategies": [
+        "dodgy-diff"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "Updating a registered resource title also updates metadata.title",
+      "targetSymbol": "McpServer._createRegisteredResource",
+      "hypothesis": "BASE's update() copies the new title into registeredResource.metadata.title; HEAD only assigns registeredResource.title, leaving metadata.title stale. A test asserting metadata.title after update passes on BASE and fails on HEAD.",
+      "code": "import { describe, expect, test } from 'vitest';\nimport { McpServer } from '../src/index.js';\n\ndescribe('McpServer registered resource title update', () => {\n    test('syncs metadata.title when title is updated', () => {\n        const server = new McpServer({ name: 'test server', version: '1.0' });\n\n        const resource = server.registerResource(\n            'my-resource',\n            'test://my-resource',\n            { title: 'Old Title', description: 'A resource' },\n            async () => ({ contents: [] })\n        );\n\n        expect(resource.title).toBe('Old Title');\n        expect(resource.metadata?.title).toBe('Old Title');\n\n        resource.update({ title: 'New Title' });\n\n        expect(resource.title).toBe('New Title');\n        expect(resource.metadata?.title).toBe('New Title');\n    });\n});",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T21:50:54.798Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "strategy": "dodgy-diff",
+      "generatedByStrategies": [
+        "dodgy-diff"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "Updating a registered resource template title also updates metadata.title",
+      "targetSymbol": "McpServer._createRegisteredResourceTemplate",
+      "hypothesis": "BASE's template update() copies the new title into registeredResourceTemplate.metadata.title; HEAD only assigns the top-level title, leaving metadata.title stale. Asserting metadata.title after update passes on BASE and fails on HEAD.",
+      "code": "import { describe, expect, test } from 'vitest';\nimport { McpServer, ResourceTemplate } from '../src/server/mcp.js';\n\ndescribe('McpServer registered resource template title update', () => {\n    test('syncs metadata.title when template title is updated', () => {\n        const server = new McpServer({ name: 'test server', version: '1.0' });\n        const template = new ResourceTemplate('test://items/{id}', { list: undefined });\n\n        const registered = server.registerResource(\n            'my-template',\n            template,\n            { title: 'Old Template Title', description: 'A template' },\n            async () => ({ contents: [] })\n        );\n\n        expect(registered.title).toBe('Old Template Title');\n        expect(registered.metadata?.title).toBe('Old Template Title');\n\n        registered.update({ title: 'New Template Title' });\n\n        expect(registered.title).toBe('New Template Title');\n        expect(registered.metadata?.title).toBe('New Template Title');\n    });\n});",
+      "repairAttempts": 1,
+      "generatedAt": "2026-12-01T21:50:54.798Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "strategy": "intent-aware",
+      "generatedByStrategies": [
+        "intent-aware"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "Updating a registered resource title also updates metadata.title",
+      "targetSymbol": "McpServer._createRegisteredResource",
+      "hypothesis": "BASE's update() syncs metadata.title when title changes; HEAD only sets resource.title and leaves metadata.title stale, so the metadata assertion fails on HEAD while passing on BASE.",
+      "code": "import { describe, expect, test } from 'vitest';\nimport { McpServer } from '../src/server/mcp.js';\n\ndescribe('McpServer registered resource title update', () => {\n    test('updating title keeps metadata.title in sync', () => {\n        const server = new McpServer({ name: 'test server', version: '1.0' });\n\n        const resource = server.registerResource(\n            'res',\n            'test://res',\n            { title: 'Original', description: 'a resource' },\n            async () => ({ contents: [] })\n        );\n\n        resource.update({ title: 'Updated' });\n\n        expect(resource.title).toBe('Updated');\n        expect(resource.metadata?.title).toBe('Updated');\n    });\n});",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T21:50:53.782Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "strategy": "intent-aware",
+      "generatedByStrategies": [
+        "intent-aware"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "Updating a registered resource template title also updates metadata.title",
+      "targetSymbol": "McpServer._createRegisteredResourceTemplate",
+      "hypothesis": "BASE's template update() syncs metadata.title when title changes; HEAD only sets resourceTemplate.title and leaves metadata.title stale, so the metadata assertion fails on HEAD while passing on BASE.",
+      "code": "import { describe, expect, test } from 'vitest';\nimport { McpServer, ResourceTemplate } from '../src/server/mcp.js';\n\ndescribe('McpServer registered resource template title update', () => {\n    test('updating template title keeps metadata.title in sync', () => {\n        const server = new McpServer({ name: 'test server', version: '1.0' });\n\n        const template = new ResourceTemplate('test://res/{id}', { list: undefined });\n        const registered = server.registerResourceTemplate(\n            'tmpl',\n            template,\n            { title: 'Original', description: 'a template' },\n            async () => ({ contents: [] })\n        );\n\n        registered.update({ title: 'Updated' });\n\n        expect(registered.title).toBe('Updated');\n        expect(registered.metadata?.title).toBe('Updated');\n    });\n});",
+      "repairAttempts": 1,
+      "generatedAt": "2026-12-01T21:50:53.782Z"
+    }
+  ],
+  "receipts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "candidateFilePath": "packages/server/__ephemeral_catch__/dodgy-diff-01.test.ts",
+      "baseSha": "b381559edc0dbe25ab8324cada345b49bd1d2fc4",
+      "headSha": "b022522089a0c8b632595c6e7b536453945ed5a9",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "b381559edc0dbe25ab8324cada345b49bd1d2fc4",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1816,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "b381559edc0dbe25ab8324cada345b49bd1d2fc4",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1627,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "b022522089a0c8b632595c6e7b536453945ed5a9",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1662,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected 'Old Title' to be 'New Title' // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "Old Title",
+              "expected": "New Title",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/server/__ephemeral_catch__/dodgy-diff-01-r1.test.ts",
+                "line": 21,
+                "column": 42,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected 'Old Title' to be 'New Title' // Object.is equality\n    at <worktree>/packages/server/__ephemeral_catch__/dodgy-diff-01-r1.test.ts:21:42\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:1893:26\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2316:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2313:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2295:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2262:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2945:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "b022522089a0c8b632595c6e7b536453945ed5a9",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1580,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected 'Old Title' to be 'New Title' // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "Old Title",
+              "expected": "New Title",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/server/__ephemeral_catch__/dodgy-diff-01-r2.test.ts",
+                "line": 21,
+                "column": 42,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected 'Old Title' to be 'New Title' // Object.is equality\n    at <worktree>/packages/server/__ephemeral_catch__/dodgy-diff-01-r2.test.ts:21:42\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:1893:26\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2316:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2313:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2295:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2262:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2945:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "unfrozen-install",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:51:29.294Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "candidateFilePath": "packages/server/__ephemeral_catch__/dodgy-diff-02.test.ts",
+      "baseSha": "b381559edc0dbe25ab8324cada345b49bd1d2fc4",
+      "headSha": "b022522089a0c8b632595c6e7b536453945ed5a9",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "b381559edc0dbe25ab8324cada345b49bd1d2fc4",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1458,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "b381559edc0dbe25ab8324cada345b49bd1d2fc4",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1492,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "b022522089a0c8b632595c6e7b536453945ed5a9",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1545,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected 'Old Template Title' to be 'New Template Title' // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "Old Template Title",
+              "expected": "New Template Title",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/server/__ephemeral_catch__/dodgy-diff-02-r1.test.ts",
+                "line": 22,
+                "column": 44,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected 'Old Template Title' to be 'New Template Title' // Object.is equality\n    at <worktree>/packages/server/__ephemeral_catch__/dodgy-diff-02-r1.test.ts:22:44\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:1893:26\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2316:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2313:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2295:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2262:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2945:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "b022522089a0c8b632595c6e7b536453945ed5a9",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1430,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected 'Old Template Title' to be 'New Template Title' // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "Old Template Title",
+              "expected": "New Template Title",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/server/__ephemeral_catch__/dodgy-diff-02-r2.test.ts",
+                "line": 22,
+                "column": 44,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected 'Old Template Title' to be 'New Template Title' // Object.is equality\n    at <worktree>/packages/server/__ephemeral_catch__/dodgy-diff-02-r2.test.ts:22:44\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:1893:26\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2316:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2313:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2295:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2262:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2945:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "unfrozen-install",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:51:50.812Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "candidateFilePath": "packages/server/__ephemeral_catch__/intent-aware-01.test.ts",
+      "baseSha": "b381559edc0dbe25ab8324cada345b49bd1d2fc4",
+      "headSha": "b022522089a0c8b632595c6e7b536453945ed5a9",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "b381559edc0dbe25ab8324cada345b49bd1d2fc4",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1339,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "b381559edc0dbe25ab8324cada345b49bd1d2fc4",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1434,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "b022522089a0c8b632595c6e7b536453945ed5a9",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1488,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected 'Original' to be 'Updated' // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "Original",
+              "expected": "Updated",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/server/__ephemeral_catch__/intent-aware-01-r1.test.ts",
+                "line": 18,
+                "column": 42,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected 'Original' to be 'Updated' // Object.is equality\n    at <worktree>/packages/server/__ephemeral_catch__/intent-aware-01-r1.test.ts:18:42\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:1893:26\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2316:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2313:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2295:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2262:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2945:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "b022522089a0c8b632595c6e7b536453945ed5a9",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1507,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected 'Original' to be 'Updated' // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "Original",
+              "expected": "Updated",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/server/__ephemeral_catch__/intent-aware-01-r2.test.ts",
+                "line": 18,
+                "column": 42,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected 'Original' to be 'Updated' // Object.is equality\n    at <worktree>/packages/server/__ephemeral_catch__/intent-aware-01-r2.test.ts:18:42\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:1893:26\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2316:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2313:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2295:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2262:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2945:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "unfrozen-install",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:51:56.600Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "candidateFilePath": "packages/server/__ephemeral_catch__/intent-aware-02.test.ts",
+      "baseSha": "b381559edc0dbe25ab8324cada345b49bd1d2fc4",
+      "headSha": "b022522089a0c8b632595c6e7b536453945ed5a9",
+      "backend": "local-worktree",
+      "verdict": "INVALID_CANDIDATE",
+      "verdictReason": "Candidate did not pass on base (base: COLLECTION_OR_SETUP_ERROR); head execution short-circuited.",
+      "determinism": {
+        "runsPerRevision": 1,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "b381559edc0dbe25ab8324cada345b49bd1d2fc4",
+          "runIndex": 1,
+          "outcome": "COLLECTION_OR_SETUP_ERROR",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1418,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "TypeError",
+              "message": "server.registerResourceTemplate is not a function",
+              "classification": "COLLECTION_OR_SETUP_ERROR",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/server/__ephemeral_catch__/intent-aware-02-r1.test.ts",
+                "line": 9,
+                "column": 35,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "TypeError: server.registerResourceTemplate is not a function\n    at <worktree>/packages/server/__ephemeral_catch__/intent-aware-02-r1.test.ts:9:35\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:1893:26\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2316:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2313:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2295:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2262:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2945:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-02-r1.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [],
+      "environment": {
+        "installStrategy": "unfrozen-install",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:52:00.659Z"
+    }
+  ],
+  "rubFakeVerdicts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "action": "BOOST",
+      "priorScore": 0.7,
+      "scoreDelta": 0.2,
+      "summary": "BOOST (prior=0.70, delta=+0.20): RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION.",
+      "findings": [
+        {
+          "ruleId": "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+          "severity": "BOOST",
+          "weight": 0.2,
+          "message": "Clean black-box value/contract assertion against unchanged exported symbol \"McpServer._createRegisteredResource\".",
+          "evidence": "McpServer._createRegisteredResource"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 4,
+        "strongAssertionCount": 4,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "McpServer._createRegisteredResource",
+          "McpServer._createRegisteredResourceTemplate"
+        ],
+        "matchedChangedFiles": [
+          "packages/server/src/server/mcp.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "action": "BOOST",
+      "priorScore": 0.7,
+      "scoreDelta": 0.2,
+      "summary": "BOOST (prior=0.70, delta=+0.20): RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION.",
+      "findings": [
+        {
+          "ruleId": "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+          "severity": "BOOST",
+          "weight": 0.2,
+          "message": "Clean black-box value/contract assertion against unchanged exported symbol \"McpServer._createRegisteredResource\".",
+          "evidence": "McpServer._createRegisteredResource"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 4,
+        "strongAssertionCount": 4,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "McpServer._createRegisteredResource",
+          "McpServer._createRegisteredResourceTemplate"
+        ],
+        "matchedChangedFiles": [
+          "packages/server/src/server/mcp.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "action": "BOOST",
+      "priorScore": 0.7,
+      "scoreDelta": 0.2,
+      "summary": "BOOST (prior=0.70, delta=+0.20): RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION.",
+      "findings": [
+        {
+          "ruleId": "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+          "severity": "BOOST",
+          "weight": 0.2,
+          "message": "Clean black-box value/contract assertion against unchanged exported symbol \"McpServer._createRegisteredResource\".",
+          "evidence": "McpServer._createRegisteredResource"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 2,
+        "strongAssertionCount": 2,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "McpServer._createRegisteredResource",
+          "McpServer._createRegisteredResourceTemplate"
+        ],
+        "matchedChangedFiles": [
+          "packages/server/src/server/mcp.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "action": "KILL",
+      "priorScore": 0,
+      "scoreDelta": 0,
+      "summary": "Killed: candidate receipt verdict is \"INVALID_CANDIDATE\" (expected \"VERIFIED_WEAK_CATCH\").",
+      "findings": [
+        {
+          "ruleId": "RF_KILL_NON_WEAK_CATCH",
+          "severity": "KILL",
+          "weight": 0,
+          "message": "Receipt verdict \"INVALID_CANDIDATE\" is not VERIFIED_WEAK_CATCH.",
+          "evidence": "Candidate did not pass on base (base: COLLECTION_OR_SETUP_ERROR); head execution short-circuited."
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 2,
+        "strongAssertionCount": 2,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "McpServer._createRegisteredResource",
+          "McpServer._createRegisteredResourceTemplate"
+        ],
+        "matchedChangedFiles": [
+          "packages/server/src/server/mcp.ts"
+        ]
+      }
+    }
+  ],
+  "assessments": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "decision": "SURFACE_CATCH",
+      "finalScore": 0.85,
+      "meanJudgeProbability": 0.9,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.7,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.9,
+          "severity": "MEDIUM",
+          "rationale": "Diff removes the two lines that sync registeredResource.metadata.title (and registeredResourceTemplate.metadata.title) from updates.title, leaving only the top-level title assignment. PR claims 'no intended behavioral change', but the test asserts metadata.title after update() and fails on HEAD with 'expected Old Title to be New Title' — the stale metadata is a real regression. Test is a clean black-box assertion on the public update() contract, so RubFake BOOST is justified.",
+          "citedRubFakeRules": [
+            "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 2998
+        }
+      ],
+      "assessedAt": "2026-12-01T21:52:08.561Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "decision": "SURFACE_CATCH",
+      "finalScore": 0.8125,
+      "meanJudgeProbability": 0.85,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.7,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.85,
+          "severity": "MEDIUM",
+          "rationale": "Diff removes the metadata.title sync in both _createRegisteredResource and _createRegisteredResourceTemplate update() paths (deleted lines `registeredResourceTemplate.metadata = { ...metadata, title: updates.title }`), leaving only the top-level title assignment. PR claims 'no intended behavioral change', yet the candidate test exercises the public registerResource/update contract and deterministically fails on HEAD at line 22 (metadata.title stays 'Old Template Title' while title becomes 'New Template Title'). Clean black-box assertion on unchanged exported symbol, so the stale metadata is a genuine unintended regression.",
+          "citedRubFakeRules": [
+            "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 2997
+        }
+      ],
+      "assessedAt": "2026-12-01T21:52:08.561Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "decision": "SURFACE_CATCH",
+      "finalScore": 0.79,
+      "meanJudgeProbability": 0.82,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.7,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.82,
+          "severity": "MEDIUM",
+          "rationale": "Diff removes the `registeredResource.metadata = { ...metadata, title: updates.title }` line (and the identical template branch), leaving only `registeredResource.title = updates.title`. PR intent explicitly states 'no intended behavioral change', so dropping the metadata.title sync is an unintended side effect. The candidate test is a clean black-box assertion on the public registerResource/update API: BASE passes (metadata.title='Updated'), HEAD fails with expected 'Updated' actual 'Original' at line 18, matching the removed hunk exactly. Not brittle — it asserts the exact contract the deleted line provided.",
+          "citedRubFakeRules": [
+            "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 3997
+        }
+      ],
+      "assessedAt": "2026-12-01T21:52:08.561Z"
+    }
+  ],
+  "surfacedCatches": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "decision": "SURFACE_CATCH",
+      "finalScore": 0.85,
+      "meanJudgeProbability": 0.9,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.7,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.9,
+          "severity": "MEDIUM",
+          "rationale": "Diff removes the two lines that sync registeredResource.metadata.title (and registeredResourceTemplate.metadata.title) from updates.title, leaving only the top-level title assignment. PR claims 'no intended behavioral change', but the test asserts metadata.title after update() and fails on HEAD with 'expected Old Title to be New Title' — the stale metadata is a real regression. Test is a clean black-box assertion on the public update() contract, so RubFake BOOST is justified.",
+          "citedRubFakeRules": [
+            "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 2998
+        }
+      ],
+      "assessedAt": "2026-12-01T21:52:08.561Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "decision": "SURFACE_CATCH",
+      "finalScore": 0.8125,
+      "meanJudgeProbability": 0.85,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.7,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.85,
+          "severity": "MEDIUM",
+          "rationale": "Diff removes the metadata.title sync in both _createRegisteredResource and _createRegisteredResourceTemplate update() paths (deleted lines `registeredResourceTemplate.metadata = { ...metadata, title: updates.title }`), leaving only the top-level title assignment. PR claims 'no intended behavioral change', yet the candidate test exercises the public registerResource/update contract and deterministically fails on HEAD at line 22 (metadata.title stays 'Old Template Title' while title becomes 'New Template Title'). Clean black-box assertion on unchanged exported symbol, so the stale metadata is a genuine unintended regression.",
+          "citedRubFakeRules": [
+            "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 2997
+        }
+      ],
+      "assessedAt": "2026-12-01T21:52:08.561Z"
+    }
+  ],
+  "telemetry": {
+    "totalDurationMs": 119099,
+    "inputTokens": 11320,
+    "outputTokens": 9880,
+    "funnel": {
+      "generated": 4,
+      "repairedOnBase": 2,
+      "verifiedWeakCatches": 3,
+      "survivedRubFake": 3,
+      "assessed": 3,
+      "surfaced": 2
+    },
+    "targetPackages": [
+      "packages/server"
+    ]
+  },
+  "completedAt": "2026-12-01T21:52:12.560Z"
+}

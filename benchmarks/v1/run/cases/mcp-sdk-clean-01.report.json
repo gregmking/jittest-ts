@@ -1,0 +1,1231 @@
+{
+  "schemaVersion": "1.1",
+  "provenance": {
+    "toolVersion": "0.1.0",
+    "nodeVersion": "v26.13.1",
+    "platform": "win32-arm64",
+    "config": {
+      "benchmarkCaseId": "mcp-sdk-clean-01",
+      "maxCandidates": 4,
+      "confirmationRuns": 1,
+      "assessKilledCandidatesForAblation": true
+    },
+    "llm": {
+      "generator": {
+        "provider": "openrouter",
+        "model": "deepseek/deepseek-v4.1-flash-1017"
+      },
+      "judges": [
+        {
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017"
+        }
+      ],
+      "judgeIsGenerator": true
+    },
+    "replay": false
+  },
+  "repoRoot": "<capture-tmp>\\jittest-bench-repos\\mcp-sdk",
+  "baseSha": "dd22ba25ddbe7cd8822e1fe9c738a974996a28f6",
+  "headSha": "4d94e7b1ccf769d94a7bbba7789f1ee6c7dfdd8c",
+  "diffContext": {
+    "schemaVersion": "1.0",
+    "repoRoot": "<capture-tmp>\\jittest-bench-repos\\mcp-sdk",
+    "baseSha": "dd22ba25ddbe7cd8822e1fe9c738a974996a28f6",
+    "headSha": "4d94e7b1ccf769d94a7bbba7789f1ee6c7dfdd8c",
+    "extractedAt": "2026-12-01T22:22:44.654Z",
+    "changeMetadata": {
+      "commitMessages": [
+        "fix(server): convert tool schemas on demand, not at registration (#2889)\n\nCo-authored-by: Claude <noreply@anthropic.com>\nCo-authored-by: Felix Weinberger <3823880+felixweinberger@users.noreply.github.com>"
+      ],
+      "prTitle": "fix(server): convert tool schemas on demand, not at registration (#2889)",
+      "prBody": "Original upstream commit 4d94e7b1: fix(server): convert tool schemas on demand, not at registration (#2889)"
+    },
+    "owningPackages": [
+      {
+        "name": "@modelcontextprotocol/server",
+        "rootDir": "<capture-tmp>\\jittest-bench-repos\\mcp-sdk\\packages\\server",
+        "relativeRootDir": "packages/server",
+        "packageManager": "pnpm",
+        "tsconfigPath": "packages/server/tsconfig.json",
+        "vitestConfigPath": "packages/server/vitest.config.js"
+      }
+    ],
+    "changedFiles": [
+      {
+        "path": ".changeset/lazy-tool-schema-conversion.md",
+        "status": "added",
+        "category": "other",
+        "hunks": [
+          {
+            "oldStart": 0,
+            "oldCount": 0,
+            "newStart": 1,
+            "newCount": 5,
+            "addedLines": [
+              "---",
+              "'@modelcontextprotocol/server': patch",
+              "---",
+              "",
+              "`registerTool` no longer converts tool schemas up front, so a server built per request stops converting every tool on every request. The warning about an invalid `x-mcp-header` declaration now appears each time tools are listed, not when the tool is registered."
+            ],
+            "removedLines": []
+          }
+        ]
+      },
+      {
+        "path": "docs/migration/upgrade-to-v2.md",
+        "status": "modified",
+        "category": "other",
+        "hunks": [
+          {
+            "oldStart": 675,
+            "oldCount": 1,
+            "newStart": 675,
+            "newCount": 1,
+            "addedLines": [
+              "runtime — and quietly: registration does not convert the schema, the server starts"
+            ],
+            "removedLines": [
+              "runtime — and quietly: registration swallows the conversion failure, the server starts"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "packages/server/src/server/mcp.ts",
+        "status": "modified",
+        "category": "source",
+        "hunks": [
+          {
+            "oldStart": 80,
+            "oldCount": 6,
+            "newStart": 80,
+            "newCount": 1,
+            "addedLines": [
+              "    /** Per-tool JSON-converted `inputSchema`, filled on first use by `toolInputSchemaJson()`. */"
+            ],
+            "removedLines": [
+              "    /**",
+              "     * Per-tool JSON-converted `inputSchema`, memoized so the SEP-2243",
+              "     * registration-time scan and the pre-dispatch validation step share one",
+              "     * conversion instead of paying it twice per request under the",
+              "     * per-request-factory `createMcpHandler` model.",
+              "     */"
+            ]
+          },
+          {
+            "oldStart": 101,
+            "oldCount": 9,
+            "newStart": 96,
+            "newCount": 1,
+            "addedLines": [
+              "        // A conversion failure returns `undefined` so it surfaces where it always has (`tools/list`)."
+            ],
+            "removedLines": [
+              "        // Lazy path: the memo slot is unset because `registerTool`'s eager",
+              "        // conversion threw (and was swallowed per its \"warn, never throw\"",
+              "        // contract) or `update({paramsSchema})`/rename invalidated it. The",
+              "        // pre-dispatch SEP-2243 caller must not turn that into a 500 for a",
+              "        // `tools/call` whose body-authoritative dispatch would otherwise",
+              "        // succeed — return `undefined` so validation is skipped and the",
+              "        // conversion failure stays where it always surfaced (`tools/list`).",
+              "        // A successful re-derive is memoized so the per-request-factory",
+              "        // `createMcpHandler` model does not re-convert on every call."
+            ]
+          },
+          {
+            "oldStart": 241,
+            "oldCount": 1,
+            "newStart": 228,
+            "newCount": 1,
+            "addedLines": [
+              "                                ? (convertListedInputSchema(name, tool.inputSchema) as Tool['inputSchema'])"
+            ],
+            "removedLines": [
+              "                                ? (standardSchemaToJsonSchema(tool.inputSchema, 'input') as Tool['inputSchema'])"
+            ]
+          },
+          {
+            "oldStart": 892,
+            "oldCount": 27,
+            "newStart": 878,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "        // SEP-2243 registration-time declaration-validity check (additive: warn,",
+              "        // never throw — clients enforce by exclusion, servers by header",
+              "        // validation; a malformed declaration here should not block local",
+              "        // development against a stdio client that ignores it). The conversion",
+              "        // is memoized so the pre-dispatch validation step in `createMcpHandler`",
+              "        // (and `toolInputSchemaJson()`) does not repeat it for the same tool.",
+              "        // `standardSchemaToJsonSchema` can throw for schemas it cannot convert",
+              "        // (e.g. a vendor without `~standard.jsonSchema`); the try/catch keeps",
+              "        // the \"warn, never throw\" contract.",
+              "        if (inputSchema !== undefined) {",
+              "            try {",
+              "                const json = standardSchemaToJsonSchema(inputSchema, 'input');",
+              "                this._toolInputSchemaJson[name] = json;",
+              "                const scan = scanXMcpHeaderDeclarations(json);",
+              "                if (!scan.valid) {",
+              "                    console.warn(",
+              "                        `[mcp-sdk] tool '${name}' carries an invalid x-mcp-header declaration and will be excluded by ` +",
+              "                            `conforming Streamable HTTP clients: ${scan.reason}`",
+              "                    );",
+              "                }",
+              "            } catch {",
+              "                // Conversion failure: leave the cache slot unset so the lazy",
+              "                // path in `toolInputSchemaJson()` (and `tools/list`) surfaces",
+              "                // the failure where it always has.",
+              "            }",
+              "        }",
+              ""
+            ]
+          },
+          {
+            "oldStart": 921,
+            "oldCount": 0,
+            "newStart": 882,
+            "newCount": 1,
+            "addedLines": [
+              "        let outputSchemaJson: Record<string, unknown> | undefined;"
+            ],
+            "removedLines": []
+          },
+          {
+            "oldStart": 927,
+            "oldCount": 1,
+            "newStart": 888,
+            "newCount": 6,
+            "addedLines": [
+              "            get outputSchemaJson() {",
+              "                return (outputSchemaJson ??= convertOutputSchemaJson(registeredTool.outputSchema));",
+              "            },",
+              "            set outputSchemaJson(value) {",
+              "                outputSchemaJson = value;",
+              "            },"
+            ],
+            "removedLines": [
+              "            outputSchemaJson: convertOutputSchemaJson(outputSchema),"
+            ]
+          },
+          {
+            "oldStart": 1356,
+            "oldCount": 1,
+            "newStart": 1322,
+            "newCount": 1,
+            "addedLines": [
+              "     * The converted JSON Schema of `outputSchema`, memoised on first use (and on"
+            ],
+            "removedLines": [
+              "     * The converted JSON Schema of `outputSchema`, memoised at registration (and on"
+            ]
+          },
+          {
+            "oldStart": 1415,
+            "oldCount": 0,
+            "newStart": 1382,
+            "newCount": 13,
+            "addedLines": [
+              "/** Converts a tool's `inputSchema` for `tools/list` and warns on an invalid SEP-2243 `x-mcp-header` declaration. */",
+              "function convertListedInputSchema(name: string, inputSchema: StandardSchemaWithJSON): Record<string, unknown> {",
+              "    const json = standardSchemaToJsonSchema(inputSchema, 'input');",
+              "    const scan = scanXMcpHeaderDeclarations(json);",
+              "    if (!scan.valid) {",
+              "        console.warn(",
+              "            `[mcp-sdk] tool '${name}' carries an invalid x-mcp-header declaration and will be excluded by ` +",
+              "                `conforming Streamable HTTP clients: ${scan.reason}`",
+              "        );",
+              "    }",
+              "    return json;",
+              "}",
+              ""
+            ],
+            "removedLines": []
+          }
+        ]
+      },
+      {
+        "path": "packages/server/test/server/lazyToolSchemaConversion.test.ts",
+        "status": "added",
+        "category": "test",
+        "hunks": [
+          {
+            "oldStart": 0,
+            "oldCount": 0,
+            "newStart": 1,
+            "newCount": 172,
+            "addedLines": [
+              "/**",
+              " * `registerTool` converts tool schemas to JSON Schema on demand, not at",
+              " * registration: `tools/list` converts the schemas it emits, and the memoised",
+              " * `toolInputSchemaJson()` / `outputSchemaJson` slots fill on first use. A server",
+              " * built per request therefore no longer converts every tool on every request.",
+              " */",
+              "import type { StandardSchemaWithJSON } from '@modelcontextprotocol/core-internal';",
+              "import { scanXMcpHeaderDeclarations, standardSchemaToJsonSchema } from '@modelcontextprotocol/core-internal';",
+              "import { afterEach, describe, expect, it, vi } from 'vitest';",
+              "import * as z from 'zod/v4';",
+              "",
+              "import { fromJsonSchema } from '../../src/fromJsonSchema';",
+              "import { invoke } from '../../src/server/invoke';",
+              "import { McpServer } from '../../src/server/mcp';",
+              "",
+              "const LEGACY = { classification: { era: 'legacy' as const } };",
+              "",
+              "type Counted = { schema: StandardSchemaWithJSON; calls: { input: number; output: number } };",
+              "",
+              "/** Wraps a schema so every `~standard.jsonSchema` conversion is counted. */",
+              "function counted(inner: StandardSchemaWithJSON): Counted {",
+              "    const calls = { input: 0, output: 0 };",
+              "    const std = inner['~standard'];",
+              "    const schema = {",
+              "        '~standard': {",
+              "            ...std,",
+              "            jsonSchema: {",
+              "                input: (options: Parameters<typeof std.jsonSchema.input>[0]) => {",
+              "                    calls.input++;",
+              "                    return std.jsonSchema.input(options);",
+              "                },",
+              "                output: (options: Parameters<typeof std.jsonSchema.output>[0]) => {",
+              "                    calls.output++;",
+              "                    return std.jsonSchema.output(options);",
+              "                }",
+              "            }",
+              "        }",
+              "    } as unknown as StandardSchemaWithJSON;",
+              "    return { schema, calls };",
+              "}",
+              "",
+              "const listTools = async (server: McpServer): Promise<{ status: number; body: Record<string, unknown> }> => {",
+              "    const response = await invoke(server, { jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }, LEGACY);",
+              "    return { status: response.status, body: (await response.json()) as Record<string, unknown> };",
+              "};",
+              "",
+              "const INVALID_HEADER_SCHEMA = fromJsonSchema({",
+              "    type: 'object',",
+              "    properties: { a: { type: 'object', 'x-mcp-header': 'Data' } as Record<string, unknown> }",
+              "});",
+              "",
+              "describe('lazy tool schema conversion', () => {",
+              "    afterEach(() => {",
+              "        vi.restoreAllMocks();",
+              "    });",
+              "",
+              "    it('registerTool converts neither inputSchema nor outputSchema; tools/list converts both', async () => {",
+              "        const input = counted(z.object({ a: z.string() }));",
+              "        const output = counted(z.object({ b: z.number() }));",
+              "        const server = new McpServer({ name: 'lazy', version: '0' });",
+              "",
+              "        server.registerTool('t', { inputSchema: input.schema, outputSchema: output.schema }, async () => ({ content: [] }));",
+              "        expect(input.calls).toEqual({ input: 0, output: 0 });",
+              "        expect(output.calls).toEqual({ input: 0, output: 0 });",
+              "",
+              "        const { body } = await listTools(server);",
+              "        expect((body.result as { tools: unknown[] }).tools).toHaveLength(1);",
+              "        expect(input.calls).toEqual({ input: 1, output: 0 });",
+              "        expect(output.calls).toEqual({ input: 0, output: 1 });",
+              "    });",
+              "",
+              "    it('toolInputSchemaJson() converts on first use and memoises', () => {",
+              "        const input = counted(z.object({ a: z.string() }));",
+              "        const server = new McpServer({ name: 'lazy', version: '0' });",
+              "        server.registerTool('t', { inputSchema: input.schema }, async () => ({ content: [] }));",
+              "        expect(input.calls.input).toBe(0);",
+              "",
+              "        const first = server.toolInputSchemaJson('t');",
+              "        expect(first).toEqual(standardSchemaToJsonSchema(z.object({ a: z.string() }), 'input'));",
+              "        expect(input.calls.input).toBe(1);",
+              "",
+              "        expect(server.toolInputSchemaJson('t')).toBe(first);",
+              "        expect(input.calls.input).toBe(1);",
+              "    });",
+              "",
+              "    it('outputSchemaJson converts on first read and memoises', () => {",
+              "        const output = counted(z.object({ b: z.number() }));",
+              "        const server = new McpServer({ name: 'lazy', version: '0' });",
+              "        const tool = server.registerTool('t', { outputSchema: output.schema }, async () => ({ content: [] }));",
+              "        expect(output.calls.output).toBe(0);",
+              "",
+              "        const first = tool.outputSchemaJson;",
+              "        expect(first).toEqual(standardSchemaToJsonSchema(z.object({ b: z.number() }), 'output'));",
+              "        expect(output.calls.output).toBe(1);",
+              "",
+              "        expect(tool.outputSchemaJson).toBe(first);",
+              "        expect(output.calls.output).toBe(1);",
+              "    });",
+              "",
+              "    it('update({ outputSchema }) replaces outputSchemaJson', () => {",
+              "        const server = new McpServer({ name: 'lazy', version: '0' });",
+              "        const tool = server.registerTool('t', { outputSchema: z.object({ b: z.number() }) }, async () => ({ content: [] }));",
+              "        expect(tool.outputSchemaJson).toEqual(standardSchemaToJsonSchema(z.object({ b: z.number() }), 'output'));",
+              "",
+              "        const replacement = counted(z.object({ c: z.string() }));",
+              "        tool.update({ outputSchema: replacement.schema });",
+              "        expect(tool.outputSchemaJson).toEqual(standardSchemaToJsonSchema(z.object({ c: z.string() }), 'output'));",
+              "        expect(replacement.calls.output).toBe(1);",
+              "        // The replacement stays memoised.",
+              "        void tool.outputSchemaJson;",
+              "        expect(replacement.calls.output).toBe(1);",
+              "    });",
+              "",
+              "    it('the invalid x-mcp-header warning fires each time tools are listed, not at registration', async () => {",
+              "        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});",
+              "        const server = new McpServer({ name: 'lazy', version: '0' });",
+              "        server.registerTool('bad', { inputSchema: INVALID_HEADER_SCHEMA }, async () => ({ content: [] }));",
+              "        expect(warn).toHaveBeenCalledTimes(0);",
+              "",
+              "        await listTools(server);",
+              "        await listTools(server);",
+              "        await listTools(server);",
+              "        expect(warn).toHaveBeenCalledTimes(3);",
+              "        const scan = scanXMcpHeaderDeclarations(standardSchemaToJsonSchema(INVALID_HEADER_SCHEMA, 'input'));",
+              "        expect(scan.valid).toBe(false);",
+              "        for (const call of warn.mock.calls) {",
+              "            expect(call[0]).toBe(",
+              "                `[mcp-sdk] tool 'bad' carries an invalid x-mcp-header declaration and will be excluded by ` +",
+              "                    `conforming Streamable HTTP clients: ${(scan as { reason?: string }).reason}`",
+              "            );",
+              "        }",
+              "    });",
+              "",
+              "    it('tools/list emits the same bytes as a direct conversion', async () => {",
+              "        const server = new McpServer({ name: 'lazy', version: '0' });",
+              "        const inputSchema = z.object({ a: z.string().describe('first'), n: z.number().optional() });",
+              "        const outputSchema = z.object({ ok: z.boolean() });",
+              "        server.registerTool('t', { title: 'T', description: 'd', inputSchema, outputSchema }, async () => ({ content: [] }));",
+              "        server.registerTool('bare', {}, async () => ({ content: [] }));",
+              "",
+              "        const { body } = await listTools(server);",
+              "        expect(JSON.stringify(body.result)).toBe(",
+              "            JSON.stringify({",
+              "                tools: [",
+              "                    {",
+              "                        name: 't',",
+              "                        title: 'T',",
+              "                        description: 'd',",
+              "                        inputSchema: standardSchemaToJsonSchema(inputSchema, 'input'),",
+              "                        outputSchema: standardSchemaToJsonSchema(outputSchema, 'output')",
+              "                    },",
+              "                    { name: 'bare', inputSchema: { type: 'object', properties: {} } }",
+              "                ]",
+              "            })",
+              "        );",
+              "    });",
+              "",
+              "    it('a conversion failure still surfaces at tools/list, and toolInputSchemaJson() returns undefined', async () => {",
+              "        const unconvertible = {",
+              "            '~standard': { version: 1, vendor: 'custom', validate: (value: unknown) => ({ value }) }",
+              "        } as unknown as StandardSchemaWithJSON;",
+              "        const server = new McpServer({ name: 'lazy', version: '0' });",
+              "        // Registration does not convert, so it does not throw.",
+              "        expect(() => server.registerTool('t', { inputSchema: unconvertible }, async () => ({ content: [] }))).not.toThrow();",
+              "",
+              "        expect(server.toolInputSchemaJson('t')).toBeUndefined();",
+              "",
+              "        const { body } = await listTools(server);",
+              "        expect(body.result).toBeUndefined();",
+              "        expect(JSON.stringify(body.error)).toContain('does not implement StandardJSONSchemaV1');",
+              "    });",
+              "});"
+            ],
+            "removedLines": []
+          }
+        ]
+      },
+      {
+        "path": "packages/server/test/server/lazyToolSchemaConversionRequests.test.ts",
+        "status": "added",
+        "category": "test",
+        "hunks": [
+          {
+            "oldStart": 0,
+            "oldCount": 0,
+            "newStart": 1,
+            "newCount": 141,
+            "addedLines": [
+              "// Regression test for #2838: each request converts only the tool schemas it needs.",
+              "import type { JSONRPCMessage, StandardSchemaWithJSON } from '@modelcontextprotocol/core-internal';",
+              "import {",
+              "    CLIENT_CAPABILITIES_META_KEY,",
+              "    CLIENT_INFO_META_KEY,",
+              "    InMemoryTransport,",
+              "    PROTOCOL_VERSION_META_KEY",
+              "} from '@modelcontextprotocol/core-internal';",
+              "import { describe, expect, it } from 'vitest';",
+              "",
+              "import { createMcpHandler } from '../../src/server/createMcpHandler';",
+              "import { McpServer } from '../../src/server/mcp';",
+              "",
+              "const conversions: string[] = [];",
+              "",
+              "function countingSchema(label: string): StandardSchemaWithJSON {",
+              "    const convert = () => {",
+              "        conversions.push(label);",
+              "        return { type: 'object' as const, properties: { value: { type: 'string' as const } } };",
+              "    };",
+              "    return {",
+              "        '~standard': { version: 1, vendor: 'counting', validate: value => ({ value }), jsonSchema: { input: convert, output: convert } }",
+              "    };",
+              "}",
+              "",
+              "const schemas = [countingSchema('a'), countingSchema('b'), countingSchema('c')];",
+              "const outputOfA = countingSchema('out-a');",
+              "",
+              "function buildServer(): McpServer {",
+              "    const server = new McpServer({ name: 'stateless', version: '0' });",
+              "    for (const [i, inputSchema] of schemas.entries()) {",
+              "        server.registerTool(`tool_${i}`, { inputSchema, ...(i === 0 ? { outputSchema: outputOfA } : {}) }, async () => ({",
+              "            content: [{ type: 'text', text: 'ok' }],",
+              "            structuredContent: { value: 'ok' }",
+              "        }));",
+              "    }",
+              "    return server;",
+              "}",
+              "",
+              "function legacy(method: string, params: Record<string, unknown>): Request {",
+              "    return new Request('http://localhost/mcp', {",
+              "        method: 'POST',",
+              "        headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },",
+              "        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params })",
+              "    });",
+              "}",
+              "",
+              "function modern(method: string, params: Record<string, unknown>, name?: string): Request {",
+              "    const envelope = {",
+              "        [PROTOCOL_VERSION_META_KEY]: '2026-07-28',",
+              "        [CLIENT_INFO_META_KEY]: { name: 'c', version: '0' },",
+              "        [CLIENT_CAPABILITIES_META_KEY]: {}",
+              "    };",
+              "    return new Request('http://localhost/mcp', {",
+              "        method: 'POST',",
+              "        headers: {",
+              "            'Content-Type': 'application/json',",
+              "            Accept: 'application/json, text/event-stream',",
+              "            'mcp-protocol-version': '2026-07-28',",
+              "            'mcp-method': method,",
+              "            ...(name === undefined ? {} : { 'mcp-name': name })",
+              "        },",
+              "        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params: { ...params, _meta: envelope } })",
+              "    });",
+              "}",
+              "",
+              "async function conversionsFor(request: Request): Promise<string[]> {",
+              "    const handler = createMcpHandler(buildServer);",
+              "    conversions.length = 0;",
+              "    const response = await handler.fetch(request);",
+              "    expect(response.status).toBe(200);",
+              "    expect(await response.text()).toContain('\"result\"');",
+              "    return [...conversions];",
+              "}",
+              "",
+              "// Connects a 2025-era peer to one long-lived server and returns a function that sends a request and resolves with its result.",
+              "async function connect(server: McpServer) {",
+              "    const [peer, serverSide] = InMemoryTransport.createLinkedPair();",
+              "    const waiters = new Map<unknown, (message: JSONRPCMessage) => void>();",
+              "    peer.onmessage = message => waiters.get((message as { id?: unknown }).id)?.(message);",
+              "    await server.connect(serverSide);",
+              "    await peer.start();",
+              "    let id = 0;",
+              "    const request = (method: string, params: Record<string, unknown>) =>",
+              "        new Promise<Record<string, unknown>>(resolve => {",
+              "            waiters.set(++id, message => resolve((message as { result?: Record<string, unknown> }).result ?? {}));",
+              "            void peer.send({ jsonrpc: '2.0', id, method, params });",
+              "        });",
+              "    await request('initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'c', version: '0' } });",
+              "    await peer.send({ jsonrpc: '2.0', method: 'notifications/initialized' });",
+              "    return request;",
+              "}",
+              "",
+              "describe('lazy tool schema conversion, seen through requests (#2838)', () => {",
+              "    it('a request that needs no tool schema converts nothing', async () => {",
+              "        const initialize = { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'c', version: '0' } };",
+              "        expect(await conversionsFor(legacy('initialize', initialize))).toEqual([]);",
+              "        expect(await conversionsFor(modern('server/discover', {}))).toEqual([]);",
+              "    });",
+              "",
+              "    it('tools/call converts only schemas of the called tool', async () => {",
+              "        const callB = { name: 'tool_1', arguments: { value: 'x' } };",
+              "        expect(await conversionsFor(legacy('tools/call', callB))).toEqual([]);",
+              "        expect(await conversionsFor(modern('tools/call', callB, 'tool_1'))).toEqual(['b']);",
+              "        const callA = { name: 'tool_0', arguments: { value: 'x' } };",
+              "        expect(await conversionsFor(legacy('tools/call', callA))).toEqual(['out-a']);",
+              "        expect(await conversionsFor(modern('tools/call', callA, 'tool_0'))).toEqual(['a', 'out-a']);",
+              "    });",
+              "",
+              "    it('tools/list converts each listed schema once', async () => {",
+              "        expect(await conversionsFor(legacy('tools/list', {}))).toEqual(['a', 'out-a', 'b', 'c']);",
+              "        expect(await conversionsFor(modern('tools/list', {}))).toEqual(['a', 'out-a', 'b', 'c']);",
+              "    });",
+              "",
+              "    it('a long-lived server converts an output schema at most once, however often the tool is called', async () => {",
+              "        const request = await connect(buildServer());",
+              "        conversions.length = 0;",
+              "        for (let i = 0; i < 3; i++) await request('tools/call', { name: 'tool_0', arguments: { value: 'x' } });",
+              "        expect(conversions.filter(label => label === 'out-a').length).toBeLessThanOrEqual(1);",
+              "    });",
+              "",
+              "    it('update({ outputSchema }) replaces the converted output schema', async () => {",
+              "        const server = new McpServer({ name: 'long-lived', version: '0' });",
+              "        const tool = server.registerTool('tool', { inputSchema: schemas[0]!, outputSchema: outputOfA }, async () => ({",
+              "            content: [],",
+              "            structuredContent: { value: 'ok' }",
+              "        }));",
+              "        const request = await connect(server);",
+              "        const before = await request('tools/call', { name: 'tool', arguments: {} });",
+              "        expect(before.structuredContent).toEqual({ value: 'ok' });",
+              "",
+              "        const root = () => ({ anyOf: [{ type: 'string' as const }, { type: 'object' as const }] });",
+              "        const textOrObject: StandardSchemaWithJSON = {",
+              "            '~standard': { version: 1, vendor: 'counting', validate: value => ({ value }), jsonSchema: { input: root, output: root } }",
+              "        };",
+              "        tool.update({ outputSchema: textOrObject });",
+              "        // A 2025-era peer gets the result wrapped as { result } when the converted schema's root is not an object.",
+              "        const after = await request('tools/call', { name: 'tool', arguments: {} });",
+              "        expect(after.structuredContent).toEqual({ result: { value: 'ok' } });",
+              "    });",
+              "});"
+            ],
+            "removedLines": []
+          }
+        ]
+      },
+      {
+        "path": "packages/server/test/server/mcpParamValidation.test.ts",
+        "status": "modified",
+        "category": "test",
+        "hunks": [
+          {
+            "oldStart": 11,
+            "oldCount": 1,
+            "newStart": 11,
+            "newCount": 1,
+            "addedLines": [
+              " * declaration-validity check warns on invalid declarations when tools are listed."
+            ],
+            "removedLines": [
+              " * registration-time declaration-validity check warns on invalid declarations."
+            ]
+          },
+          {
+            "oldStart": 22,
+            "oldCount": 0,
+            "newStart": 23,
+            "newCount": 1,
+            "addedLines": [
+              "import { invoke } from '../../src/server/invoke';"
+            ],
+            "removedLines": []
+          },
+          {
+            "oldStart": 121,
+            "oldCount": 1,
+            "newStart": 122,
+            "newCount": 1,
+            "addedLines": [
+              "    it('warns on an invalid x-mcp-header declaration when tools are listed, not at registration', async () => {"
+            ],
+            "removedLines": [
+              "    it('warns on an invalid x-mcp-header declaration at registration time', () => {"
+            ]
+          },
+          {
+            "oldStart": 133,
+            "oldCount": 0,
+            "newStart": 135,
+            "newCount": 2,
+            "addedLines": [
+              "        expect(warn).not.toHaveBeenCalled();",
+              "        await invoke(s, { jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }, { classification: { era: 'legacy' } });"
+            ],
+            "removedLines": []
+          }
+        ]
+      }
+    ],
+    "changedSymbols": [
+      {
+        "name": "_createRegisteredTool",
+        "qualifiedName": "McpServer._createRegisteredTool",
+        "kind": "method",
+        "filePath": "packages/server/src/server/mcp.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "(name: string, title: string | undefined, description: string | undefined, inputSchema: StandardSchemaWithJSON | undefined, outputSchema: StandardSchemaWithJSON | undefined, annotations: ToolAnnotations | undefined, icons: Icon[] | undefined, execution: ToolExecution | undefined, scopeChallenge: ScopeChallengeHandler | undefined, _meta: Record<string, unknown> | undefined, handler: AnyToolHandler<StandardSchemaWithJSON | undefined>) => RegisteredTool",
+        "headSignature": "(name: string, title: string | undefined, description: string | undefined, inputSchema: StandardSchemaWithJSON | undefined, outputSchema: StandardSchemaWithJSON | undefined, annotations: ToolAnnotations | undefined, icons: Icon[] | undefined, execution: ToolExecution | undefined, scopeChallenge: ScopeChallengeHandler | undefined, _meta: Record<string, unknown> | undefined, handler: AnyToolHandler<StandardSchemaWithJSON | undefined>) => RegisteredTool",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 876,
+          "end": 1001
+        },
+        "headRange": {
+          "start": 863,
+          "end": 967
+        },
+        "baseSourceExcerpt": "private _createRegisteredTool(\n        name: string,\n        title: string | undefined,\n        description: string | undefined,\n        inputSchema: StandardSchemaWithJSON | undefined,\n        outputSchema: StandardSchemaWithJSON | undefined,\n        annotations: ToolAnnotations | undefined,\n        icons: Icon[] | undefined,\n        execution: ToolExecution | undefined,\n        scopeChallenge: ScopeChallengeHandler | undefined,\n        _meta: Record<string, unknown> | undefined,\n        handler: AnyToolHandler<StandardSchemaWithJSON | undefined>\n    ): RegisteredTool {\n        // Validate tool name according to SEP specification\n        validateAndWarnToolName(name);\n\n        // SEP-2243 registration-time declaration-validity check (additive: warn,\n        // never throw — clients enforce by exclusion, servers by header\n        // validation; a malformed declaration here should not block local\n        // development against a stdio client that ignores it). The conversion\n        // is memoized so the pre-dispatch validation step in `createMcpHandler`\n        // (and `toolInputSchemaJson()`) does not repeat it for the same tool.\n        // `standardSchemaToJsonSchema` can throw for schemas it cannot convert\n        // (e.g. a vendor without `~standard.jsonSchema`); the try/catch keeps\n        // the \"warn, never throw\" contract.\n        if (inputSchema !== undefined) {\n            try {\n                const json = standardSchemaToJsonSchema(inputSchema, 'input');\n                this._toolInputSchemaJson[name] = json;\n                const scan = scanXMcpHeaderDeclarations(json);\n                if (!scan.valid) {\n                    console.warn(\n                        `[mcp-sdk] tool '${name}' carries an invalid x-mcp-header declaration and will be excluded by ` +\n                            `conforming Streamable HTTP clients: ${scan.reason}`\n                    );\n                }\n            } catch {\n                // Conversion failure: leave the cache slot unset so the lazy\n                // path in `toolInputSchemaJson()` (and `tools/list`) surfaces\n                // the failure where it always has.\n            }\n        }\n\n        // Track current handler for executor regeneration\n        let currentHandler = handler;\n\n        const registeredTool: RegisteredTool = {\n            title,\n            description,\n            inputSchema,\n            outputSchema,\n            outputSchemaJson: convertOutputSchemaJson(outputSchema),\n            annotations,\n            icons,\n            execution,\n            scopeChallenge,\n            _meta,\n            handler: handler,\n            executor: createToolExecutor(inputSchema, handler),\n            enabled: true,\n            disable: () => registeredTool.update({ enabled: false }),\n            enable: () => registeredTool.update({ enabled: true }),\n            remove: () => registeredTool.update({ name: null }),\n            update: updates => {\n                // The closure's `name` tracks the CURRENT registry key, not\n                // the original registration name — renaming reassigns it so\n                // subsequent paramsSchema/rename invalidations evict the live\n                // `_toolInputSchemaJson` slot rather than the original.\n                if (updates.name !== undefined && updates.name !== name) {\n                    if (typeof updates.name === 'string') {\n                        validateAndWarnToolName(updates.name);\n                    }\n              \n// ...truncated",
+        "eligibleForCatchingTest": true
+      },
+      {
+        "name": "setToolRequestHandlers",
+        "qualifiedName": "McpServer.setToolRequestHandlers",
+        "kind": "method",
+        "filePath": "packages/server/src/server/mcp.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "() => void",
+        "headSignature": "() => void",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 213,
+          "end": 291
+        },
+        "headRange": {
+          "start": 200,
+          "end": 278
+        },
+        "baseSourceExcerpt": "private setToolRequestHandlers() {\n        if (this._toolHandlersInitialized) {\n            return;\n        }\n\n        this.server.assertCanSetRequestHandler('tools/list');\n        this.server.assertCanSetRequestHandler('tools/call');\n\n        this.server.registerCapabilities({\n            tools: {\n                listChanged: this.server.getCapabilities().tools?.listChanged ?? true\n            }\n        });\n\n        // Note: tools are listed in registration (insertion) order, which keeps the ordering\n        // deterministic across requests when the underlying tool set has not changed, as\n        // recommended by the spec.\n        this.server.setRequestHandler(\n            'tools/list',\n            (): ListToolsResult => ({\n                tools: Object.entries(this._registeredTools)\n                    .filter(([, tool]) => tool.enabled)\n                    .map(([name, tool]): Tool => {\n                        const toolDefinition: Tool = {\n                            name,\n                            title: tool.title,\n                            description: tool.description,\n                            inputSchema: tool.inputSchema\n                                ? (standardSchemaToJsonSchema(tool.inputSchema, 'input') as Tool['inputSchema'])\n                                : EMPTY_OBJECT_JSON_SCHEMA,\n                            annotations: tool.annotations,\n                            icons: tool.icons,\n                            execution: tool.execution,\n                            _meta: tool._meta\n                        };\n\n                        if (tool.outputSchema) {\n                            // SEP-2106 legacy interop (non-object outputSchema roots wrapped in\n                            // `{type:'object',properties:{result:<natural>},required:['result']}` toward\n                            // 2025-era clients) lives in the 2025 wire codec's `encodeResult('tools/list', …)`\n                            // — this handler is era-blind and emits the natural converted schema.\n                            toolDefinition.outputSchema = standardSchemaToJsonSchema(tool.outputSchema, 'output') as Tool['outputSchema'];\n                        }\n\n                        return toolDefinition;\n                    })\n            })\n        );\n\n        this.server.setRequestHandler('tools/call', async (request, ctx): Promise<CallToolResult | InputRequiredResult> => {\n            const tool = this._registeredTools[request.params.name];\n            if (!tool) {\n                throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Tool ${request.params.name} not found`);\n            }\n            if (!tool.enabled) {\n                throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Tool ${request.params.name} disabled`);\n            }\n\n            try {\n                const args = await this.validateToolInput(tool, request.params.arguments, request.params.name);\n                const result = await this.executeToolHandler(tool, args, ctx);\n                await this.validateToolOutput(tool, result, request.params.name);\n                if (isInputRequiredResult(result)) return result;\n                // SEP-2106 result-side projection (the era-agnostic TextContent auto-append; the\n                // `{result:…}` wrap on the 2025 era) lives behind the wire codec's\n                // `projectCallToolResult`. The codec receives the SAME advertised JSON Schema\n                // `tools/list` emits (and that the codec's `enco\n// ...truncated",
+        "eligibleForCatchingTest": true
+      },
+      {
+        "name": "toolInputSchemaJson",
+        "qualifiedName": "McpServer.toolInputSchemaJson",
+        "kind": "method",
+        "filePath": "packages/server/src/server/mcp.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "(name: string) => Record<string, unknown> | undefined",
+        "headSignature": "(name: string) => Record<string, unknown> | undefined",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 96,
+          "end": 117
+        },
+        "headRange": {
+          "start": 91,
+          "end": 104
+        },
+        "baseSourceExcerpt": "toolInputSchemaJson(name: string): Record<string, unknown> | undefined {\n        const tool = this._registeredTools[name];\n        if (tool === undefined || !tool.enabled) return undefined;\n        if (Object.hasOwn(this._toolInputSchemaJson, name)) return this._toolInputSchemaJson[name];\n        if (tool.inputSchema === undefined) return EMPTY_OBJECT_JSON_SCHEMA;\n        // Lazy path: the memo slot is unset because `registerTool`'s eager\n        // conversion threw (and was swallowed per its \"warn, never throw\"\n        // contract) or `update({paramsSchema})`/rename invalidated it. The\n        // pre-dispatch SEP-2243 caller must not turn that into a 500 for a\n        // `tools/call` whose body-authoritative dispatch would otherwise\n        // succeed — return `undefined` so validation is skipped and the\n        // conversion failure stays where it always surfaced (`tools/list`).\n        // A successful re-derive is memoized so the per-request-factory\n        // `createMcpHandler` model does not re-convert on every call.\n        try {\n            const json = standardSchemaToJsonSchema(tool.inputSchema, 'input');\n            this._toolInputSchemaJson[name] = json;\n            return json;\n        } catch {\n            return undefined;\n        }\n    }",
+        "eligibleForCatchingTest": true
+      },
+      {
+        "name": "convertListedInputSchema",
+        "qualifiedName": "convertListedInputSchema",
+        "kind": "function",
+        "filePath": "packages/server/src/server/mcp.ts",
+        "exported": false,
+        "status": "added",
+        "headSignature": "(name: string, inputSchema: StandardSchemaWithJSON) => Record<string, unknown>",
+        "signatureChanged": true,
+        "headRange": {
+          "start": 1383,
+          "end": 1393
+        },
+        "eligibleForCatchingTest": false
+      }
+    ],
+    "referencedTypes": [
+      {
+        "name": "StandardSchemaWithJSON",
+        "filePath": "packages/core-internal/src/util/standardSchema.ts",
+        "declarationText": "export interface StandardSchemaWithJSON<Input = unknown, Output = Input> {\n    readonly '~standard': StandardSchemaV1.Props<Input, Output> & StandardJSONSchemaV1.Props<Input, Output>;\n}"
+      },
+      {
+        "name": "ToolAnnotations",
+        "filePath": "packages/core-internal/src/types/types.ts",
+        "declarationText": "export type ToolAnnotations = Infer<typeof ToolAnnotationsSchema>;"
+      },
+      {
+        "name": "Icon",
+        "filePath": "packages/core-internal/src/types/types.ts",
+        "declarationText": "export type Icon = Infer<typeof IconSchema>;"
+      },
+      {
+        "name": "ToolExecution",
+        "filePath": "packages/core-internal/src/types/types.ts",
+        "declarationText": "export type ToolExecution = Infer<typeof ToolExecutionSchema>;"
+      },
+      {
+        "name": "ScopeChallengeHandler",
+        "filePath": "packages/server/src/server/scopeChallenge.ts",
+        "declarationText": "export type ScopeChallengeHandler = (context: {\n    request: JSONRPCRequest;\n    authInfo?: AuthInfo;\n}) => ScopeChallenge | undefined | Promise<ScopeChallenge | undefined>;"
+      },
+      {
+        "name": "AnyToolHandler",
+        "filePath": "packages/server/src/server/mcp.ts",
+        "declarationText": "export type AnyToolHandler<Args extends StandardSchemaWithJSON | undefined = undefined> = ToolCallback<Args>;"
+      },
+      {
+        "name": "RegisteredTool",
+        "filePath": "packages/server/src/server/mcp.ts",
+        "declarationText": "export type RegisteredTool = {\n    title?: string;\n    description?: string;\n    inputSchema?: StandardSchemaWithJSON;\n    outputSchema?: StandardSchemaWithJSON;\n    /**\n     * @hidden\n     * The converted JSON Schema of `outputSchema`, memoised on first use (and on\n     * `update({outputSchema})`) so the `tools/call` handler passes the SAME advertised schema\n     * `tools/list` emits to the wire codec's `projectCallToolResult` — the SEP-2106 `{result:…}`\n     * wrap predicate follows the schema's root, never the runtime value shape. `undefined` when\n     * no `outputSchema` is registered or its conversion threw (see {@link convertOutputSchemaJson}).\n     */\n    outputSchemaJson?: Record<string, unknown>;\n    annotations?: ToolAnnotations;\n    icons?: Icon[];\n    execution?: ToolExecution;\n    scopeChallenge?: ScopeChallengeHandler;\n    _meta?: Record<string, unknown>;\n    handler: AnyToolHandler<StandardSchemaWithJSON | undefined>;\n    /** @hidden */\n    executor: ToolExecutor;\n    enabled: boolean;\n    enable(): void;\n    disable(): void;\n    update(updates: {\n        name?: string | null;\n        title?: string;\n        description?: string;\n        paramsSchema?: StandardSchema\n// ...truncated"
+      },
+      {
+        "name": "ListToolsResult",
+        "filePath": "packages/core-internal/src/types/types.ts",
+        "declarationText": "export type ListToolsResult = StripWireOnly<Infer<typeof ListToolsResultSchema>>;"
+      },
+      {
+        "name": "Tool",
+        "filePath": "packages/core-internal/src/types/types.ts",
+        "declarationText": "export type Tool = Infer<typeof ToolSchema>;"
+      },
+      {
+        "name": "CallToolResult",
+        "filePath": "packages/core-internal/src/types/types.ts",
+        "declarationText": "export type CallToolResult = StripWireOnly<Infer<typeof CallToolResultSchema>>;"
+      },
+      {
+        "name": "InputRequiredResult",
+        "filePath": "packages/core-internal/src/types/types.ts",
+        "declarationText": "export interface InputRequiredResult extends Result {\n    resultType: 'input_required';\n    /** Embedded requests the client must fulfil before retrying. */\n    inputRequests?: InputRequests;\n    /** Opaque server state the client echoes back verbatim on retry. */\n    requestState?: string;\n}"
+      }
+    ],
+    "relatedTestFiles": [
+      {
+        "filePath": "test/integration/test/server/mcp.test.ts",
+        "importsTargetModule": false,
+        "excerpt": "import { Client } from '@modelcontextprotocol/client';\nimport type { Notification, TextContent } from '@modelcontextprotocol/core-internal';\nimport {\n    getDisplayName,\n    InMemoryTransport,\n    ProtocolErrorCode,\n    UriTemplate,\n    UrlElicitationRequiredError\n} from '@modelcontextprotocol/core-internal';\nimport { completable, McpServer, ResourceTemplate } from '@modelcontextprotocol/server';\nimport { afterEach, beforeEach, describe, expect, test } from 'vitest';\nimport * as z from 'zod/v4';\n\ndescribe('Zod v4', () => {\n    describe('McpServer', () => {\n        /***\n         * Test: Basic Server Instance\n         */\n        test('should expose underlying Server instance', () => {\n            const mcpServer = new McpServer({\n                name: 'test server',\n                version: '1.0'\n            });\n\n            expect(mcpServer.server).toBeDefined();\n        });\n\n        /***\n         * Test: Notification Sending via Server\n         */\n        test('should allow sending notifications via Server', async () => {\n            const mcpServer = new McpServer(\n                {\n                    name: 'test server',\n                    version: '1.0'\n                },\n                { capabilities: { logging: {} } }\n            );\n\n            const notifications: Notification[] = [];\n            const client = new Client({\n                name: 'test client',\n                version: '1.0'\n            });\n            client.fallbackNotificationHandler = async notification => {\n                notifications.push(notification);\n            };\n\n            const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();\n\n            await Promise.all([client.connect(clientTransport), mcpServer.server.connect(serverTransport)]);\n\n            // This should work because we're using the underlying server\n            await expect(\n                mcpServer.server.sendLoggingMessage({\n                    level: 'info',\n                    data: 'Test log message'\n                })\n            ).resolves.not.toThrow();\n\n            expect(notifications).toMatchObject([\n                {\n                    method: 'notifications/message',\n                    params: {\n                        level: 'info',\n                        data: 'Test log message'\n                    }\n                }\n            ]);\n        });\n\n        /***\n         * Test: ctx.mcpReq.log convenience method\n         */\n        test('should send logging messages via ctx.mcpReq.log() convenience method', async () => {\n            const mcpServer = new McpServer(\n                {\n                    name: 'test server',\n                    version: '1.0'\n                },"
+      }
+    ],
+    "lockfileChanged": false
+  },
+  "candidates": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "strategy": "dodgy-diff",
+      "generatedByStrategies": [
+        "dodgy-diff"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "registerTool eagerly converts inputSchema to JSON at registration",
+      "targetSymbol": "McpServer._createRegisteredTool",
+      "hypothesis": "On BASE, _createRegisteredTool eagerly calls standardSchemaToJsonSchema(inputSchema, 'input') (and scans x-mcp-header declarations) during registration, so the schema's jsonSchema.input converter is invoked exactly once at registerTool time. HEAD removes that eager block, deferring conversion to the lazy toolInputSchemaJson()/tools-list path, so the converter is NOT invoked during registration. A counting schema exposes this behavioral difference: BASE counter.input === 1, HEAD counter.input === 0.",
+      "code": "import { describe, expect, test } from 'vitest';\nimport { McpServer } from '../src/server/mcp.js';\n\nfunction makeCountingSchema(counter: { input: number; output: number }) {\n    return {\n        '~standard': {\n            version: 1 as const,\n            vendor: 'catch-test',\n            validate: (value: unknown) => ({ value }),\n            jsonSchema: {\n                input: (_options?: unknown) => {\n                    counter.input += 1;\n                    return { type: 'object', properties: {} };\n                },\n                output: (_options?: unknown) => {\n                    counter.output += 1;\n                    return { type: 'object', properties: {} };\n                }\n            }\n        }\n    };\n}\n\ndescribe('McpServer.registerTool eager input schema conversion', () => {\n    test('converts inputSchema to JSON during registration', () => {\n        const counter = { input: 0, output: 0 };\n        const server = new McpServer({ name: 'test-server', version: '1.0.0' });\n\n        server.registerTool('counting-tool', { inputSchema: makeCountingSchema(counter) }, async () => ({ content: [] }));\n\n        // BASE eagerly converts the input schema at registration time.\n        expect(counter.input).toBe(1);\n    });\n});",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T22:23:37.140Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "strategy": "dodgy-diff",
+      "generatedByStrategies": [
+        "dodgy-diff"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "registerTool eagerly converts outputSchema to JSON at registration",
+      "targetSymbol": "McpServer._createRegisteredTool",
+      "hypothesis": "On BASE, the RegisteredTool literal sets outputSchemaJson: convertOutputSchemaJson(outputSchema), invoking the schema's jsonSchema.output converter eagerly during registration. HEAD replaces this with a lazy getter that only converts on first access, so the converter is not invoked at registration. A counting output schema distinguishes the two: BASE counter.output === 1, HEAD counter.output === 0.",
+      "code": "import { describe, expect, test } from 'vitest';\nimport { McpServer } from '../src/server/mcp.js';\n\nfunction makeCountingSchema(counter: { input: number; output: number }) {\n    return {\n        '~standard': {\n            version: 1 as const,\n            vendor: 'catch-test',\n            validate: (value: unknown) => ({ value }),\n            jsonSchema: {\n                input: (_options?: unknown) => {\n                    counter.input += 1;\n                    return { type: 'object', properties: {} };\n                },\n                output: (_options?: unknown) => {\n                    counter.output += 1;\n                    return { type: 'object', properties: {} };\n                }\n            }\n        }\n    };\n}\n\ndescribe('McpServer.registerTool eager output schema conversion', () => {\n    test('converts outputSchema to JSON during registration', () => {\n        const counter = { input: 0, output: 0 };\n        const server = new McpServer({ name: 'test-server', version: '1.0.0' });\n\n        server.registerTool('counting-tool', { outputSchema: makeCountingSchema(counter) }, async () => ({ content: [] }));\n\n        // BASE eagerly converts the output schema at registration time.\n        expect(counter.output).toBe(1);\n    });\n});",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T22:23:37.140Z"
+    }
+  ],
+  "receipts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "candidateFilePath": "packages/server/__ephemeral_catch__/dodgy-diff-01.test.ts",
+      "baseSha": "dd22ba25ddbe7cd8822e1fe9c738a974996a28f6",
+      "headSha": "4d94e7b1ccf769d94a7bbba7789f1ee6c7dfdd8c",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "dd22ba25ddbe7cd8822e1fe9c738a974996a28f6",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1606,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "dd22ba25ddbe7cd8822e1fe9c738a974996a28f6",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1331,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "4d94e7b1ccf769d94a7bbba7789f1ee6c7dfdd8c",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1377,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected +0 to be 1 // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "0",
+              "expected": "1",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/server/__ephemeral_catch__/dodgy-diff-01-r1.test.ts",
+                "line": 32,
+                "column": 31,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected +0 to be 1 // Object.is equality\n    at <worktree>/packages/server/__ephemeral_catch__/dodgy-diff-01-r1.test.ts:32:31\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:1893:26\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2316:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2313:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2295:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2262:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2945:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "4d94e7b1ccf769d94a7bbba7789f1ee6c7dfdd8c",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1297,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected +0 to be 1 // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "0",
+              "expected": "1",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/server/__ephemeral_catch__/dodgy-diff-01-r2.test.ts",
+                "line": 32,
+                "column": 31,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected +0 to be 1 // Object.is equality\n    at <worktree>/packages/server/__ephemeral_catch__/dodgy-diff-01-r2.test.ts:32:31\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:1893:26\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2316:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2313:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2295:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2262:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2945:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "unfrozen-install",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T22:24:12.708Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "candidateFilePath": "packages/server/__ephemeral_catch__/dodgy-diff-02.test.ts",
+      "baseSha": "dd22ba25ddbe7cd8822e1fe9c738a974996a28f6",
+      "headSha": "4d94e7b1ccf769d94a7bbba7789f1ee6c7dfdd8c",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "dd22ba25ddbe7cd8822e1fe9c738a974996a28f6",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1369,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "dd22ba25ddbe7cd8822e1fe9c738a974996a28f6",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1328,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "4d94e7b1ccf769d94a7bbba7789f1ee6c7dfdd8c",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1369,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected +0 to be 1 // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "0",
+              "expected": "1",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/server/__ephemeral_catch__/dodgy-diff-02-r1.test.ts",
+                "line": 32,
+                "column": 32,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected +0 to be 1 // Object.is equality\n    at <worktree>/packages/server/__ephemeral_catch__/dodgy-diff-02-r1.test.ts:32:32\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:1893:26\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2316:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2313:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2295:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2262:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2945:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "4d94e7b1ccf769d94a7bbba7789f1ee6c7dfdd8c",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1529,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected +0 to be 1 // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "0",
+              "expected": "1",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/server/__ephemeral_catch__/dodgy-diff-02-r2.test.ts",
+                "line": 32,
+                "column": 32,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected +0 to be 1 // Object.is equality\n    at <worktree>/packages/server/__ephemeral_catch__/dodgy-diff-02-r2.test.ts:32:32\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:1893:26\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2316:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2313:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2295:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2262:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2945:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "unfrozen-install",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T22:24:18.326Z"
+    }
+  ],
+  "rubFakeVerdicts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "action": "BOOST",
+      "priorScore": 0.7,
+      "scoreDelta": 0.2,
+      "summary": "BOOST (prior=0.70, delta=+0.20): RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION.",
+      "findings": [
+        {
+          "ruleId": "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+          "severity": "BOOST",
+          "weight": 0.2,
+          "message": "Clean black-box value/contract assertion against unchanged exported symbol \"McpServer._createRegisteredTool\".",
+          "evidence": "McpServer._createRegisteredTool"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 1,
+        "strongAssertionCount": 1,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "McpServer._createRegisteredTool",
+          "McpServer.setToolRequestHandlers",
+          "McpServer.toolInputSchemaJson"
+        ],
+        "matchedChangedFiles": [
+          "packages/server/src/server/mcp.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "action": "BOOST",
+      "priorScore": 0.7,
+      "scoreDelta": 0.2,
+      "summary": "BOOST (prior=0.70, delta=+0.20): RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION.",
+      "findings": [
+        {
+          "ruleId": "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+          "severity": "BOOST",
+          "weight": 0.2,
+          "message": "Clean black-box value/contract assertion against unchanged exported symbol \"McpServer._createRegisteredTool\".",
+          "evidence": "McpServer._createRegisteredTool"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 1,
+        "strongAssertionCount": 1,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "McpServer._createRegisteredTool",
+          "McpServer.setToolRequestHandlers",
+          "McpServer.toolInputSchemaJson"
+        ],
+        "matchedChangedFiles": [
+          "packages/server/src/server/mcp.ts"
+        ]
+      }
+    }
+  ],
+  "assessments": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "decision": "SUPPRESS",
+      "finalScore": 0.235,
+      "meanJudgeProbability": 0.08,
+      "voteSpread": 0,
+      "majorityLabel": "INTENTIONAL_CHANGE",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.7,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "INTENTIONAL_CHANGE",
+          "regressionProbability": 0.08,
+          "severity": "LOW",
+          "rationale": "The PR is titled \"fix(server): convert tool schemas on demand, not at registration (#2889)\" and its diff removes the registration-time block that eagerly called standardSchemaToJsonSchema(inputSchema,'input') and scanXMcpHeaderDeclarations, moving conversion into the lazy toolInputSchemaJson()/tools-list path (convertListedInputSchema). The candidate test asserts exactly that eager side effect (counter.input === 1 at registration); BASE passes, HEAD returns 0 precisely because the intended change removed the eager conversion. Observed failure (expected 1, actual 0) is the designed behavior change, not an unintended regression. The assertion is on an internal memoization/timing side effect rather than a documented public contract, so it is only weakly meaningful as a catch.",
+          "citedRubFakeRules": [
+            "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 2964
+        }
+      ],
+      "assessedAt": "2026-12-01T22:24:26.844Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "decision": "SUPPRESS",
+      "finalScore": 0.2125,
+      "meanJudgeProbability": 0.05,
+      "voteSpread": 0,
+      "majorityLabel": "INTENTIONAL_CHANGE",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.7,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "INTENTIONAL_CHANGE",
+          "regressionProbability": 0.05,
+          "severity": "LOW",
+          "rationale": "The diff explicitly replaces eager registration-time schema conversion with lazy conversion on first use: it removes the SEP-2243 registration-time scan block and the eager `outputSchemaJson: convertOutputSchemaJson(outputSchema)` initializer, replacing the latter with a lazy getter. The PR title states the intent: \"convert tool schemas on demand, not at registration.\" The candidate test asserts the exact old behavior (`counter.output === 1` at registration), and HEAD correctly produces `0`. This is a deliberate behavioral change, not an unintended regression.",
+          "citedRubFakeRules": [
+            "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 4084
+        }
+      ],
+      "assessedAt": "2026-12-01T22:24:26.844Z"
+    }
+  ],
+  "surfacedCatches": [],
+  "telemetry": {
+    "totalDurationMs": 114353,
+    "inputTokens": 8906,
+    "outputTokens": 15210,
+    "funnel": {
+      "generated": 2,
+      "repairedOnBase": 0,
+      "verifiedWeakCatches": 2,
+      "survivedRubFake": 2,
+      "assessed": 2,
+      "surfaced": 0
+    },
+    "strategyErrors": [
+      {
+        "strategy": "intent-aware",
+        "message": "[openrouter:deepseek/deepseek-v4.1-flash-1017] Empty or missing string content in completion response (finish_reason=length)."
+      }
+    ],
+    "targetPackages": [
+      "packages/server"
+    ]
+  },
+  "completedAt": "2026-12-01T22:24:30.930Z"
+}

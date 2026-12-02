@@ -1,0 +1,1076 @@
+{
+  "schemaVersion": "1.1",
+  "provenance": {
+    "toolVersion": "0.1.0",
+    "nodeVersion": "v26.13.1",
+    "platform": "win32-arm64",
+    "config": {
+      "benchmarkCaseId": "hono-bug-07",
+      "maxCandidates": 4,
+      "confirmationRuns": 1,
+      "assessKilledCandidatesForAblation": true
+    },
+    "llm": {
+      "generator": {
+        "provider": "openrouter",
+        "model": "deepseek/deepseek-v4.1-flash-1017"
+      },
+      "judges": [
+        {
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017"
+        }
+      ],
+      "judgeIsGenerator": true
+    },
+    "replay": false
+  },
+  "repoRoot": "<capture-tmp>\\jittest-bench-repos\\hono",
+  "baseSha": "fd7a3305afcc26cc180c4e0417e1bcf4df3125b0",
+  "headSha": "95431d13f868cfd40ad49475d8c1999ca132ff84",
+  "diffContext": {
+    "schemaVersion": "1.0",
+    "repoRoot": "<capture-tmp>\\jittest-bench-repos\\hono",
+    "baseSha": "fd7a3305afcc26cc180c4e0417e1bcf4df3125b0",
+    "headSha": "95431d13f868cfd40ad49475d8c1999ca132ff84",
+    "extractedAt": "2026-12-01T21:52:45.401Z",
+    "changeMetadata": {
+      "commitMessages": [],
+      "prTitle": "refactor: simplify parse in cookie.ts",
+      "prBody": "Routine internal readability cleanup with no intended behavioral change."
+    },
+    "owningPackages": [
+      {
+        "name": "hono",
+        "rootDir": "<capture-tmp>\\jittest-bench-repos\\hono",
+        "relativeRootDir": "",
+        "packageManager": "pnpm",
+        "tsconfigPath": "tsconfig.json",
+        "vitestConfigPath": "vitest.config.ts"
+      }
+    ],
+    "changedFiles": [
+      {
+        "path": "src/utils/cookie.test.ts",
+        "status": "modified",
+        "category": "test",
+        "hunks": [
+          {
+            "oldStart": 28,
+            "oldCount": 9,
+            "newStart": 27,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "  it('Should parse an empty quoted cookie value', () => {",
+              "    expect(parse('foo=\"\"')).toEqual({ foo: '' })",
+              "  })",
+              "",
+              "  it('Should not accept a lone double quote as a cookie value', () => {",
+              "    expect(parse('foo=\"')).toEqual({})",
+              "    expect(parse('foo=\"; bar=baz')).toEqual({ bar: 'baz' })",
+              "  })",
+              ""
+            ]
+          }
+        ]
+      },
+      {
+        "path": "src/utils/cookie.ts",
+        "status": "modified",
+        "category": "source",
+        "hunks": [
+          {
+            "oldStart": 133,
+            "oldCount": 1,
+            "newStart": 133,
+            "newCount": 1,
+            "addedLines": [
+              "    if (cookieValue.startsWith('\"') && cookieValue.endsWith('\"')) {"
+            ],
+            "removedLines": [
+              "    if (cookieValue.length >= 2 && cookieValue.startsWith('\"') && cookieValue.endsWith('\"')) {"
+            ]
+          }
+        ]
+      }
+    ],
+    "changedSymbols": [
+      {
+        "name": "parse",
+        "qualifiedName": "parse",
+        "kind": "arrow_function",
+        "filePath": "src/utils/cookie.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "(cookie: string, name?: string) => Cookie",
+        "headSignature": "(cookie: string, name?: string) => Cookie",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 110,
+          "end": 145
+        },
+        "headRange": {
+          "start": 110,
+          "end": 145
+        },
+        "baseSourceExcerpt": "parse = (cookie: string, name?: string): Cookie => {\n  if (name && cookie.indexOf(name) === -1) {\n    // Fast-path: return immediately if the demanded-key is not in the cookie string\n    return {}\n  }\n  const pairs = cookie.split(';')\n  const parsedCookie: Cookie = Object.create(null)\n  for (const pairStr of pairs) {\n    const valueStartPos = pairStr.indexOf('=')\n    if (valueStartPos === -1) {\n      continue\n    }\n\n    const cookieName = trimCookieWhitespace(pairStr.substring(0, valueStartPos))\n    if (\n      (name && name !== cookieName) ||\n      !relaxedCookieNameRegEx.test(cookieName) ||\n      cookieName in parsedCookie\n    ) {\n      continue\n    }\n\n    let cookieValue = trimCookieWhitespace(pairStr.substring(valueStartPos + 1))\n    if (cookieValue.length >= 2 && cookieValue.startsWith('\"') && cookieValue.endsWith('\"')) {\n      cookieValue = cookieValue.slice(1, -1)\n    }\n    if (validCookieValueRegEx.test(cookieValue)) {\n      parsedCookie[cookieName] = tryDecodeURIComponent(cookieValue)\n      if (name) {\n        // Fast-path: return only the demanded-key immediately. Other keys are not needed.\n        break\n      }\n    }\n  }\n  return parsedCookie\n}",
+        "eligibleForCatchingTest": true
+      }
+    ],
+    "referencedTypes": [
+      {
+        "name": "Cookie",
+        "filePath": "src/utils/cookie.ts",
+        "declarationText": "export type Cookie = Record<string, string>"
+      }
+    ],
+    "relatedTestFiles": [
+      {
+        "filePath": "src/utils/cookie.test.ts",
+        "importsTargetModule": true,
+        "excerpt": "import type { Cookie, SignedCookie } from './cookie'\nimport { parse, parseSigned, serialize, serializeSigned } from './cookie'\n\ndescribe('Parse cookie', () => {\n  it('Should parse cookies', () => {\n    const cookieString = 'yummy_cookie=choco; tasty_cookie = strawberry '\n    const cookie: Cookie = parse(cookieString)\n    expect(cookie['yummy_cookie']).toBe('choco')\n    expect(cookie['tasty_cookie']).toBe('strawberry')\n  })\n\n  it('Should trim only SP and HTAB around cookie pairs', () => {\n    const cookieString = '\\tyummy_cookie=choco;\\t tasty_cookie = strawberry \\t'\n    const cookie: Cookie = parse(cookieString)\n    expect(cookie['yummy_cookie']).toBe('choco')\n    expect(cookie['tasty_cookie']).toBe('strawberry')\n  })\n\n  it('Should parse quoted cookie values', () => {\n    const cookieString =\n      'yummy_cookie=\"choco\"; tasty_cookie = \" strawberry \" ; best_cookie=\"%20sugar%20\";'\n    const cookie: Cookie = parse(cookieString)\n    expect(cookie['yummy_cookie']).toBe('choco')\n    expect(cookie['tasty_cookie']).toBe(' strawberry ')\n    expect(cookie['best_cookie']).toBe(' sugar ')\n  })\n\n  it('Should not throw a URIError when parsing an invalid string', () => {\n    const cookieString = 'yummy_cookie=\"choco%2\";'\n    const cookie: Cookie = parse(cookieString)\n    expect(cookie['yummy_cookie']).toBe('choco%2')\n  })\n\n  it('Should parse empty cookies', () => {\n    const cookie: Cookie = parse('')\n    expect(Object.keys(cookie).length).toBe(0)\n  })\n\n  it('Should parse one cookie specified by name', () => {\n    const cookieString = 'yummy_cookie=choco; tasty_cookie = strawberry '\n    const cookie: Cookie = parse(cookieString, 'yummy_cookie')\n    expect(cookie['yummy_cookie']).toBe('choco')\n    expect(cookie['tasty_cookie']).toBeUndefined()\n  })\n\n  it('Should parse one cookie specified by name even if it is not found', () => {\n    const cookieString = 'yummy_cookie=choco; tasty_cookie = strawberry '\n    const cookie: Cookie = parse(cookieString, 'no_such_cookie')\n    expect(cookie['yummy_cookie']).toBeUndefined()\n    expect(cookie['tasty_cookie']).toBeUndefined()\n    expect(cookie['no_such_cookie']).toBeUndefined()\n  })\n\n  it('Should parse cookies with no value', () => {\n    const cookieString = 'yummy_cookie=; tasty_cookie = ; best_cookie= ; last_cookie=\"\"'\n    const cookie: Cookie = parse(cookieString)\n    expect(cookie['yummy_cookie']).toBe('')\n    expect(cookie['tasty_cookie']).toBe('')\n    expect(cookie['best_cookie']).toBe('')\n    expect(cookie['last_cookie']).toBe('')\n  })\n\n  it('Should parse cookies but not process signed cookies', () => {\n    // also contains another cookie with a '.' in its value to test it is not misinterpreted as signed cookie\n    const cookieString =\n      'yummy_cookie=choco; tasty_cookie = strawberry.I9qAeGQOvWjCEJgRPmrw90JjYpnnX2C9zoOiGSxh1Ig%3D; great_cookie=rating3.5; best_cookie=sugar.valueShapedLikeASignatureButIsNotASignature%3D'\n    const cookie: Cookie = parse(cookieString)\n    expect(cookie['yummy_cookie']).toBe('choco')\n    expect(cookie['tasty_cookie']).toBe('strawberry.I9qAeGQOvWjCEJgRPmrw90JjYpnnX2C9zoOiGSxh1Ig=')\n    expect(cookie['great_cookie']).toBe('rating3.5')\n    expect(cookie['best_cookie']).toBe('sugar.valueShapedLikeASignatureButIsNotASignature=')\n  })\n\n  it('Should ignore invalid cookie names', () => {\n    const cookieString = 'yummy_cookie=choco; tasty cookie=strawberry; best_cookie\\\\=sugar; =ng'\n    const cookie: Cookie = parse(cookieString)\n    expect(cookie['yummy_cookie']).toBe('choco')\n    expect(cookie['tasty cookie']).toBeUndefined()\n    expect(cookie['best_cookie\\\\']).toBeUndefined()\n    expect(cookie['']).toBeUndefined()"
+      },
+      {
+        "filePath": "src/utils/accept.test.ts",
+        "importsTargetModule": false,
+        "excerpt": "import { parseAccept } from './accept'\n\ndescribe('parseAccept Comprehensive Tests', () => {\n  describe('Basic Functionality', () => {\n    test('parses simple accept header', () => {\n      const header = 'text/html,application/json;q=0.9'\n      expect(parseAccept(header)).toEqual([\n        { type: 'text/html', params: {}, q: 1 },\n        { type: 'application/json', params: { q: '0.9' }, q: 0.9 },\n      ])\n    })\n\n    test('handles missing header', () => {\n      expect(parseAccept('')).toEqual([])\n      // eslint-disable-next-line @typescript-eslint/no-explicit-any\n      expect(parseAccept(undefined as any)).toEqual([])\n      // eslint-disable-next-line @typescript-eslint/no-explicit-any\n      expect(parseAccept(null as any)).toEqual([])\n    })\n\n    test('handles whitespace-only header', () => {\n      expect(parseAccept('   ')).toEqual([])\n      expect(parseAccept(' \\t\\n ')).toEqual([])\n    })\n  })\n\n  describe('Quality Values', () => {\n    test('handles extreme q values', () => {\n      const header = 'a;q=999999,b;q=-99999,c;q=Infinity,d;q=-Infinity,e;q=NaN'\n      const result = parseAccept(header)\n      // Each side clamps to the bound it is past, so a negative q sorts below a real one\n      // rather than above it -- `-99999` lands where `-Infinity` already did. Asserted as\n      // pairs because the clamp makes the sequence non-monotonic, which sorts the result.\n      expect(result.map((x) => [x.type, x.q])).toEqual([\n        ['a', 1],\n        ['c', 1],\n        ['b', 0],\n        ['d', 0],\n        ['e', 0],\n      ])\n    })\n\n    test('a negative q does not outrank a valid one', () => {\n      const result = parseAccept('application/json;q=0.9,text/html;q=-1')\n      expect(result.map((x) => [x.type, x.q])).toEqual([\n        ['application/json', 0.9],\n        ['text/html', 0],\n      ])\n      // The sort is by descending q, so the refused type must not come first.\n      expect(result[0].type).toBe('application/json')\n    })\n\n    test('handles malformed q values', () => {\n      const header = 'a;q=,b;q=invalid,c;q=1.2.3,d;q=true,e;q=\"0.5\"'\n      const result = parseAccept(header)\n      expect(result.every((x) => x.q >= 0 && x.q <= 1)).toBe(true)\n    })\n\n    test('preserves original q string in params', () => {\n      const header = 'type;q=invalid'\n      const result = parseAccept(header)\n      expect(result[0].params.q).toBe('invalid')\n      expect(result[0].q).toBe(1) // Normalized q value\n    })\n\n    test('treats the q parameter name as case-insensitive', () => {\n      // RFC 9110 §12.4.2: the \"q\" parameter is case-insensitive.\n      expect(parseAccept('text/html;Q=0.5')).toEqual([\n        { type: 'text/html', params: { Q: '0.5' }, q: 0.5 },\n      ])\n      expect(parseAccept('text/html;Q=0')[0].q).toBe(0)\n    })\n\n    test('sorts by quality when the q parameter is uppercase', () => {\n      const result = parseAccept('text/html;Q=0.5,application/json;q=0.9')\n      expect(result.map((x) => x.type)).toEqual(['application/json', 'text/html'])\n    })\n  })\n\n  describe('Parameter Handling', () => {"
+      },
+      {
+        "filePath": "src/utils/basic-auth.test.ts",
+        "importsTargetModule": false,
+        "excerpt": "import { auth } from './basic-auth'\n\ndescribe('auth', () => {\n  it('auth() - not include Authorization Header', () => {\n    const res = auth(new Request('http://localhost/auth'))\n    expect(res).toBeUndefined()\n  })\n\n  it('auth() - invalid Authorization Header format', () => {\n    const res = auth(\n      new Request('http://localhost/auth', {\n        headers: { Authorization: 'InvalidAuthHeader' },\n      })\n    )\n    expect(res).toBeUndefined()\n  })\n\n  it('auth() - invalid Base64 string in Authorization Header', () => {\n    const res = auth(\n      new Request('http://localhost/auth', {\n        headers: { Authorization: 'Basic InvalidBase64' },\n      })\n    )\n    expect(res).toBeUndefined()\n  })\n\n  it('auth() - valid Authorization Header', () => {\n    const validBase64 = btoa('username:password')\n    const res = auth(\n      new Request('http://localhost/auth', {\n        headers: { Authorization: `Basic ${validBase64}` },\n      })\n    )\n    expect(res).toEqual({ username: 'username', password: 'password' })\n  })\n\n  it('auth() - empty username', () => {\n    const validBase64 = btoa(':password')\n    const res = auth(\n      new Request('http://localhost/auth', {\n        headers: { Authorization: `Basic ${validBase64}` },\n      })\n    )\n    expect(res).toEqual({ username: '', password: 'password' })\n  })\n\n  it('auth() - empty password', () => {\n    const validBase64 = btoa('username:')\n    const res = auth(\n      new Request('http://localhost/auth', {\n        headers: { Authorization: `Basic ${validBase64}` },\n      })\n    )\n    expect(res).toEqual({ username: 'username', password: '' })\n  })\n})\n"
+      },
+      {
+        "filePath": "src/utils/body.test.ts",
+        "importsTargetModule": false,
+        "excerpt": "import { parseBody } from './body'\nimport type { BodyData } from './body'\n\ntype RecursiveRecord<K extends string, T> = {\n  [key in K]: T | RecursiveRecord<K, T>\n}\n\ndescribe('Parse Body Util', () => {\n  const FORM_URL = 'https://localhost/form'\n  const SEARCH_URL = 'https://localhost/search'\n\n  const createRequest = (\n    url: string,\n    method: 'POST',\n    body: BodyInit,\n    headers?: { [key: string]: string }\n  ) => {\n    return new Request(url, {\n      method,\n      body,\n      headers,\n    })\n  }\n\n  const createNestedKey = (depth: number) =>\n    Array(depth + 1)\n      .fill('a')\n      .join('.')\n\n  it('should parse `multipart/form-data`', async () => {\n    const data = new FormData()\n    data.append('message', 'hello')\n\n    const req = createRequest(FORM_URL, 'POST', data)\n\n    expect(await parseBody(req)).toEqual({ message: 'hello' })\n  })\n\n  it('should parse `x-www-form-urlencoded`', async () => {\n    const searchParams = new URLSearchParams()\n    searchParams.append('message', 'hello')\n\n    const req = createRequest(SEARCH_URL, 'POST', searchParams, {\n      'Content-Type': 'application/x-www-form-urlencoded',\n    })\n\n    expect(await parseBody(req)).toEqual({ message: 'hello' })\n  })\n\n  it('should parse mixed-case `x-www-form-urlencoded`', async () => {\n    const searchParams = new URLSearchParams()\n    searchParams.append('message', 'hello')\n\n    const req = createRequest(SEARCH_URL, 'POST', searchParams, {\n      'Content-Type': 'Application/X-WWW-Form-Urlencoded',\n    })\n\n    expect(await parseBody(req)).toEqual({ message: 'hello' })\n  })\n\n  it('should parse mixed-case `multipart/form-data`', async () => {\n    const data = new FormData()\n    data.append('message', 'hello')\n\n    const source = createRequest(FORM_URL, 'POST', data)\n    const contentType = source.headers\n      .get('Content-Type')!\n      .replace('multipart/form-data', 'Multipart/Form-Data')\n    const req = createRequest(FORM_URL, 'POST', await source.arrayBuffer(), {\n      'Content-Type': contentType,\n    })\n\n    expect(await parseBody(req)).toEqual({ message: 'hello' })\n  })\n\n  it('should not parse multiple values in default', async () => {\n    const data = new FormData()\n    data.append('file', 'bbb')\n    data.append('message', 'hello')\n"
+      }
+    ],
+    "lockfileChanged": false
+  },
+  "candidates": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "strategy": "dodgy-diff",
+      "generatedByStrategies": [
+        "dodgy-diff"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "parse does not turn a lone double-quote value into an empty string",
+      "targetSymbol": "src/utils/cookie.ts#parse",
+      "hypothesis": "BASE requires cookieValue.length >= 2 before stripping surrounding quotes, so a value consisting of a single `\"` is left intact; validCookieValueRegEx rejects `\"` and the key is omitted. HEAD drops the length guard, so `\"` is sliced to the empty string, which the value regex accepts, causing the key to be emitted with ''. Thus BASE yields {}, HEAD yields {a: ''}.",
+      "code": "import { describe, it, expect } from 'vitest'\nimport { parse } from '../src/utils/cookie.js'\n\ndescribe('cookie parse lone quote edge', () => {\n  it('omits a cookie whose raw value is a single double-quote', () => {\n    const cookie = parse('a=\"')\n    expect(cookie['a']).toBeUndefined()\n    expect(Object.keys(cookie).length).toBe(0)\n  })\n})",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T21:53:00.023Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "strategy": "dodgy-diff",
+      "generatedByStrategies": [
+        "dodgy-diff"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "parse with demanded name skips a lone double-quote value",
+      "targetSymbol": "src/utils/cookie.ts#parse",
+      "hypothesis": "With name filtering, BASE leaves `a=\"` untouched, the value regex rejects it so no assignment occurs and the returned record is empty. HEAD strips the lone quote into '', which passes the regex and is assigned, returning {a: ''}; the assertion that a is undefined distinguishes the two revisions.",
+      "code": "import { describe, it, expect } from 'vitest'\nimport { parse } from '../src/utils/cookie.js'\n\ndescribe('cookie parse lone quote with name filter', () => {\n  it('does not assign an empty string for a demanded key whose value is just a quote', () => {\n    const cookie = parse('a=\"; b=ok', 'a')\n    expect(cookie['a']).toBeUndefined()\n    expect(Object.keys(cookie).length).toBe(0)\n  })\n})",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T21:53:00.023Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "strategy": "intent-aware",
+      "generatedByStrategies": [
+        "intent-aware"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "Single double-quote cookie value must not be parsed as empty string",
+      "targetSymbol": "parse",
+      "hypothesis": "BASE guards quote-stripping with `cookieValue.length >= 2`, so a lone `\"` value (length 1) is left as `\"`, fails validCookieValueRegEx, and the key is omitted. HEAD drops the length guard; `\"`.startsWith('\"') && endsWith('\"') is true, so slice(1,-1) yields '' which passes the value regex, incorrectly adding the key with an empty value.",
+      "code": "import { describe, it, expect } from 'vitest'\nimport { parse } from '../src/utils/cookie.js'\n\ndescribe('parse single-quote cookie value', () => {\n  it('does not emit a key for a lone double-quote value', () => {\n    const cookie = parse('a=\"')\n    expect('a' in cookie).toBe(false)\n    expect(Object.keys(cookie)).toEqual([])\n  })\n})",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T21:52:51.611Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "strategy": "intent-aware",
+      "generatedByStrategies": [
+        "intent-aware"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "Lone double-quote value is skipped while other cookies still parse",
+      "targetSymbol": "parse",
+      "hypothesis": "BASE leaves the length-1 value `\"` unstripped, so it fails the value regex and is skipped, leaving only `b`. HEAD strips the lone quote to '' which passes the regex, so `a` is wrongly included alongside `b`.",
+      "code": "import { describe, it, expect } from 'vitest'\nimport { parse } from '../src/utils/cookie.js'\n\ndescribe('parse mixed cookie with lone quote value', () => {\n  it('skips the lone-quote cookie but keeps valid ones', () => {\n    const cookie = parse('a=\"; b=1')\n    expect('a' in cookie).toBe(false)\n    expect(cookie['b']).toBe('1')\n    expect(Object.keys(cookie)).toEqual(['b'])\n  })\n})",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T21:52:51.611Z"
+    }
+  ],
+  "receipts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "candidateFilePath": "__ephemeral_catch__/dodgy-diff-01.test.ts",
+      "baseSha": "fd7a3305afcc26cc180c4e0417e1bcf4df3125b0",
+      "headSha": "95431d13f868cfd40ad49475d8c1999ca132ff84",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "fd7a3305afcc26cc180c4e0417e1bcf4df3125b0",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1118,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "fd7a3305afcc26cc180c4e0417e1bcf4df3125b0",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 989,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "95431d13f868cfd40ad49475d8c1999ca132ff84",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 956,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected '' to be undefined",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "\"\"",
+              "expected": "undefined",
+              "topUserFrame": {
+                "filePath": "<worktree>/__ephemeral_catch__/dodgy-diff-01-r1.test.ts",
+                "line": 7,
+                "column": 25,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected '' to be undefined\n    at <worktree>/__ephemeral_catch__/dodgy-diff-01-r1.test.ts:7:25\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:1628:35\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:2783:26\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3319:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3314:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3299:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3257:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3876:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "95431d13f868cfd40ad49475d8c1999ca132ff84",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1220,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected '' to be undefined",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "\"\"",
+              "expected": "undefined",
+              "topUserFrame": {
+                "filePath": "<worktree>/__ephemeral_catch__/dodgy-diff-01-r2.test.ts",
+                "line": 7,
+                "column": 25,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected '' to be undefined\n    at <worktree>/__ephemeral_catch__/dodgy-diff-01-r2.test.ts:7:25\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:1628:35\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:2783:26\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3319:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3314:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3299:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3257:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3876:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "linked-node-modules",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:53:05.210Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "candidateFilePath": "__ephemeral_catch__/dodgy-diff-02.test.ts",
+      "baseSha": "fd7a3305afcc26cc180c4e0417e1bcf4df3125b0",
+      "headSha": "95431d13f868cfd40ad49475d8c1999ca132ff84",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "fd7a3305afcc26cc180c4e0417e1bcf4df3125b0",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1090,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "fd7a3305afcc26cc180c4e0417e1bcf4df3125b0",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1179,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "95431d13f868cfd40ad49475d8c1999ca132ff84",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1148,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected '' to be undefined",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "\"\"",
+              "expected": "undefined",
+              "topUserFrame": {
+                "filePath": "<worktree>/__ephemeral_catch__/dodgy-diff-02-r1.test.ts",
+                "line": 7,
+                "column": 25,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected '' to be undefined\n    at <worktree>/__ephemeral_catch__/dodgy-diff-02-r1.test.ts:7:25\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:1628:35\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:2783:26\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3319:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3314:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3299:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3257:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3876:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "95431d13f868cfd40ad49475d8c1999ca132ff84",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1094,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected '' to be undefined",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "\"\"",
+              "expected": "undefined",
+              "topUserFrame": {
+                "filePath": "<worktree>/__ephemeral_catch__/dodgy-diff-02-r2.test.ts",
+                "line": 7,
+                "column": 25,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected '' to be undefined\n    at <worktree>/__ephemeral_catch__/dodgy-diff-02-r2.test.ts:7:25\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:1628:35\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:2783:26\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3319:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3314:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3299:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3257:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3876:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "linked-node-modules",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:53:09.758Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "candidateFilePath": "__ephemeral_catch__/intent-aware-01.test.ts",
+      "baseSha": "fd7a3305afcc26cc180c4e0417e1bcf4df3125b0",
+      "headSha": "95431d13f868cfd40ad49475d8c1999ca132ff84",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "fd7a3305afcc26cc180c4e0417e1bcf4df3125b0",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1091,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "fd7a3305afcc26cc180c4e0417e1bcf4df3125b0",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1094,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "95431d13f868cfd40ad49475d8c1999ca132ff84",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1049,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected true to be false // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "true",
+              "expected": "false",
+              "topUserFrame": {
+                "filePath": "<worktree>/__ephemeral_catch__/intent-aware-01-r1.test.ts",
+                "line": 7,
+                "column": 27,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected true to be false // Object.is equality\n    at <worktree>/__ephemeral_catch__/intent-aware-01-r1.test.ts:7:27\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:1628:35\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:2783:26\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3319:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3314:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3299:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3257:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3876:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "95431d13f868cfd40ad49475d8c1999ca132ff84",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1116,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected true to be false // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "true",
+              "expected": "false",
+              "topUserFrame": {
+                "filePath": "<worktree>/__ephemeral_catch__/intent-aware-01-r2.test.ts",
+                "line": 7,
+                "column": 27,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected true to be false // Object.is equality\n    at <worktree>/__ephemeral_catch__/intent-aware-01-r2.test.ts:7:27\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:1628:35\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:2783:26\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3319:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3314:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3299:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3257:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3876:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "linked-node-modules",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:53:14.139Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "candidateFilePath": "__ephemeral_catch__/intent-aware-02.test.ts",
+      "baseSha": "fd7a3305afcc26cc180c4e0417e1bcf4df3125b0",
+      "headSha": "95431d13f868cfd40ad49475d8c1999ca132ff84",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "fd7a3305afcc26cc180c4e0417e1bcf4df3125b0",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1098,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "fd7a3305afcc26cc180c4e0417e1bcf4df3125b0",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 12481,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "95431d13f868cfd40ad49475d8c1999ca132ff84",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1094,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected true to be false // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "true",
+              "expected": "false",
+              "topUserFrame": {
+                "filePath": "<worktree>/__ephemeral_catch__/intent-aware-02-r1.test.ts",
+                "line": 7,
+                "column": 27,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected true to be false // Object.is equality\n    at <worktree>/__ephemeral_catch__/intent-aware-02-r1.test.ts:7:27\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:1628:35\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:2783:26\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3319:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3314:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3299:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3257:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3876:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "95431d13f868cfd40ad49475d8c1999ca132ff84",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 541,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected true to be false // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "true",
+              "expected": "false",
+              "topUserFrame": {
+                "filePath": "<worktree>/__ephemeral_catch__/intent-aware-02-r2.test.ts",
+                "line": 7,
+                "column": 27,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected true to be false // Object.is equality\n    at <worktree>/__ephemeral_catch__/intent-aware-02-r2.test.ts:7:27\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:1628:35\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:2783:26\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3319:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3314:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3299:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3257:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3876:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "linked-node-modules",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:53:29.395Z"
+    }
+  ],
+  "rubFakeVerdicts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "action": "BOOST",
+      "priorScore": 0.8,
+      "scoreDelta": 0.3,
+      "summary": "BOOST (prior=0.80, delta=+0.30): RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION, RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT.",
+      "findings": [
+        {
+          "ruleId": "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+          "severity": "BOOST",
+          "weight": 0.2,
+          "message": "Clean black-box value/contract assertion against unchanged exported symbol \"parse\".",
+          "evidence": "parse"
+        },
+        {
+          "ruleId": "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+          "severity": "BOOST",
+          "weight": 0.1,
+          "message": "Candidate directly imports unchanged eligible symbol(s): parse.",
+          "evidence": "parse"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 2,
+        "strongAssertionCount": 1,
+        "weakAssertionCount": 1,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "parse"
+        ],
+        "matchedChangedFiles": [
+          "src/utils/cookie.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "action": "BOOST",
+      "priorScore": 0.8,
+      "scoreDelta": 0.3,
+      "summary": "BOOST (prior=0.80, delta=+0.30): RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION, RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT.",
+      "findings": [
+        {
+          "ruleId": "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+          "severity": "BOOST",
+          "weight": 0.2,
+          "message": "Clean black-box value/contract assertion against unchanged exported symbol \"parse\".",
+          "evidence": "parse"
+        },
+        {
+          "ruleId": "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+          "severity": "BOOST",
+          "weight": 0.1,
+          "message": "Candidate directly imports unchanged eligible symbol(s): parse.",
+          "evidence": "parse"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 2,
+        "strongAssertionCount": 1,
+        "weakAssertionCount": 1,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "parse"
+        ],
+        "matchedChangedFiles": [
+          "src/utils/cookie.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "action": "BOOST",
+      "priorScore": 0.8,
+      "scoreDelta": 0.3,
+      "summary": "BOOST (prior=0.80, delta=+0.30): RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION, RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT.",
+      "findings": [
+        {
+          "ruleId": "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+          "severity": "BOOST",
+          "weight": 0.2,
+          "message": "Clean black-box value/contract assertion against unchanged exported symbol \"parse\".",
+          "evidence": "parse"
+        },
+        {
+          "ruleId": "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+          "severity": "BOOST",
+          "weight": 0.1,
+          "message": "Candidate directly imports unchanged eligible symbol(s): parse.",
+          "evidence": "parse"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 2,
+        "strongAssertionCount": 2,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "parse"
+        ],
+        "matchedChangedFiles": [
+          "src/utils/cookie.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "action": "BOOST",
+      "priorScore": 0.8,
+      "scoreDelta": 0.3,
+      "summary": "BOOST (prior=0.80, delta=+0.30): RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION, RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT.",
+      "findings": [
+        {
+          "ruleId": "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+          "severity": "BOOST",
+          "weight": 0.2,
+          "message": "Clean black-box value/contract assertion against unchanged exported symbol \"parse\".",
+          "evidence": "parse"
+        },
+        {
+          "ruleId": "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+          "severity": "BOOST",
+          "weight": 0.1,
+          "message": "Candidate directly imports unchanged eligible symbol(s): parse.",
+          "evidence": "parse"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 3,
+        "strongAssertionCount": 3,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "parse"
+        ],
+        "matchedChangedFiles": [
+          "src/utils/cookie.ts"
+        ]
+      }
+    }
+  ],
+  "assessments": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "decision": "SURFACE_CATCH",
+      "finalScore": 0.89,
+      "meanJudgeProbability": 0.92,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.8,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.92,
+          "severity": "LOW",
+          "rationale": "The diff removes the `cookieValue.length >= 2` guard before quote stripping. For a lone quote value (`a=\"`), BASE leaves it unstripped and the value regex rejects it, yielding no assignment; HEAD strips it to `''`, which passes the regex and assigns an empty string. The candidate test directly exercises the exported `parse` symbol and deterministically fails on HEAD with `expected '' to be undefined`, confirming an unintended behavioral change despite the PR claiming no behavioral change.",
+          "citedRubFakeRules": [
+            "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 4615
+        }
+      ],
+      "assessedAt": "2026-12-01T21:53:29.665Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "decision": "SURFACE_CATCH",
+      "finalScore": 0.89,
+      "meanJudgeProbability": 0.92,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.8,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.92,
+          "severity": "MEDIUM",
+          "rationale": "Diff removes the `cookieValue.length >= 2` guard before quote-stripping in parse. For a lone `\"` value (length 1), BASE skips stripping, the value fails validCookieValueRegEx, and the key is omitted. HEAD's `startsWith('\"') && endsWith('\"')` is true for the single char, so slice(1,-1) yields '' which passes the value regex and incorrectly emits the key with an empty value. The test asserts exactly this edge case and fails deterministically on HEAD (expected false, actual true) while passing on BASE. PR claims no behavioral change, so this is an unintended regression, not an intentional change. Test is a clean black-box contract assertion on the unchanged exported `parse` symbol.",
+          "citedRubFakeRules": [
+            "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 1968
+        }
+      ],
+      "assessedAt": "2026-12-01T21:53:29.665Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "decision": "SURFACE_CATCH",
+      "finalScore": 0.89,
+      "meanJudgeProbability": 0.92,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.8,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.92,
+          "severity": "MEDIUM",
+          "rationale": "Diff removes the `cookieValue.length >= 2` guard, so a lone `\"` (length 1) now satisfies both startsWith/endsWith('\"') and is stripped to ''. The candidate test `parse('a=\"; b=1')` shows BASE skips `a` (value `\"` fails regex) while HEAD wrongly includes `a` with an empty value, failing `'a' in cookie === false`. PR claims no behavioral change, but this is a real edge-case regression in the exported `parse` symbol. Test is a clean black-box contract assertion directly importing the changed symbol.",
+          "citedRubFakeRules": [
+            "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 1041
+        }
+      ],
+      "assessedAt": "2026-12-01T21:53:29.665Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "decision": "SURFACE_CATCH",
+      "finalScore": 0.8,
+      "meanJudgeProbability": 0.8,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.8,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.8,
+          "severity": "LOW",
+          "rationale": "PR states 'no intended behavioral change', yet the diff removes the `cookieValue.length >= 2` guard before stripping surrounding quotes. With HEAD, a raw value of a single `\"` satisfies both startsWith/endsWith('\"'), slice(1,-1) yields '', which the value regex accepts, so the key is emitted as ''. BASE leaves `\"` intact (length<2 guard), regex rejects it, key omitted. The execution confirms BASE {} vs HEAD {a:''}. Test is a clean black-box assertion on unchanged exported `parse` (RF_BOOST_*), so the failure is a genuine but narrow edge-case regression.",
+          "citedRubFakeRules": [
+            "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 2873
+        }
+      ],
+      "assessedAt": "2026-12-01T21:53:29.665Z"
+    }
+  ],
+  "surfacedCatches": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "decision": "SURFACE_CATCH",
+      "finalScore": 0.89,
+      "meanJudgeProbability": 0.92,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.8,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.92,
+          "severity": "LOW",
+          "rationale": "The diff removes the `cookieValue.length >= 2` guard before quote stripping. For a lone quote value (`a=\"`), BASE leaves it unstripped and the value regex rejects it, yielding no assignment; HEAD strips it to `''`, which passes the regex and assigns an empty string. The candidate test directly exercises the exported `parse` symbol and deterministically fails on HEAD with `expected '' to be undefined`, confirming an unintended behavioral change despite the PR claiming no behavioral change.",
+          "citedRubFakeRules": [
+            "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 4615
+        }
+      ],
+      "assessedAt": "2026-12-01T21:53:29.665Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "decision": "SURFACE_CATCH",
+      "finalScore": 0.89,
+      "meanJudgeProbability": 0.92,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.8,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.92,
+          "severity": "MEDIUM",
+          "rationale": "Diff removes the `cookieValue.length >= 2` guard before quote-stripping in parse. For a lone `\"` value (length 1), BASE skips stripping, the value fails validCookieValueRegEx, and the key is omitted. HEAD's `startsWith('\"') && endsWith('\"')` is true for the single char, so slice(1,-1) yields '' which passes the value regex and incorrectly emits the key with an empty value. The test asserts exactly this edge case and fails deterministically on HEAD (expected false, actual true) while passing on BASE. PR claims no behavioral change, so this is an unintended regression, not an intentional change. Test is a clean black-box contract assertion on the unchanged exported `parse` symbol.",
+          "citedRubFakeRules": [
+            "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 1968
+        }
+      ],
+      "assessedAt": "2026-12-01T21:53:29.665Z"
+    }
+  ],
+  "telemetry": {
+    "totalDurationMs": 50766,
+    "inputTokens": 7970,
+    "outputTokens": 5840,
+    "funnel": {
+      "generated": 4,
+      "repairedOnBase": 0,
+      "verifiedWeakCatches": 4,
+      "survivedRubFake": 4,
+      "assessed": 4,
+      "surfaced": 2
+    },
+    "targetPackages": [
+      ""
+    ]
+  },
+  "completedAt": "2026-12-01T21:53:34.281Z"
+}

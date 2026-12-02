@@ -1,0 +1,764 @@
+{
+  "schemaVersion": "1.1",
+  "provenance": {
+    "toolVersion": "0.1.0",
+    "nodeVersion": "v26.13.1",
+    "platform": "win32-arm64",
+    "config": {
+      "benchmarkCaseId": "mcp-sdk-clean-05",
+      "maxCandidates": 4,
+      "confirmationRuns": 1,
+      "assessKilledCandidatesForAblation": true
+    },
+    "llm": {
+      "generator": {
+        "provider": "openrouter",
+        "model": "deepseek/deepseek-v4.1-flash-1017"
+      },
+      "judges": [
+        {
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017"
+        }
+      ],
+      "judgeIsGenerator": true
+    },
+    "replay": false
+  },
+  "repoRoot": "<capture-tmp>\\jittest-bench-repos\\mcp-sdk",
+  "baseSha": "e0a0ab74d9baed74572c9f435313fb6daef1b989",
+  "headSha": "7c49b47fb3a58b51cec8fd0b337f656515f1a2b7",
+  "diffContext": {
+    "schemaVersion": "1.0",
+    "repoRoot": "<capture-tmp>\\jittest-bench-repos\\mcp-sdk",
+    "baseSha": "e0a0ab74d9baed74572c9f435313fb6daef1b989",
+    "headSha": "7c49b47fb3a58b51cec8fd0b337f656515f1a2b7",
+    "extractedAt": "2026-12-01T22:41:59.272Z",
+    "changeMetadata": {
+      "commitMessages": [
+        "perf: construct the default Ajv engine lazily on first validation (#2458)"
+      ],
+      "prTitle": "perf: construct the default Ajv engine lazily on first validation (#2458)",
+      "prBody": "Original upstream commit 7c49b47f: perf: construct the default Ajv engine lazily on first validation (#2458)"
+    },
+    "owningPackages": [
+      {
+        "name": "@modelcontextprotocol/core-internal",
+        "rootDir": "<capture-tmp>\\jittest-bench-repos\\mcp-sdk\\packages\\core-internal",
+        "relativeRootDir": "packages/core-internal",
+        "packageManager": "pnpm",
+        "tsconfigPath": "packages/core-internal/tsconfig.json",
+        "vitestConfigPath": "packages/core-internal/vitest.config.js"
+      }
+    ],
+    "changedFiles": [
+      {
+        "path": ".changeset/lazy-ajv-engine.md",
+        "status": "added",
+        "category": "other",
+        "hunks": [
+          {
+            "oldStart": 0,
+            "oldCount": 0,
+            "newStart": 1,
+            "newCount": 6,
+            "addedLines": [
+              "---",
+              "'@modelcontextprotocol/client': patch",
+              "'@modelcontextprotocol/server': patch",
+              "---",
+              "",
+              "Construct the default Ajv validation engine lazily on first validation. Creating a `Client` or `Server` no longer pays the ajv + ajv-formats instantiation cost at startup when no JSON Schema validation ever runs."
+            ],
+            "removedLines": []
+          }
+        ]
+      },
+      {
+        "path": "packages/core-internal/src/validators/ajvProvider.ts",
+        "status": "modified",
+        "category": "source",
+        "hunks": [
+          {
+            "oldStart": 82,
+            "oldCount": 1,
+            "newStart": 82,
+            "newCount": 1,
+            "addedLines": [
+              "    private _ajv: AjvLike | undefined;"
+            ],
+            "removedLines": [
+              "    private readonly _ajv: AjvLike;"
+            ]
+          },
+          {
+            "oldStart": 91,
+            "oldCount": 2,
+            "newStart": 91,
+            "newCount": 4,
+            "addedLines": [
+              "     * `ajv-formats` registered — **lazily, on the first {@linkcode getValidator} call**, so",
+              "     * constructing the provider (e.g. as the default validator of a `Client`/`Server` that never",
+              "     * validates a JSON Schema) does not pay the ajv + ajv-formats instantiation cost. The parameter",
+              "     * is typed structurally so consumers who don't pass an instance need not have `ajv` installed."
+            ],
+            "removedLines": [
+              "     * `ajv-formats` registered. The parameter is typed structurally so consumers who don't pass an",
+              "     * instance need not have `ajv` installed."
+            ]
+          },
+          {
+            "oldStart": 96,
+            "oldCount": 1,
+            "newStart": 98,
+            "newCount": 6,
+            "addedLines": [
+              "        this._ajv = ajv;",
+              "    }",
+              "",
+              "    /** The underlying engine — the default instance is created on first use. */",
+              "    private get ajv(): AjvLike {",
+              "        return (this._ajv ??= createDefaultAjvInstance());"
+            ],
+            "removedLines": [
+              "        this._ajv = ajv ?? createDefaultAjvInstance();"
+            ]
+          },
+          {
+            "oldStart": 115,
+            "oldCount": 0,
+            "newStart": 123,
+            "newCount": 1,
+            "addedLines": [
+              "        const engine = this.ajv;"
+            ],
+            "removedLines": []
+          },
+          {
+            "oldStart": 118,
+            "oldCount": 2,
+            "newStart": 126,
+            "newCount": 2,
+            "addedLines": [
+              "                ? (engine.getSchema(schema.$id) ?? engine.compile(schema))",
+              "                : engine.compile(schema);"
+            ],
+            "removedLines": [
+              "                ? (this._ajv.getSchema(schema.$id) ?? this._ajv.compile(schema))",
+              "                : this._ajv.compile(schema);"
+            ]
+          },
+          {
+            "oldStart": 133,
+            "oldCount": 1,
+            "newStart": 141,
+            "newCount": 1,
+            "addedLines": [
+              "                      errorMessage: engine.errorsText(ajvValidator.errors)"
+            ],
+            "removedLines": [
+              "                      errorMessage: this._ajv.errorsText(ajvValidator.errors)"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "packages/core-internal/test/validators/ajvLazyInit.test.ts",
+        "status": "added",
+        "category": "test",
+        "hunks": [
+          {
+            "oldStart": 0,
+            "oldCount": 0,
+            "newStart": 1,
+            "newCount": 57,
+            "addedLines": [
+              "import { describe, expect, it } from 'vitest';",
+              "",
+              "import { AjvJsonSchemaValidator } from '../../src/validators/ajvProvider';",
+              "",
+              "/** Peeks at the provider's private engine slot without triggering the lazy getter. */",
+              "function engineSlot(provider: AjvJsonSchemaValidator): unknown {",
+              "    return (provider as unknown as { _ajv: unknown })._ajv;",
+              "}",
+              "",
+              "describe('AjvJsonSchemaValidator lazy engine construction', () => {",
+              "    it('does not construct the default Ajv engine until the first getValidator call', () => {",
+              "        const provider = new AjvJsonSchemaValidator();",
+              "        expect(engineSlot(provider)).toBeUndefined();",
+              "",
+              "        const validate = provider.getValidator<{ a?: string }>({ type: 'object', properties: { a: { type: 'string' } } });",
+              "        expect(engineSlot(provider)).toBeDefined();",
+              "        expect(validate({ a: 'x' }).valid).toBe(true);",
+              "        expect(validate({ a: 1 }).valid).toBe(false);",
+              "    });",
+              "",
+              "    it('reuses one engine across getValidator calls', () => {",
+              "        const provider = new AjvJsonSchemaValidator();",
+              "        provider.getValidator({ type: 'string' });",
+              "        const first = engineSlot(provider);",
+              "        provider.getValidator({ type: 'number' });",
+              "        expect(engineSlot(provider)).toBe(first);",
+              "    });",
+              "",
+              "    it('uses a caller-supplied engine immediately and never replaces it', () => {",
+              "        let compiles = 0;",
+              "        const fake = {",
+              "            compile: () => {",
+              "                compiles += 1;",
+              "                return Object.assign(() => true, { errors: undefined });",
+              "            },",
+              "            getSchema: () => undefined,",
+              "            // eslint-disable-next-line @typescript-eslint/no-explicit-any",
+              "            errorsText: (_errors?: any) => ''",
+              "        };",
+              "        const provider = new AjvJsonSchemaValidator(fake);",
+              "        expect(engineSlot(provider)).toBe(fake);",
+              "",
+              "        const validate = provider.getValidator({ type: 'object' });",
+              "        expect(compiles).toBe(1);",
+              "        expect(validate({}).valid).toBe(true);",
+              "        expect(engineSlot(provider)).toBe(fake);",
+              "    });",
+              "",
+              "    it('still rejects non-2020-12 $schema dialects before constructing the default engine', () => {",
+              "        const provider = new AjvJsonSchemaValidator();",
+              "        expect(() => provider.getValidator({ $schema: 'http://json-schema.org/draft-07/schema#', type: 'object' })).toThrow(",
+              "            /unsupported dialect/",
+              "        );",
+              "        // The dialect check fires before engine construction — no engine was built for the rejected schema.",
+              "        expect(engineSlot(provider)).toBeUndefined();",
+              "    });",
+              "});"
+            ],
+            "removedLines": []
+          }
+        ]
+      }
+    ],
+    "changedSymbols": [
+      {
+        "name": "ajv",
+        "qualifiedName": "AjvJsonSchemaValidator.ajv",
+        "kind": "getter",
+        "filePath": "packages/core-internal/src/validators/ajvProvider.ts",
+        "exported": true,
+        "status": "added",
+        "headSignature": "AjvLike",
+        "signatureChanged": true,
+        "headRange": {
+          "start": 102,
+          "end": 104
+        },
+        "eligibleForCatchingTest": false
+      },
+      {
+        "name": "getValidator",
+        "qualifiedName": "AjvJsonSchemaValidator.getValidator",
+        "kind": "method",
+        "filePath": "packages/core-internal/src/validators/ajvProvider.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "<T>(schema: JsonSchemaType) => JsonSchemaValidator<T>",
+        "headSignature": "<T>(schema: JsonSchemaType) => JsonSchemaValidator<T>",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 99,
+          "end": 136
+        },
+        "headRange": {
+          "start": 106,
+          "end": 144
+        },
+        "baseSourceExcerpt": "getValidator<T>(schema: JsonSchemaType): JsonSchemaValidator<T> {\n        // Caller supplied a specific engine — do not second-guess by `$schema`\n        // (bring-your-own-validator means bring-your-own-dialect).\n        if (\n            !this._userAjv &&\n            '$schema' in schema &&\n            typeof schema.$schema === 'string' &&\n            !DRAFT_2020_12_URIS.has(schema.$schema.replace(/#$/, ''))\n        ) {\n            const declared = schema.$schema.slice(0, 200);\n            throw new Error(\n                `JSON Schema declares an unsupported dialect (\"$schema\": \"${declared}\"). ` +\n                    `The default validator supports JSON Schema 2020-12 only; pass a pre-configured ` +\n                    `Ajv instance to AjvJsonSchemaValidator(ajv) to validate other dialects.`\n            );\n        }\n\n        const ajvValidator =\n            '$id' in schema && typeof schema.$id === 'string'\n                ? (this._ajv.getSchema(schema.$id) ?? this._ajv.compile(schema))\n                : this._ajv.compile(schema);\n\n        return (input: unknown): JsonSchemaValidatorResult<T> => {\n            const valid = ajvValidator(input);\n\n            return valid\n                ? {\n                      valid: true,\n                      data: input as T,\n                      errorMessage: undefined\n                  }\n                : {\n                      valid: false,\n                      data: undefined,\n                      errorMessage: this._ajv.errorsText(ajvValidator.errors)\n                  };\n        };\n    }",
+        "eligibleForCatchingTest": true
+      }
+    ],
+    "referencedTypes": [
+      {
+        "name": "AjvLike",
+        "filePath": "packages/core-internal/src/validators/ajvProvider.ts",
+        "declarationText": "interface AjvLike {\n    compile: (schema: unknown) => AjvValidateFunction;\n    getSchema: (keyRef: string) => AjvValidateFunction | undefined;\n    // eslint-disable-next-line @typescript-eslint/no-explicit-any\n    errorsText: (errors?: any) => string;\n}"
+      },
+      {
+        "name": "JsonSchemaType",
+        "filePath": "packages/core-internal/src/validators/types.ts",
+        "declarationText": "export type JsonSchemaType = JSONSchema.Interface;"
+      },
+      {
+        "name": "JsonSchemaValidator",
+        "filePath": "packages/core-internal/src/validators/types.ts",
+        "declarationText": "export type JsonSchemaValidator<T> = (input: unknown) => JsonSchemaValidatorResult<T>;"
+      },
+      {
+        "name": "JsonSchemaValidatorResult",
+        "filePath": "packages/core-internal/src/validators/types.ts",
+        "declarationText": "export type JsonSchemaValidatorResult<T> =\n    | { valid: true; data: T; errorMessage: undefined }\n    | { valid: false; data: undefined; errorMessage: string };"
+      }
+    ],
+    "relatedTestFiles": [],
+    "lockfileChanged": false
+  },
+  "candidates": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "strategy": "dodgy-diff",
+      "generatedByStrategies": [
+        "dodgy-diff"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "getValidator uses user-supplied Ajv instance for compilation",
+      "targetSymbol": "AjvJsonSchemaValidator.getValidator",
+      "hypothesis": "BASE stores the user-provided Ajv in _ajv and uses it directly. HEAD lazily initializes via the `ajv` getter which returns `this._ajv ??= createDefaultAjvInstance()`. If the user-supplied instance is falsy-checked incorrectly or the getter overrides it, the custom engine would be bypassed. A test with a spy Ajv instance verifying compile is called on the supplied engine catches regressions.",
+      "code": "import { describe, it, expect, vi } from 'vitest';\nimport { AjvJsonSchemaValidator } from '../src/validators/ajvProvider.js';\n\ndescribe('AjvJsonSchemaValidator.getValidator with user Ajv', () => {\n    it('compiles using the user-supplied engine', () => {\n        const validate = vi.fn(() => true);\n        const compile = vi.fn(() => validate);\n        const getSchema = vi.fn(() => undefined);\n        const errorsText = vi.fn(() => '');\n        const userAjv = { compile, getSchema, errorsText };\n\n        const provider = new AjvJsonSchemaValidator(userAjv as any);\n        const schema = { type: 'object' } as any;\n        const validator = provider.getValidator(schema);\n\n        expect(compile).toHaveBeenCalledTimes(1);\n        expect(compile).toHaveBeenCalledWith(schema);\n\n        const result = validator({ a: 1 });\n        expect(result).toEqual({ valid: true, data: { a: 1 }, errorMessage: undefined });\n        expect(validate).toHaveBeenCalledWith({ a: 1 });\n    });\n\n    it('reports errors via the user-supplied engine errorsText', () => {\n        const validate = vi.fn(() => false);\n        validate.errors = [{ message: 'bad' }];\n        const compile = vi.fn(() => validate);\n        const getSchema = vi.fn(() => undefined);\n        const errorsText = vi.fn(() => 'some error');\n        const userAjv = { compile, getSchema, errorsText };\n\n        const provider = new AjvJsonSchemaValidator(userAjv as any);\n        const validator = provider.getValidator({ type: 'object' } as any);\n        const result = validator({});\n\n        expect(result).toEqual({ valid: false, data: undefined, errorMessage: 'some error' });\n        expect(errorsText).toHaveBeenCalledWith(validate.errors);\n    });\n});",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T22:42:03.831Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "strategy": "dodgy-diff",
+      "generatedByStrategies": [
+        "dodgy-diff"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "getValidator uses getSchema when $id present on user engine",
+      "targetSymbol": "AjvJsonSchemaValidator.getValidator",
+      "hypothesis": "BASE resolves via `this._ajv.getSchema(schema.$id) ?? this._ajv.compile(schema)`. HEAD routes through the lazy `engine` getter. A regression could drop the getSchema-first path or fail to fall back to compile when getSchema returns undefined. Test verifies both branches on a user-supplied engine.",
+      "code": "import { describe, it, expect, vi } from 'vitest';\nimport { AjvJsonSchemaValidator } from '../src/validators/ajvProvider.js';\n\ndescribe('AjvJsonSchemaValidator.getValidator $id resolution', () => {\n    it('uses getSchema when it returns a validator', () => {\n        const existing = vi.fn(() => true);\n        const compile = vi.fn(() => vi.fn(() => true));\n        const getSchema = vi.fn(() => existing);\n        const errorsText = vi.fn(() => '');\n        const userAjv = { compile, getSchema, errorsText };\n\n        const provider = new AjvJsonSchemaValidator(userAjv as any);\n        const schema = { $id: 'https://example.com/s', type: 'object' } as any;\n        const validator = provider.getValidator(schema);\n\n        expect(getSchema).toHaveBeenCalledWith('https://example.com/s');\n        expect(compile).not.toHaveBeenCalled();\n\n        const result = validator({ x: 1 });\n        expect(result).toEqual({ valid: true, data: { x: 1 }, errorMessage: undefined });\n        expect(existing).toHaveBeenCalledWith({ x: 1 });\n    });\n\n    it('falls back to compile when getSchema returns undefined', () => {\n        const compiled = vi.fn(() => true);\n        const compile = vi.fn(() => compiled);\n        const getSchema = vi.fn(() => undefined);\n        const errorsText = vi.fn(() => '');\n        const userAjv = { compile, getSchema, errorsText };\n\n        const provider = new AjvJsonSchemaValidator(userAjv as any);\n        const schema = { $id: 'https://example.com/missing', type: 'object' } as any;\n        const validator = provider.getValidator(schema);\n\n        expect(getSchema).toHaveBeenCalledWith('https://example.com/missing');\n        expect(compile).toHaveBeenCalledWith(schema);\n\n        const result = validator({ y: 2 });\n        expect(result).toEqual({ valid: true, data: { y: 2 }, errorMessage: undefined });\n        expect(compiled).toHaveBeenCalledWith({ y: 2 });\n    });\n});",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T22:42:03.831Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "strategy": "intent-aware",
+      "generatedByStrategies": [
+        "intent-aware"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "Default Ajv engine is reused across getValidator calls (lazy init is stable)",
+      "targetSymbol": "AjvJsonSchemaValidator.getValidator",
+      "hypothesis": "On BASE the default Ajv instance is created once in the constructor and stored in _ajv, so all validators share the same engine. On HEAD the engine is created lazily via `this._ajv ??= createDefaultAjvInstance()`. If the lazy getter were mis-implemented (e.g. not memoized, or the field reset), each getValidator call could create a fresh engine, breaking schema registration/`$id` reuse semantics. This test verifies that a schema registered by `$id` on one validator is resolvable by a subsequent getValidator call on the same provider instance — behavior that depends on a single shared engine.",
+      "code": "import { describe, it, expect } from 'vitest';\nimport { AjvJsonSchemaValidator } from '../src/validators/ajvProvider.js';\n\ndescribe('AjvJsonSchemaValidator lazy default engine', () => {\n    it('shares one default engine across getValidator calls so $id schemas resolve', () => {\n        const provider = new AjvJsonSchemaValidator();\n\n        const schemaA = {\n            $id: 'https://example.com/a',\n            type: 'object',\n            properties: { x: { type: 'number' } },\n            required: ['x']\n        } as any;\n\n        const validatorA = provider.getValidator<{ x: number }>(schemaA);\n        expect(validatorA({ x: 1 })).toEqual({\n            valid: true,\n            data: { x: 1 },\n            errorMessage: undefined\n        });\n\n        // A second schema referencing the first by $id must resolve against the\n        // same underlying engine instance.\n        const schemaB = {\n            $id: 'https://example.com/b',\n            type: 'object',\n            properties: { a: { $ref: 'https://example.com/a' } },\n            required: ['a']\n        } as any;\n\n        const validatorB = provider.getValidator<{ a: { x: number } }>(schemaB);\n        const okResult = validatorB({ a: { x: 5 } });\n        expect(okResult.valid).toBe(true);\n        expect(okResult.data).toEqual({ a: { x: 5 } });\n\n        const badResult = validatorB({ a: { x: 'nope' } });\n        expect(badResult.valid).toBe(false);\n        expect(badResult.data).toBeUndefined();\n        expect(typeof badResult.errorMessage).toBe('string');\n    });\n});",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T22:42:07.209Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "strategy": "intent-aware",
+      "generatedByStrategies": [
+        "intent-aware"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "Unsupported $schema dialect is rejected before any engine work",
+      "targetSymbol": "AjvJsonSchemaValidator.getValidator",
+      "hypothesis": "On BASE the dialect check runs before touching `_ajv` (which is already constructed). On HEAD the lazy `engine = this.ajv` line was inserted at the top of getValidator, before the `$schema` dialect guard. If the guard ordering regressed, an unsupported dialect could either be silently accepted or throw a different error. This test asserts the specific unsupported-dialect error is still thrown for a non-2020-12 `$schema` when no user Ajv is supplied.",
+      "code": "import { describe, it, expect } from 'vitest';\nimport { AjvJsonSchemaValidator } from '../src/validators/ajvProvider.js';\n\ndescribe('AjvJsonSchemaValidator dialect guard', () => {\n    it('throws for an unsupported $schema dialect on the default engine', () => {\n        const provider = new AjvJsonSchemaValidator();\n\n        const schema = {\n            $schema: 'http://json-schema.org/draft-07/schema#',\n            type: 'object',\n            properties: { x: { type: 'number' } }\n        } as any;\n\n        expect(() => provider.getValidator(schema)).toThrow(\n            /unsupported dialect/\n        );\n    });\n\n    it('accepts a 2020-12 $schema dialect and validates correctly', () => {\n        const provider = new AjvJsonSchemaValidator();\n\n        const schema = {\n            $schema: 'https://json-schema.org/draft/2020-12/schema',\n            type: 'object',\n            properties: { x: { type: 'number' } },\n            required: ['x']\n        } as any;\n\n        const validator = provider.getValidator<{ x: number }>(schema);\n        expect(validator({ x: 2 })).toEqual({\n            valid: true,\n            data: { x: 2 },\n            errorMessage: undefined\n        });\n        const bad = validator({ x: 'str' });\n        expect(bad.valid).toBe(false);\n        expect(bad.data).toBeUndefined();\n        expect(typeof bad.errorMessage).toBe('string');\n    });\n});",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T22:42:07.209Z"
+    }
+  ],
+  "receipts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "candidateFilePath": "packages/core-internal/__ephemeral_catch__/dodgy-diff-01.test.ts",
+      "baseSha": "e0a0ab74d9baed74572c9f435313fb6daef1b989",
+      "headSha": "7c49b47fb3a58b51cec8fd0b337f656515f1a2b7",
+      "backend": "local-worktree",
+      "verdict": "NO_CATCH",
+      "verdictReason": "Candidate passed on both base and head (1/1).",
+      "determinism": {
+        "runsPerRevision": 1,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "e0a0ab74d9baed74572c9f435313fb6daef1b989",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1045,
+          "numTotalTests": 2,
+          "numPassedTests": 2,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-01-r1.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "7c49b47fb3a58b51cec8fd0b337f656515f1a2b7",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 886,
+          "numTotalTests": 2,
+          "numPassedTests": 2,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-01-r1.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "unfrozen-install",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T22:42:40.454Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "candidateFilePath": "packages/core-internal/__ephemeral_catch__/dodgy-diff-02.test.ts",
+      "baseSha": "e0a0ab74d9baed74572c9f435313fb6daef1b989",
+      "headSha": "7c49b47fb3a58b51cec8fd0b337f656515f1a2b7",
+      "backend": "local-worktree",
+      "verdict": "NO_CATCH",
+      "verdictReason": "Candidate passed on both base and head (1/1).",
+      "determinism": {
+        "runsPerRevision": 1,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "e0a0ab74d9baed74572c9f435313fb6daef1b989",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 827,
+          "numTotalTests": 2,
+          "numPassedTests": 2,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-02-r1.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "7c49b47fb3a58b51cec8fd0b337f656515f1a2b7",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 973,
+          "numTotalTests": 2,
+          "numPassedTests": 2,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-02-r1.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "unfrozen-install",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T22:42:42.263Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "candidateFilePath": "packages/core-internal/__ephemeral_catch__/intent-aware-01.test.ts",
+      "baseSha": "e0a0ab74d9baed74572c9f435313fb6daef1b989",
+      "headSha": "7c49b47fb3a58b51cec8fd0b337f656515f1a2b7",
+      "backend": "local-worktree",
+      "verdict": "NO_CATCH",
+      "verdictReason": "Candidate passed on both base and head (1/1).",
+      "determinism": {
+        "runsPerRevision": 1,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "e0a0ab74d9baed74572c9f435313fb6daef1b989",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1046,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-01-r1.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "7c49b47fb3a58b51cec8fd0b337f656515f1a2b7",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 865,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-01-r1.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "unfrozen-install",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T22:42:44.182Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "candidateFilePath": "packages/core-internal/__ephemeral_catch__/intent-aware-02.test.ts",
+      "baseSha": "e0a0ab74d9baed74572c9f435313fb6daef1b989",
+      "headSha": "7c49b47fb3a58b51cec8fd0b337f656515f1a2b7",
+      "backend": "local-worktree",
+      "verdict": "NO_CATCH",
+      "verdictReason": "Candidate passed on both base and head (1/1).",
+      "determinism": {
+        "runsPerRevision": 1,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "e0a0ab74d9baed74572c9f435313fb6daef1b989",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 865,
+          "numTotalTests": 2,
+          "numPassedTests": 2,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-02-r1.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "7c49b47fb3a58b51cec8fd0b337f656515f1a2b7",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 985,
+          "numTotalTests": 2,
+          "numPassedTests": 2,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-02-r1.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "unfrozen-install",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T22:42:46.075Z"
+    }
+  ],
+  "rubFakeVerdicts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "action": "KILL",
+      "priorScore": 0,
+      "scoreDelta": 0,
+      "summary": "Killed: candidate receipt verdict is \"NO_CATCH\" (expected \"VERIFIED_WEAK_CATCH\").",
+      "findings": [
+        {
+          "ruleId": "RF_KILL_NON_WEAK_CATCH",
+          "severity": "KILL",
+          "weight": 0,
+          "message": "Receipt verdict \"NO_CATCH\" is not VERIFIED_WEAK_CATCH.",
+          "evidence": "Candidate passed on both base and head (1/1)."
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 2,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 6,
+        "strongAssertionCount": 2,
+        "weakAssertionCount": 0,
+        "mockCallCount": 8,
+        "typeEscapeHatchCount": 4,
+        "targetedChangedSymbols": [
+          "AjvJsonSchemaValidator.ajv",
+          "AjvJsonSchemaValidator.getValidator"
+        ],
+        "matchedChangedFiles": [
+          "packages/core-internal/src/validators/ajvProvider.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "action": "KILL",
+      "priorScore": 0,
+      "scoreDelta": 0,
+      "summary": "Killed: candidate receipt verdict is \"NO_CATCH\" (expected \"VERIFIED_WEAK_CATCH\").",
+      "findings": [
+        {
+          "ruleId": "RF_KILL_NON_WEAK_CATCH",
+          "severity": "KILL",
+          "weight": 0,
+          "message": "Receipt verdict \"NO_CATCH\" is not VERIFIED_WEAK_CATCH.",
+          "evidence": "Candidate passed on both base and head (1/1)."
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 2,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 8,
+        "strongAssertionCount": 2,
+        "weakAssertionCount": 0,
+        "mockCallCount": 9,
+        "typeEscapeHatchCount": 4,
+        "targetedChangedSymbols": [
+          "AjvJsonSchemaValidator.ajv",
+          "AjvJsonSchemaValidator.getValidator"
+        ],
+        "matchedChangedFiles": [
+          "packages/core-internal/src/validators/ajvProvider.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "action": "KILL",
+      "priorScore": 0,
+      "scoreDelta": 0,
+      "summary": "Killed: candidate receipt verdict is \"NO_CATCH\" (expected \"VERIFIED_WEAK_CATCH\").",
+      "findings": [
+        {
+          "ruleId": "RF_KILL_NON_WEAK_CATCH",
+          "severity": "KILL",
+          "weight": 0,
+          "message": "Receipt verdict \"NO_CATCH\" is not VERIFIED_WEAK_CATCH.",
+          "evidence": "Candidate passed on both base and head (1/1)."
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 6,
+        "strongAssertionCount": 5,
+        "weakAssertionCount": 1,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 2,
+        "targetedChangedSymbols": [
+          "AjvJsonSchemaValidator.ajv",
+          "AjvJsonSchemaValidator.getValidator"
+        ],
+        "matchedChangedFiles": [
+          "packages/core-internal/src/validators/ajvProvider.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "action": "KILL",
+      "priorScore": 0,
+      "scoreDelta": 0,
+      "summary": "Killed: candidate receipt verdict is \"NO_CATCH\" (expected \"VERIFIED_WEAK_CATCH\").",
+      "findings": [
+        {
+          "ruleId": "RF_KILL_NON_WEAK_CATCH",
+          "severity": "KILL",
+          "weight": 0,
+          "message": "Receipt verdict \"NO_CATCH\" is not VERIFIED_WEAK_CATCH.",
+          "evidence": "Candidate passed on both base and head (1/1)."
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 2,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 5,
+        "strongAssertionCount": 4,
+        "weakAssertionCount": 1,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 2,
+        "targetedChangedSymbols": [
+          "AjvJsonSchemaValidator.ajv",
+          "AjvJsonSchemaValidator.getValidator"
+        ],
+        "matchedChangedFiles": [
+          "packages/core-internal/src/validators/ajvProvider.ts"
+        ]
+      }
+    }
+  ],
+  "assessments": [],
+  "surfacedCatches": [],
+  "telemetry": {
+    "totalDurationMs": 96165,
+    "inputTokens": 3556,
+    "outputTokens": 2524,
+    "funnel": {
+      "generated": 4,
+      "repairedOnBase": 0,
+      "verifiedWeakCatches": 0,
+      "survivedRubFake": 0,
+      "assessed": 0,
+      "surfaced": 0
+    },
+    "targetPackages": [
+      "packages/core-internal"
+    ]
+  },
+  "completedAt": "2026-12-01T22:43:24.150Z"
+}

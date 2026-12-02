@@ -1,0 +1,1654 @@
+{
+  "schemaVersion": "1.1",
+  "provenance": {
+    "toolVersion": "0.1.0",
+    "nodeVersion": "v26.13.1",
+    "platform": "win32-arm64",
+    "config": {
+      "benchmarkCaseId": "mcp-sdk-clean-02",
+      "maxCandidates": 4,
+      "confirmationRuns": 1,
+      "assessKilledCandidatesForAblation": true
+    },
+    "llm": {
+      "generator": {
+        "provider": "openrouter",
+        "model": "deepseek/deepseek-v4.1-flash-1017"
+      },
+      "judges": [
+        {
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017"
+        }
+      ],
+      "judgeIsGenerator": true
+    },
+    "replay": false
+  },
+  "repoRoot": "<capture-tmp>\\jittest-bench-repos\\mcp-sdk",
+  "baseSha": "3f07a325c6741b2374ce2255846dfa0c25f74d03",
+  "headSha": "5db6e38f2bdeb5052f608121e9a2679ff8742af2",
+  "diffContext": {
+    "schemaVersion": "1.0",
+    "repoRoot": "<capture-tmp>\\jittest-bench-repos\\mcp-sdk",
+    "baseSha": "3f07a325c6741b2374ce2255846dfa0c25f74d03",
+    "headSha": "5db6e38f2bdeb5052f608121e9a2679ff8742af2",
+    "extractedAt": "2026-12-01T22:00:47.647Z",
+    "changeMetadata": {
+      "commitMessages": [
+        "refactor(client): response cache stores serialized documents; drop structuredClone (#2468)"
+      ],
+      "prTitle": "refactor(client): response cache stores serialized documents; drop structuredClone (#2468)",
+      "prBody": "Original upstream commit 5db6e38f: refactor(client): response cache stores serialized documents; drop structuredClone (#2468)"
+    },
+    "owningPackages": [
+      {
+        "name": "@modelcontextprotocol/client",
+        "rootDir": "<capture-tmp>\\jittest-bench-repos\\mcp-sdk\\packages\\client",
+        "relativeRootDir": "packages/client",
+        "packageManager": "pnpm",
+        "tsconfigPath": "packages/client/tsconfig.json",
+        "vitestConfigPath": "packages/client/vitest.config.js"
+      }
+    ],
+    "changedFiles": [
+      {
+        "path": ".changeset/response-cache-document-codec.md",
+        "status": "added",
+        "category": "other",
+        "hunks": [
+          {
+            "oldStart": 0,
+            "oldCount": 0,
+            "newStart": 1,
+            "newCount": 7,
+            "addedLines": [
+              "---",
+              "'@modelcontextprotocol/client': minor",
+              "---",
+              "",
+              "The response cache now stores results as JSON-serialized documents (serialize on write, parse on read) instead of live object graphs isolated with `structuredClone`. Same mutation isolation, but no dependency on the `structuredClone` global — whose absence (jest+jsdom, Node < 17) previously made every cache write throw into the store-error swallow, silently disabling caching and output-schema lookups for the session. A value without a JSON representation now fails the write loudly to the error sink, and an undecodable document in an external store is reported, dropped, and read as a miss.",
+              "",
+              "Migration for custom `ResponseCacheStore` implementations: `CacheEntry.value` (and the `set()` entry value) is now `string` — persist and return it verbatim, `JSON.parse` to inspect. Entries persisted by a previous SDK version fail decode once (reported, dropped) and are rewritten on the next fetch."
+            ],
+            "removedLines": []
+          }
+        ]
+      },
+      {
+        "path": "docs/clients/caching.md",
+        "status": "modified",
+        "category": "other",
+        "hunks": [
+          {
+            "oldStart": 67,
+            "oldCount": 1,
+            "newStart": 67,
+            "newCount": 1,
+            "addedLines": [
+              "Every method on the `ResponseCacheStore` interface may return a promise, so a Redis-style store implements the same five methods. `CacheEntry.value` is the JSON-serialized result document — a persistent store persists the string verbatim, no extra serialization step, and behaves identically to the in-memory default. Entries are keyed by connected-server identity, so one store can back many clients: connections to different servers never collide."
+            ],
+            "removedLines": [
+              "Every method on the `ResponseCacheStore` interface may return a promise, so a Redis-style store implements the same five methods. Entries are keyed by connected-server identity, so one store can back many clients: connections to different servers never collide."
+            ]
+          }
+        ]
+      },
+      {
+        "path": "docs/clients/calling.md",
+        "status": "modified",
+        "category": "other",
+        "hunks": [
+          {
+            "oldStart": 33,
+            "oldCount": 1,
+            "newStart": 33,
+            "newCount": 1,
+            "addedLines": [
+              "That `listTools()` already walked every page: when a server splits its list, the SDK follows `nextCursor` page by page and returns one aggregated list with no `nextCursor`. `listPrompts()`, `listResources()`, and `listResourceTemplates()` aggregate the same way."
+            ],
+            "removedLines": [
+              "That `listTools()` already walked every page: when a server splits its list, the SDK follows `nextCursor` page by page and returns one aggregated list with `nextCursor: undefined`. `listPrompts()`, `listResources()`, and `listResourceTemplates()` aggregate the same way."
+            ]
+          }
+        ]
+      },
+      {
+        "path": "docs/migration/upgrade-to-v2.md",
+        "status": "modified",
+        "category": "other",
+        "hunks": [
+          {
+            "oldStart": 1591,
+            "oldCount": 1,
+            "newStart": 1591,
+            "newCount": 1,
+            "addedLines": [
+              "  return an aggregate with no `nextCursor`. Passing `{ cursor }` still fetches one page. Manual"
+            ],
+            "removedLines": [
+              "  return `nextCursor: undefined`. Passing `{ cursor }` still fetches one page. Manual"
+            ]
+          },
+          {
+            "oldStart": 1608,
+            "oldCount": 0,
+            "newStart": 1609,
+            "newCount": 3,
+            "addedLines": [
+              "  `CacheEntry.value` (and the `set()` entry value) is the JSON-serialized result",
+              "  document (`string`, not `unknown`): persist and return it verbatim, `JSON.parse`",
+              "  it to inspect."
+            ],
+            "removedLines": []
+          }
+        ]
+      },
+      {
+        "path": "examples/caching/README.md",
+        "status": "modified",
+        "category": "other",
+        "hunks": [
+          {
+            "oldStart": 35,
+            "oldCount": 2,
+            "newStart": 35,
+            "newCount": 3,
+            "addedLines": [
+              "    async set(key: CacheKey, entry: { value: string; expiresAt?: number; scope?: CacheScope }): Promise<number> {",
+              "        /* write entry under key (value is the JSON-serialized result document —",
+              "           persist the string verbatim); return a monotonically-increasing stamp */"
+            ],
+            "removedLines": [
+              "    async set(key: CacheKey, entry: { value: unknown; expiresAt?: number; scope?: CacheScope }): Promise<number> {",
+              "        /* write entry under key; return a monotonically-increasing stamp */"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "packages/client/src/client/client.ts",
+        "status": "modified",
+        "category": "source",
+        "hunks": [
+          {
+            "oldStart": 1478,
+            "oldCount": 1,
+            "newStart": 1478,
+            "newCount": 1,
+            "addedLines": [
+              "     * returns the complete aggregated list with no `nextCursor`; the"
+            ],
+            "removedLines": [
+              "     * returns the complete aggregated list with `nextCursor: undefined`; the"
+            ]
+          },
+          {
+            "oldStart": 1518,
+            "oldCount": 1,
+            "newStart": 1518,
+            "newCount": 1,
+            "addedLines": [
+              "     * returns the complete aggregated list with no `nextCursor`; the"
+            ],
+            "removedLines": [
+              "     * returns the complete aggregated list with `nextCursor: undefined`; the"
+            ]
+          },
+          {
+            "oldStart": 1560,
+            "oldCount": 1,
+            "newStart": 1560,
+            "newCount": 1,
+            "addedLines": [
+              "     * complete aggregated list with no `nextCursor`; the aggregate is"
+            ],
+            "removedLines": [
+              "     * complete aggregated list with `nextCursor: undefined`; the aggregate is"
+            ]
+          },
+          {
+            "oldStart": 1645,
+            "oldCount": 1,
+            "newStart": 1645,
+            "newCount": 4,
+            "addedLines": [
+              "        // delete, not `= undefined`: the cache's JSON codec drops",
+              "        // explicit-undefined properties, so only absence keeps",
+              "        // `'nextCursor' in result` identical between wire and cache hit.",
+              "        delete acc.nextCursor;"
+            ],
+            "removedLines": [
+              "        acc.nextCursor = undefined;"
+            ]
+          },
+          {
+            "oldStart": 1684,
+            "oldCount": 6,
+            "newStart": 1687,
+            "newCount": 7,
+            "addedLines": [
+              "     * read half): under `cacheMode: 'use'` (the default), a fresh held entry",
+              "     * is served and the round trip is skipped. `'refresh'` and `'bypass'`",
+              "     * always fetch (the caller decides whether to write). Freshness and",
+              "     * decoding live in {@linkcode ClientResponseCache.read}; every hit is",
+              "     * freshly parsed, so the caller owns it outright. A custom store",
+              "     * whose `get()` rejects is routed to `onerror` and treated as a miss —",
+              "     * cache bookkeeping never blocks a request from reaching the wire."
+            ],
+            "removedLines": [
+              "     * read half): under `cacheMode: 'use'` (the default), a held entry whose",
+              "     * `expiresAt` is in the future is returned as a `structuredClone` and the",
+              "     * round trip is skipped. `'refresh'` and `'bypass'` always fetch (the",
+              "     * caller decides whether to write). A custom store whose `get()` rejects",
+              "     * is routed to `onerror` and treated as a miss — cache bookkeeping never",
+              "     * blocks a request from reaching the wire."
+            ]
+          },
+          {
+            "oldStart": 1697,
+            "oldCount": 2,
+            "newStart": 1701,
+            "newCount": 2,
+            "addedLines": [
+              "        const hit = await this._cache.read(method, params).catch(error => void this._reportStoreError(error));",
+              "        if (hit !== undefined) {"
+            ],
+            "removedLines": [
+              "        const entry = await this._cache.read(method, params).catch(error => void this._reportStoreError(error));",
+              "        if (entry?.expiresAt !== undefined && entry.expiresAt > this._cache.now()) {"
+            ]
+          },
+          {
+            "oldStart": 1708,
+            "oldCount": 5,
+            "newStart": 1712,
+            "newCount": 1,
+            "addedLines": [
+              "            return hit.value as R;"
+            ],
+            "removedLines": [
+              "            // Clone on the way out so a caller mutating the returned aggregate",
+              "            // (e.g. `result.tools.sort(...)`) cannot reach the cache or the",
+              "            // stamp-memoized indices derived from it — the same invariant",
+              "            // `_cache.write` upholds on the way in.",
+              "            return structuredClone(entry.value) as R;"
+            ]
+          },
+          {
+            "oldStart": 2372,
+            "oldCount": 1,
+            "newStart": 2372,
+            "newCount": 1,
+            "addedLines": [
+              "     * returns the complete aggregated list with no `nextCursor`; the"
+            ],
+            "removedLines": [
+              "     * returns the complete aggregated list with `nextCursor: undefined`; the"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "packages/client/src/client/responseCache.ts",
+        "status": "modified",
+        "category": "source",
+        "hunks": [
+          {
+            "oldStart": 55,
+            "oldCount": 7,
+            "newStart": 55,
+            "newCount": 9,
+            "addedLines": [
+              " * One cached response body. `value` is the JSON-serialized result document —",
+              " * a store is a dumb string carrier and persists it verbatim; the cache owns",
+              " * both codec halves. `stamp` is the store-generated monotonically increasing write counter —",
+              " * opaque to callers. Derived views (e.g. a `name → Tool` index) memoize",
+              " * against it and re-derive only when it changes. `expiresAt` (absolute ms",
+              " * epoch, `now + ttlMs`) and `scope` are the client-computed freshness",
+              " * metadata; the store MUST persist them and hand them back on `get` so the",
+              " * read path can decide freshness and gate the shared-partition fallback on",
+              " * `scope === 'public'`."
+            ],
+            "removedLines": [
+              " * One cached response body. `value` is the verbatim decoded result; `stamp` is",
+              " * the store-generated monotonically increasing write counter — opaque to",
+              " * callers. Derived views (e.g. a `name → Tool` index) memoize against it and",
+              " * re-derive only when it changes. `expiresAt` (absolute ms epoch, `now +",
+              " * ttlMs`) and `scope` are the client-computed freshness metadata; the store",
+              " * MUST persist them and hand them back on `get` so the read path can decide",
+              " * freshness and gate the shared-partition fallback on `scope === 'public'`."
+            ]
+          },
+          {
+            "oldStart": 64,
+            "oldCount": 1,
+            "newStart": 66,
+            "newCount": 1,
+            "addedLines": [
+              "    readonly value: string;"
+            ],
+            "removedLines": [
+              "    readonly value: unknown;"
+            ]
+          },
+          {
+            "oldStart": 99,
+            "oldCount": 1,
+            "newStart": 101,
+            "newCount": 1,
+            "addedLines": [
+              "    set(key: CacheKey, entry: { value: string; expiresAt?: number; scope?: CacheScope }): MaybePromise<number>;"
+            ],
+            "removedLines": [
+              "    set(key: CacheKey, entry: { value: unknown; expiresAt?: number; scope?: CacheScope }): MaybePromise<number>;"
+            ]
+          },
+          {
+            "oldStart": 178,
+            "oldCount": 1,
+            "newStart": 180,
+            "newCount": 1,
+            "addedLines": [
+              "    set(key: CacheKey, entry: { value: string; expiresAt?: number; scope?: CacheScope }): number {"
+            ],
+            "removedLines": [
+              "    set(key: CacheKey, entry: { value: unknown; expiresAt?: number; scope?: CacheScope }): number {"
+            ]
+          },
+          {
+            "oldStart": 411,
+            "oldCount": 0,
+            "newStart": 414,
+            "newCount": 9,
+            "addedLines": [
+              "        await this._deleteBoth(method, '');",
+              "    }",
+              "",
+              "    /**",
+              "     * Guarded two-partition delete of `{method, params}`: each partition's",
+              "     * `delete` is independently wrapped so a custom store's failure on one is",
+              "     * reported and does not skip the other, and the call always resolves.",
+              "     */",
+              "    private async _deleteBoth(method: string, params: string): Promise<void> {"
+            ],
+            "removedLines": []
+          },
+          {
+            "oldStart": 415,
+            "oldCount": 1,
+            "newStart": 426,
+            "newCount": 1,
+            "addedLines": [
+              "            await this._store.delete({ method, params, partition: ownPartition });"
+            ],
+            "removedLines": [
+              "            await this._store.delete({ method, params: '', partition: ownPartition });"
+            ]
+          },
+          {
+            "oldStart": 421,
+            "oldCount": 1,
+            "newStart": 432,
+            "newCount": 1,
+            "addedLines": [
+              "                await this._store.delete({ method, params, partition: sharedPartition });"
+            ],
+            "removedLines": [
+              "                await this._store.delete({ method, params: '', partition: sharedPartition });"
+            ]
+          },
+          {
+            "oldStart": 452,
+            "oldCount": 14,
+            "newStart": 463,
+            "newCount": 1,
+            "addedLines": [
+              "        await this._deleteBoth(method, params);"
+            ],
+            "removedLines": [
+              "        const ownPartition = this._partitionFor('private');",
+              "        const sharedPartition = this._partitionFor('public');",
+              "        try {",
+              "            await this._store.delete({ method, params, partition: ownPartition });",
+              "        } catch (error) {",
+              "            this._reportError(error);",
+              "        }",
+              "        if (sharedPartition !== ownPartition) {",
+              "            try {",
+              "                await this._store.delete({ method, params, partition: sharedPartition });",
+              "            } catch (error) {",
+              "                this._reportError(error);",
+              "            }",
+              "        }"
+            ]
+          },
+          {
+            "oldStart": 490,
+            "oldCount": 7,
+            "newStart": 488,
+            "newCount": 8,
+            "addedLines": [
+              "     * The value is stored as its JSON-serialized document; serialization",
+              "     * doubles as the mutation barrier, so a caller mutating the returned",
+              "     * aggregate cannot reach the cache or its derived indices. A value that",
+              "     * is not JSON-serializable (reachable only via in-process transports)",
+              "     * fails the write loudly into the `reportError` sink. A custom store",
+              "     * whose `set()` throws or rejects is routed to the same sink and the",
+              "     * write resolves — cache bookkeeping never costs the caller a result it",
+              "     * already fetched."
+            ],
+            "removedLines": [
+              "     * The stored value is a `structuredClone` of `value`, so a caller",
+              "     * mutating the aggregate it was returned (e.g. `result.tools.sort(...)`)",
+              "     * cannot reach the cache or the stamp-memoized indices derived from it. A",
+              "     * custom store whose `set()` throws or rejects is routed to the",
+              "     * `reportError` sink and the write resolves — cache bookkeeping never",
+              "     * costs the caller a result it already fetched (consistent with the",
+              "     * eviction path)."
+            ]
+          },
+          {
+            "oldStart": 532,
+            "oldCount": 1,
+            "newStart": 531,
+            "newCount": 1,
+            "addedLines": [
+              "                { value: encodeCacheValue(value), expiresAt: freshness?.expiresAt, scope: freshness?.scope }"
+            ],
+            "removedLines": [
+              "                { value: structuredClone(value), expiresAt: freshness?.expiresAt, scope: freshness?.scope }"
+            ]
+          },
+          {
+            "oldStart": 551,
+            "oldCount": 4,
+            "newStart": 550,
+            "newCount": 11,
+            "addedLines": [
+              "     * Serve the fresh cached result for `{method, params}`, or `undefined`.",
+              "     * Lookup is the two-probe order (own-partition then this server's shared",
+              "     * partition, gated on `scope === 'public'`); freshness is",
+              "     * `entry.expiresAt > now()` (a missing `expiresAt` is never fresh),",
+              "     * checked BEFORE decoding so stale entries cost no parse. Every hit is",
+              "     * freshly parsed, so the caller owns the value outright. An entry whose",
+              "     * document does not parse or is not an object (corrupted external",
+              "     * store) is reported,",
+              "     * deleted, and treated as a miss — deleted because a fresh-but-corrupt",
+              "     * entry would otherwise re-parse and re-report on every read until its",
+              "     * `expiresAt` passes."
+            ],
+            "removedLines": [
+              "     * Read the cached entry for `{method, params}` via the two-probe lookup",
+              "     * (own-partition then this server's shared partition, gated on",
+              "     * `scope === 'public'`). The caller owns the freshness check",
+              "     * (`entry.expiresAt > now()`); a missing `expiresAt` is never fresh."
+            ]
+          },
+          {
+            "oldStart": 556,
+            "oldCount": 2,
+            "newStart": 562,
+            "newCount": 14,
+            "addedLines": [
+              "    async read(method: string, params?: string): Promise<{ value: unknown } | undefined> {",
+              "        const entry = await this._probe(method, params);",
+              "        if (entry?.expiresAt === undefined || !(entry.expiresAt > this.now())) return undefined;",
+              "        try {",
+              "            const parsed: unknown = JSON.parse(entry.value);",
+              "            if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {",
+              "                throw new TypeError('cached document is not an object');",
+              "            }",
+              "            return { value: parsed };",
+              "        } catch (error) {",
+              "            this._reportError(error);",
+              "            await this._deleteBoth(method, params ?? '');",
+              "            return undefined;",
+              "        }"
+            ],
+            "removedLines": [
+              "    async read(method: string, params?: string): Promise<CacheEntry | undefined> {",
+              "        return this._probe(method, params);"
+            ]
+          },
+          {
+            "oldStart": 594,
+            "oldCount": 0,
+            "newStart": 613,
+            "newCount": 1,
+            "addedLines": [
+              "            const list = this._decodeListTools(entry);"
+            ],
+            "removedLines": []
+          },
+          {
+            "oldStart": 596,
+            "oldCount": 1,
+            "newStart": 615,
+            "newCount": 4,
+            "addedLines": [
+              "            if (list !== undefined) for (const tool of list.tools) byName.set(tool.name, tool);",
+              "            // A failed decode memoizes an EMPTY index under the same stamp, so",
+              "            // the corrupt document is parsed (and reported) once per stamp —",
+              "            // not once per callTool — and a later rewrite re-derives."
+            ],
+            "removedLines": [
+              "            for (const tool of (entry.value as ListToolsResult).tools) byName.set(tool.name, tool);"
+            ]
+          },
+          {
+            "oldStart": 630,
+            "oldCount": 0,
+            "newStart": 653,
+            "newCount": 1,
+            "addedLines": [
+              "            const list = this._decodeListTools(entry) ?? { tools: [] };"
+            ],
+            "removedLines": []
+          },
+          {
+            "oldStart": 632,
+            "oldCount": 1,
+            "newStart": 655,
+            "newCount": 1,
+            "addedLines": [
+              "            for (const tool of list.tools) {"
+            ],
+            "removedLines": [
+              "            for (const tool of (entry.value as ListToolsResult).tools) {"
+            ]
+          },
+          {
+            "oldStart": 639,
+            "oldCount": 0,
+            "newStart": 663,
+            "newCount": 37,
+            "addedLines": [
+              "",
+              "    /** Parse a held `tools/list` document for the index builders; a document",
+              "     * that does not parse OR whose `tools` is not an array of objects",
+              "     * (both mean a corrupted external store) is reported and treated as if",
+              "     * nothing were held. Callers memoize the outcome against the entry's",
+              "     * stamp, so a corrupt document costs one parse + report per stamp, not",
+              "     * per lookup. */",
+              "    private _decodeListTools(entry: CacheEntry): ListToolsResult | undefined {",
+              "        try {",
+              "            const parsed = JSON.parse(entry.value) as ListToolsResult | null;",
+              "            if (!Array.isArray(parsed?.tools) || !parsed.tools.every(t => t !== null && typeof t === 'object')) {",
+              "                throw new TypeError('cached tools/list document has a malformed tools array');",
+              "            }",
+              "            return parsed;",
+              "        } catch (error) {",
+              "            this._reportError(error);",
+              "            return undefined;",
+              "        }",
+              "    }",
+              "}",
+              "",
+              "/**",
+              " * Serialize a result for storage; throws TypeError for anything without a",
+              " * JSON representation (legal wire results always have one). Two failure",
+              " * modes need folding into that one throw: `JSON.stringify` throws on cycles",
+              " * and BigInt, but silently returns `undefined` (not a string) for a",
+              " * top-level function, symbol, or `undefined`.",
+              " */",
+              "function encodeCacheValue(value: unknown): string {",
+              "    let json: string | undefined;",
+              "    try {",
+              "        json = JSON.stringify(value);",
+              "    } catch (error) {",
+              "        throw new TypeError(`cache value is not JSON-serializable: ${error instanceof Error ? error.message : String(error)}`);",
+              "    }",
+              "    if (typeof json !== 'string') throw new TypeError('cache value is not JSON-serializable: it has no JSON representation');",
+              "    return json;"
+            ],
+            "removedLines": []
+          }
+        ]
+      },
+      {
+        "path": "packages/client/test/client/mcpParamMirroring.test.ts",
+        "status": "modified",
+        "category": "test",
+        "hunks": [
+          {
+            "oldStart": 135,
+            "oldCount": 3,
+            "newStart": 135,
+            "newCount": 3,
+            "addedLines": [
+              "        expect(",
+              "            (JSON.parse(store.get({ method: 'tools/list', partition: PART })!.value) as { tools: Tool[] }).tools.map(t => t.name)",
+              "        ).toEqual(['route']);"
+            ],
+            "removedLines": [
+              "        expect((store.get({ method: 'tools/list', partition: PART })?.value as { tools: Tool[] }).tools.map(t => t.name)).toEqual([",
+              "            'route'",
+              "        ]);"
+            ]
+          },
+          {
+            "oldStart": 181,
+            "oldCount": 1,
+            "newStart": 181,
+            "newCount": 1,
+            "addedLines": [
+              "                value: JSON.stringify({"
+            ],
+            "removedLines": [
+              "                value: {"
+            ]
+          },
+          {
+            "oldStart": 188,
+            "oldCount": 1,
+            "newStart": 188,
+            "newCount": 1,
+            "addedLines": [
+              "                })"
+            ],
+            "removedLines": [
+              "                }"
+            ]
+          },
+          {
+            "oldStart": 200,
+            "oldCount": 1,
+            "newStart": 200,
+            "newCount": 1,
+            "addedLines": [
+              "            (JSON.parse(store.get({ method: 'tools/list', partition: PART })!.value) as { tools: Tool[] }).tools[0]?.inputSchema.properties"
+            ],
+            "removedLines": [
+              "            (store.get({ method: 'tools/list', partition: PART })?.value as { tools: Tool[] }).tools[0]?.inputSchema.properties"
+            ]
+          },
+          {
+            "oldStart": 220,
+            "oldCount": 1,
+            "newStart": 220,
+            "newCount": 1,
+            "addedLines": [
+              "                value: JSON.stringify({"
+            ],
+            "removedLines": [
+              "                value: {"
+            ]
+          },
+          {
+            "oldStart": 227,
+            "oldCount": 1,
+            "newStart": 227,
+            "newCount": 1,
+            "addedLines": [
+              "                }),"
+            ],
+            "removedLines": [
+              "                },"
+            ]
+          },
+          {
+            "oldStart": 243,
+            "oldCount": 1,
+            "newStart": 243,
+            "newCount": 1,
+            "addedLines": [
+              "            (JSON.parse(store.get({ method: 'tools/list', partition: PART })!.value) as { tools: Tool[] }).tools[0]?.inputSchema.properties"
+            ],
+            "removedLines": [
+              "            (store.get({ method: 'tools/list', partition: PART })?.value as { tools: Tool[] }).tools[0]?.inputSchema.properties"
+            ]
+          },
+          {
+            "oldStart": 312,
+            "oldCount": 1,
+            "newStart": 312,
+            "newCount": 1,
+            "addedLines": [
+              "                value: JSON.stringify({"
+            ],
+            "removedLines": [
+              "                value: {"
+            ]
+          },
+          {
+            "oldStart": 320,
+            "oldCount": 1,
+            "newStart": 320,
+            "newCount": 1,
+            "addedLines": [
+              "                })"
+            ],
+            "removedLines": [
+              "                }"
+            ]
+          },
+          {
+            "oldStart": 347,
+            "oldCount": 1,
+            "newStart": 347,
+            "newCount": 1,
+            "addedLines": [
+              "            { value: JSON.stringify({ tools: [{ name: 'route', inputSchema: { type: 'object', properties: {} } }] }) }"
+            ],
+            "removedLines": [
+              "            { value: { tools: [{ name: 'route', inputSchema: { type: 'object', properties: {} } }] } }"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "packages/client/test/client/responseCache.test.ts",
+        "status": "modified",
+        "category": "test",
+        "hunks": [
+          {
+            "oldStart": 36,
+            "oldCount": 3,
+            "newStart": 36,
+            "newCount": 3,
+            "addedLines": [
+              "        const s1 = store.set({ method: 'tools/list' }, { value: '1' });",
+              "        const s2 = store.set({ method: 'prompts/list' }, { value: '2' });",
+              "        const s3 = store.set({ method: 'resources/read', params: 'file:///a' }, { value: '3', expiresAt: 123, scope: 'private' });"
+            ],
+            "removedLines": [
+              "        const s1 = store.set({ method: 'tools/list' }, { value: 1 });",
+              "        const s2 = store.set({ method: 'prompts/list' }, { value: 2 });",
+              "        const s3 = store.set({ method: 'resources/read', params: 'file:///a' }, { value: 3, expiresAt: 123, scope: 'private' });"
+            ]
+          },
+          {
+            "oldStart": 42,
+            "oldCount": 1,
+            "newStart": 42,
+            "newCount": 1,
+            "addedLines": [
+              "        expect(store.get({ method: 'tools/list' })).toEqual({ value: '1', stamp: s1 });"
+            ],
+            "removedLines": [
+              "        expect(store.get({ method: 'tools/list' })).toEqual({ value: 1, stamp: s1 });"
+            ]
+          },
+          {
+            "oldStart": 45,
+            "oldCount": 1,
+            "newStart": 45,
+            "newCount": 1,
+            "addedLines": [
+              "            value: '3',"
+            ],
+            "removedLines": [
+              "            value: 3,"
+            ]
+          },
+          {
+            "oldStart": 50,
+            "oldCount": 1,
+            "newStart": 50,
+            "newCount": 1,
+            "addedLines": [
+              "        expect(store.get({ method: 'tools/list', params: '', partition: '' })?.value).toBe('1');"
+            ],
+            "removedLines": [
+              "        expect(store.get({ method: 'tools/list', params: '', partition: '' })?.value).toBe(1);"
+            ]
+          },
+          {
+            "oldStart": 53,
+            "oldCount": 2,
+            "newStart": 53,
+            "newCount": 2,
+            "addedLines": [
+              "        expect(store.get({ method: 'prompts/list' })?.value).toBe('2');",
+              "        expect(store.get({ method: 'resources/read', params: 'file:///a' })?.value).toBe('3');"
+            ],
+            "removedLines": [
+              "        expect(store.get({ method: 'prompts/list' })?.value).toBe(2);",
+              "        expect(store.get({ method: 'resources/read', params: 'file:///a' })?.value).toBe(3);"
+            ]
+          },
+          {
+            "oldStart": 78,
+            "oldCount": 4,
+            "newStart": 78,
+            "newCount": 4,
+            "addedLines": [
+              "        store.set({ method: 'resources/read', partition: 'a\\0b', params: 'c' }, { value: '1' });",
+              "        store.set({ method: 'resources/read', partition: 'a', params: 'b\\0c' }, { value: '2' });",
+              "        expect(store.get({ method: 'resources/read', partition: 'a\\0b', params: 'c' })?.value).toBe('1');",
+              "        expect(store.get({ method: 'resources/read', partition: 'a', params: 'b\\0c' })?.value).toBe('2');"
+            ],
+            "removedLines": [
+              "        store.set({ method: 'resources/read', partition: 'a\\0b', params: 'c' }, { value: 1 });",
+              "        store.set({ method: 'resources/read', partition: 'a', params: 'b\\0c' }, { value: 2 });",
+              "        expect(store.get({ method: 'resources/read', partition: 'a\\0b', params: 'c' })?.value).toBe(1);",
+              "        expect(store.get({ method: 'resources/read', partition: 'a', params: 'b\\0c' })?.value).toBe(2);"
+            ]
+          },
+          {
+            "oldStart": 107,
+            "oldCount": 1,
+            "newStart": 107,
+            "newCount": 1,
+            "addedLines": [
+              "        for (let i = 0; i < 1000; i++) unbounded.set({ method: 'resources/read', params: String(i) }, { value: String(i) });"
+            ],
+            "removedLines": [
+              "        for (let i = 0; i < 1000; i++) unbounded.set({ method: 'resources/read', params: String(i) }, { value: i });"
+            ]
+          },
+          {
+            "oldStart": 122,
+            "oldCount": 1,
+            "newStart": 122,
+            "newCount": 1,
+            "addedLines": [
+              "        for (let i = 0; i < 5; i++) store.set({ method: 'resources/read', params: String(i) }, { value: String(i) });"
+            ],
+            "removedLines": [
+              "        for (let i = 0; i < 5; i++) store.set({ method: 'resources/read', params: String(i) }, { value: i });"
+            ]
+          },
+          {
+            "oldStart": 131,
+            "oldCount": 2,
+            "newStart": 131,
+            "newCount": 2,
+            "addedLines": [
+              "        expect(store.get({ method: 'resources/read', params: '2' })?.value).toBe('2');",
+              "        expect(store.get({ method: 'resources/read', params: '4' })?.value).toBe('4');"
+            ],
+            "removedLines": [
+              "        expect(store.get({ method: 'resources/read', params: '2' })?.value).toBe(2);",
+              "        expect(store.get({ method: 'resources/read', params: '4' })?.value).toBe(4);"
+            ]
+          },
+          {
+            "oldStart": 136,
+            "oldCount": 1,
+            "newStart": 136,
+            "newCount": 1,
+            "addedLines": [
+              "        expect(store.get({ method: 'resources/read', params: '2' })?.value).toBe('2');"
+            ],
+            "removedLines": [
+              "        expect(store.get({ method: 'resources/read', params: '2' })?.value).toBe(2);"
+            ]
+          },
+          {
+            "oldStart": 141,
+            "oldCount": 2,
+            "newStart": 141,
+            "newCount": 2,
+            "addedLines": [
+              "        store.set({ method: 'resources/read', params: 'a', partition: 'p' }, { value: '1' });",
+              "        store.set({ method: 'resources/read', params: 'b', partition: 'p' }, { value: '2' });"
+            ],
+            "removedLines": [
+              "        store.set({ method: 'resources/read', params: 'a', partition: 'p' }, { value: 1 });",
+              "        store.set({ method: 'resources/read', params: 'b', partition: 'p' }, { value: 2 });"
+            ]
+          },
+          {
+            "oldStart": 145,
+            "oldCount": 1,
+            "newStart": 145,
+            "newCount": 1,
+            "addedLines": [
+              "        expect(store.get({ method: 'resources/read', params: 'b', partition: 'p' })?.value).toBe('2');"
+            ],
+            "removedLines": [
+              "        expect(store.get({ method: 'resources/read', params: 'b', partition: 'p' })?.value).toBe(2);"
+            ]
+          },
+          {
+            "oldStart": 197,
+            "oldCount": 1,
+            "newStart": 197,
+            "newCount": 1,
+            "addedLines": [
+              "        // The cache serialized the value on write, so the store and the"
+            ],
+            "removedLines": [
+              "        // The cached entry is a structuredClone, so the store and the"
+            ]
+          },
+          {
+            "oldStart": 199,
+            "oldCount": 4,
+            "newStart": 199,
+            "newCount": 3,
+            "addedLines": [
+              "        expect(",
+              "            (JSON.parse(store.get({ method: 'tools/list', partition: PRE })!.value) as { tools: Tool[] }).tools.map(t => t.name)",
+              "        ).toEqual(['a', 'b']);"
+            ],
+            "removedLines": [
+              "        expect((store.get({ method: 'tools/list', partition: PRE })?.value as { tools: Tool[] }).tools.map(t => t.name)).toEqual([",
+              "            'a',",
+              "            'b'",
+              "        ]);"
+            ]
+          },
+          {
+            "oldStart": 215,
+            "oldCount": 1,
+            "newStart": 214,
+            "newCount": 1,
+            "addedLines": [
+              "        await cache.write('resources/read', { contents: [] }, gen, { expiresAt: Date.now() + 60_000, scope: 'private', params: 'res://a' });"
+            ],
+            "removedLines": [
+              "        await cache.write('resources/read', { contents: [] }, gen, { expiresAt: 1e9, scope: 'private', params: 'res://a' });"
+            ]
+          },
+          {
+            "oldStart": 221,
+            "oldCount": 1,
+            "newStart": 220,
+            "newCount": 5,
+            "addedLines": [
+              "        await cache.write('resources/read', { contents: [] }, genB, {",
+              "            expiresAt: Date.now() + 60_000,",
+              "            scope: 'private',",
+              "            params: 'res://b'",
+              "        });"
+            ],
+            "removedLines": [
+              "        await cache.write('resources/read', { contents: [] }, genB, { expiresAt: 1e9, scope: 'private', params: 'res://b' });"
+            ]
+          },
+          {
+            "oldStart": 225,
+            "oldCount": 1,
+            "newStart": 228,
+            "newCount": 5,
+            "addedLines": [
+              "        await cache.write('resources/read', { contents: [] }, gen2, {",
+              "            expiresAt: Date.now() + 60_000,",
+              "            scope: 'private',",
+              "            params: 'res://a'",
+              "        });"
+            ],
+            "removedLines": [
+              "        await cache.write('resources/read', { contents: [] }, gen2, { expiresAt: 1e9, scope: 'private', params: 'res://a' });"
+            ]
+          },
+          {
+            "oldStart": 267,
+            "oldCount": 1,
+            "newStart": 274,
+            "newCount": 1,
+            "addedLines": [
+              "            expiresAt: Date.now() + 60_000,"
+            ],
+            "removedLines": [
+              "            expiresAt: 1e9,"
+            ]
+          },
+          {
+            "oldStart": 295,
+            "oldCount": 1,
+            "newStart": 302,
+            "newCount": 1,
+            "addedLines": [
+              "        store.set({ method: 'tools/list', partition: PRE }, { value: JSON.stringify({ tools: [TOOL_A, TOOL_B] }) });"
+            ],
+            "removedLines": [
+              "        store.set({ method: 'tools/list', partition: PRE }, { value: { tools: [TOOL_A, TOOL_B] } });"
+            ]
+          },
+          {
+            "oldStart": 303,
+            "oldCount": 1,
+            "newStart": 310,
+            "newCount": 1,
+            "addedLines": [
+              "        store.set({ method: 'tools/list', partition: PRE }, { value: JSON.stringify({ tools: [{ ...TOOL_A }, { ...TOOL_B }] }) });"
+            ],
+            "removedLines": [
+              "        store.set({ method: 'tools/list', partition: PRE }, { value: { tools: [{ ...TOOL_A }, { ...TOOL_B }] } });"
+            ]
+          },
+          {
+            "oldStart": 429,
+            "oldCount": 1,
+            "newStart": 436,
+            "newCount": 1,
+            "addedLines": [
+              "        expect((JSON.parse(entry!.value) as { tools: Tool[] }).tools.map(t => t.name)).toEqual(['a', 'b']);"
+            ],
+            "removedLines": [
+              "        expect((entry?.value as { tools: Tool[] }).tools.map(t => t.name)).toEqual(['a', 'b']);"
+            ]
+          },
+          {
+            "oldStart": 462,
+            "oldCount": 2,
+            "newStart": 469,
+            "newCount": 2,
+            "addedLines": [
+              "        // The cache serialized the value on write, so neither the backing",
+              "        // entry nor the stamp-memoized name → Tool index moved."
+            ],
+            "removedLines": [
+              "        // ClientResponseCache.write stored a structuredClone, so neither the",
+              "        // backing entry nor the stamp-memoized name → Tool index moved."
+            ]
+          },
+          {
+            "oldStart": 645,
+            "oldCount": 1,
+            "newStart": 652,
+            "newCount": 1,
+            "addedLines": [
+              "        // Parse-on-serve: hit is a fresh copy, not the stored object."
+            ],
+            "removedLines": [
+              "        // Clone-on-serve: hit is a fresh copy, not the stored object."
+            ]
+          }
+        ]
+      },
+      {
+        "path": "packages/client/test/client/responseCacheCodec.test.ts",
+        "status": "added",
+        "category": "test",
+        "hunks": [
+          {
+            "oldStart": 0,
+            "oldCount": 0,
+            "newStart": 1,
+            "newCount": 267,
+            "addedLines": [
+              "import type { JSONRPCRequest } from '@modelcontextprotocol/core-internal';",
+              "import { InMemoryTransport } from '@modelcontextprotocol/core-internal';",
+              "import { afterEach, describe, expect, test } from 'vitest';",
+              "import { Client } from '../../src/client/client';",
+              "import type { CacheEntry, CacheKey, ResponseCacheStore } from '../../src/client/responseCache';",
+              "import { ClientResponseCache, InMemoryResponseCacheStore } from '../../src/client/responseCache';",
+              "",
+              "const savedStructuredClone = globalThis.structuredClone;",
+              "",
+              "afterEach(() => {",
+              "    globalThis.structuredClone = savedStructuredClone;",
+              "});",
+              "",
+              "// Scripted server over a raw linked transport pair (the sibling",
+              "// responseCache.test.ts pattern) — the client package's tests must not",
+              "// depend on @modelcontextprotocol/server.",
+              "async function connectedPair() {",
+              "    const [clientTx, serverTx] = InMemoryTransport.createLinkedPair();",
+              "    serverTx.onmessage = m => {",
+              "        const r = m as JSONRPCRequest;",
+              "        if (r.id === undefined) return;",
+              "        if (r.method === 'server/discover') {",
+              "            void serverTx.send({",
+              "                jsonrpc: '2.0',",
+              "                id: r.id,",
+              "                result: {",
+              "                    resultType: 'complete',",
+              "                    supportedVersions: ['2026-07-28'],",
+              "                    capabilities: { tools: {} },",
+              "                    serverInfo: { name: 's', version: '1.0.0' }",
+              "                }",
+              "            });",
+              "        } else if (r.method === 'tools/list') {",
+              "            void serverTx.send({",
+              "                jsonrpc: '2.0',",
+              "                id: r.id,",
+              "                result: {",
+              "                    resultType: 'complete',",
+              "                    ttlMs: 60_000,",
+              "                    cacheScope: 'private',",
+              "                    tools: [{ name: 'echo', description: 'echo', inputSchema: { type: 'object' } }]",
+              "                }",
+              "            });",
+              "        }",
+              "    };",
+              "    await serverTx.start();",
+              "    const client = new Client({ name: 'c', version: '1.0.0' }, { versionNegotiation: { mode: { pin: '2026-07-28' } } });",
+              "    await client.connect(clientTx);",
+              "    const server = { close: () => serverTx.close() };",
+              "    return { client, server };",
+              "}",
+              "",
+              "describe('response cache document codec', () => {",
+              "    test('the cache does not depend on structuredClone existing (jest-jsdom / Node < 17)', async () => {",
+              "        // Pre-codec, both cache edges called the global: environments without",
+              "        // it threw every write into the store-error swallow, silently",
+              "        // disabling caching. The codec (JSON round-trip) has no environment",
+              "        // dependency; this pins that the global is never required again.",
+              "        // @ts-expect-error simulating environments without the global",
+              "        delete globalThis.structuredClone;",
+              "",
+              "        const { client, server } = await connectedPair();",
+              "        const errors: unknown[] = [];",
+              "        client.onerror = e => errors.push(e);",
+              "        const first = await client.listTools();",
+              "        const second = await client.listTools();",
+              "        expect(first.tools.map(t => t.name)).toEqual(['echo']);",
+              "        expect(second.tools.map(t => t.name)).toEqual(['echo']);",
+              "        expect(errors).toEqual([]);",
+              "        await client.close();",
+              "        await server.close();",
+              "    });",
+              "",
+              "    test('served results are caller-owned: mutating one hit cannot reach the next', async () => {",
+              "        const { client, server } = await connectedPair();",
+              "        const first = await client.listTools();",
+              "        first.tools.length = 0;",
+              "        const second = await client.listTools();",
+              "        expect(second.tools.map(t => t.name)).toEqual(['echo']);",
+              "        await client.close();",
+              "        await server.close();",
+              "    });",
+              "",
+              "    test('custom stores receive the serialized document, not a live object graph', async () => {",
+              "        const seen: unknown[] = [];",
+              "        const store = new InMemoryResponseCacheStore();",
+              "        const originalSet = store.set.bind(store);",
+              "        store.set = (key, entry) => {",
+              "            seen.push(entry.value);",
+              "            return originalSet(key, entry);",
+              "        };",
+              "        const cache = new ClientResponseCache(store, true);",
+              "        await cache.write(",
+              "            'tools/list',",
+              "            { tools: [{ name: 'a', inputSchema: { type: 'object' } }] },",
+              "            cache.captureGeneration('tools/list'),",
+              "            {",
+              "                expiresAt: Date.now() + 60_000,",
+              "                scope: 'private'",
+              "            }",
+              "        );",
+              "        expect(seen).toHaveLength(1);",
+              "        expect(typeof seen[0]).toBe('string');",
+              "        expect(JSON.parse(seen[0] as string).tools[0].name).toBe('a');",
+              "    });",
+              "",
+              "    test('a non-JSON-serializable value fails the write loudly and does not poison later calls', async () => {",
+              "        const reported: unknown[] = [];",
+              "        const store = new InMemoryResponseCacheStore();",
+              "        const cache = new ClientResponseCache(store, true, error => reported.push(error));",
+              "        const cyclic: { tools: unknown[]; self?: unknown } = { tools: [] };",
+              "        cyclic.self = cyclic;",
+              "",
+              "        await cache.write('tools/list', cyclic, cache.captureGeneration('tools/list'), {",
+              "            expiresAt: Date.now() + 60_000,",
+              "            scope: 'private'",
+              "        });",
+              "        // Reported (TypeError naming the cause), nothing stored, read is a miss.",
+              "        expect(reported).toHaveLength(1);",
+              "        expect(String(reported[0])).toMatch(/not JSON-serializable/);",
+              "        expect(await cache.read('tools/list')).toBeUndefined();",
+              "",
+              "        // The cache stays functional for well-formed values afterwards.",
+              "        await cache.write(",
+              "            'tools/list',",
+              "            { tools: [{ name: 'b', inputSchema: { type: 'object' } }] },",
+              "            cache.captureGeneration('tools/list'),",
+              "            {",
+              "                expiresAt: Date.now() + 60_000,",
+              "                scope: 'private'",
+              "            }",
+              "        );",
+              "        expect(((await cache.read('tools/list'))?.value as { tools: { name: string }[] }).tools[0]?.name).toBe('b');",
+              "    });",
+              "",
+              "    test('a corrupted document in an external store reads as a miss, not a crash', async () => {",
+              "        const reported: unknown[] = [];",
+              "        const store: ResponseCacheStore = {",
+              "            get: () => ({ value: '{ definitely not json', stamp: 1, expiresAt: Date.now() + 60_000, scope: 'private' as const }),",
+              "            set: () => 1,",
+              "            delete: () => {},",
+              "            evict: () => {},",
+              "            clear: () => {}",
+              "        };",
+              "        const cache = new ClientResponseCache(store, true, error => reported.push(error));",
+              "        expect(await cache.read('tools/list')).toBeUndefined();",
+              "        expect(await cache.toolDefinition('a')).toBeUndefined();",
+              "        expect(reported.length).toBeGreaterThan(0);",
+              "    });",
+              "",
+              "    test('a value JSON.stringify silently cannot represent (top-level undefined) fails the write loudly, not as a stored \"undefined\"', async () => {",
+              "        const reported: unknown[] = [];",
+              "        const sets: unknown[] = [];",
+              "        const store = new InMemoryResponseCacheStore();",
+              "        const originalSet = store.set.bind(store);",
+              "        store.set = (key, entry) => {",
+              "            sets.push(entry.value);",
+              "            return originalSet(key, entry);",
+              "        };",
+              "        const cache = new ClientResponseCache(store, true, error => reported.push(error));",
+              "        await cache.write('tools/list', undefined, cache.captureGeneration('tools/list'), {",
+              "            expiresAt: Date.now() + 60_000,",
+              "            scope: 'private'",
+              "        });",
+              "        expect(reported).toHaveLength(1);",
+              "        expect(String(reported[0])).toMatch(/not JSON-serializable/);",
+              "        expect(sets).toHaveLength(0);",
+              "        expect(await cache.read('tools/list')).toBeUndefined();",
+              "    });",
+              "",
+              "    test('a fresh undecodable entry is dropped on read, so it is reported once, not on every read until expiry', async () => {",
+              "        const reported: unknown[] = [];",
+              "        const deletes: CacheKey[] = [];",
+              "        let entry: CacheEntry | undefined = { value: '{ not json', stamp: 1, expiresAt: Date.now() + 60_000, scope: 'private' };",
+              "        const store: ResponseCacheStore = {",
+              "            get: () => entry,",
+              "            set: () => 1,",
+              "            delete: key => {",
+              "                deletes.push(key);",
+              "                entry = undefined;",
+              "            },",
+              "            evict: () => {},",
+              "            clear: () => {}",
+              "        };",
+              "        const cache = new ClientResponseCache(store, true, error => reported.push(error));",
+              "        expect(await cache.read('resources/read', 'file:///a')).toBeUndefined();",
+              "        expect(reported).toHaveLength(1);",
+              "        expect(deletes.length).toBeGreaterThan(0);",
+              "        expect(deletes[0]).toMatchObject({ method: 'resources/read', params: 'file:///a' });",
+              "        // Entry gone: the next read is a clean miss, no second report.",
+              "        expect(await cache.read('resources/read', 'file:///a')).toBeUndefined();",
+              "        expect(reported).toHaveLength(1);",
+              "    });",
+              "",
+              "    test('a valid-JSON but wrong-shape tools/list document is reported once per stamp and treated as absent, not thrown', async () => {",
+              "        for (const document of ['null', '{}', '[]']) {",
+              "            const reported: unknown[] = [];",
+              "            const store: ResponseCacheStore = {",
+              "                get: () => ({ value: document, stamp: 7, scope: 'private' as const }),",
+              "                set: () => 1,",
+              "                delete: () => {},",
+              "                evict: () => {},",
+              "                clear: () => {}",
+              "            };",
+              "            const cache = new ClientResponseCache(store, true, error => reported.push(error));",
+              "            await expect(cache.toolDefinition('a')).resolves.toBeUndefined();",
+              "            await expect(cache.toolDefinition('a')).resolves.toBeUndefined();",
+              "            await expect(cache.outputValidator('a', () => undefined)).resolves.toBeUndefined();",
+              "            // Memoized against the unchanged stamp: one report for the tool",
+              "            // index, one for the validator index — not one per lookup.",
+              "            expect(reported).toHaveLength(2);",
+              "            expect(String(reported[0])).toMatch(/tools array/);",
+              "        }",
+              "    });",
+              "",
+              "    test('a NaN expiresAt is never fresh: the entry is not served at any clock value', async () => {",
+              "        const store: ResponseCacheStore = {",
+              "            get: () => ({ value: '{\"tools\":[]}', stamp: 1, expiresAt: NaN, scope: 'private' as const }),",
+              "            set: () => 1,",
+              "            delete: () => {},",
+              "            evict: () => {},",
+              "            clear: () => {}",
+              "        };",
+              "        const cache = new ClientResponseCache(store, true);",
+              "        expect(await cache.read('tools/list')).toBeUndefined();",
+              "    });",
+              "",
+              "    test('a fresh decodable-but-non-object document is reported, dropped, and read as a miss', async () => {",
+              "        for (const document of ['null', '\"str\"', '[]']) {",
+              "            const reported: unknown[] = [];",
+              "            const deletes: CacheKey[] = [];",
+              "            let entry: CacheEntry | undefined = { value: document, stamp: 1, expiresAt: Date.now() + 60_000, scope: 'private' };",
+              "            const store: ResponseCacheStore = {",
+              "                get: () => entry,",
+              "                set: () => 1,",
+              "                delete: key => {",
+              "                    deletes.push(key);",
+              "                    entry = undefined;",
+              "                },",
+              "                evict: () => {},",
+              "                clear: () => {}",
+              "            };",
+              "            const cache = new ClientResponseCache(store, true, error => reported.push(error));",
+              "            expect(await cache.read('tools/list')).toBeUndefined();",
+              "            expect(reported).toHaveLength(1);",
+              "            expect(String(reported[0])).toMatch(/not an object/);",
+              "            expect(deletes.length).toBeGreaterThan(0);",
+              "        }",
+              "    });",
+              "",
+              "    test('a tools/list document with non-object elements is reported once per stamp, not thrown per lookup', async () => {",
+              "        const reported: unknown[] = [];",
+              "        const store: ResponseCacheStore = {",
+              "            get: () => ({ value: '{\"tools\":[null]}', stamp: 9, scope: 'private' as const }),",
+              "            set: () => 1,",
+              "            delete: () => {},",
+              "            evict: () => {},",
+              "            clear: () => {}",
+              "        };",
+              "        const cache = new ClientResponseCache(store, true, error => reported.push(error));",
+              "        await expect(cache.toolDefinition('a')).resolves.toBeUndefined();",
+              "        await expect(cache.toolDefinition('a')).resolves.toBeUndefined();",
+              "        await expect(cache.outputValidator('a', () => undefined)).resolves.toBeUndefined();",
+              "        expect(reported).toHaveLength(2);",
+              "        expect(String(reported[0])).toMatch(/malformed tools array/);",
+              "    });",
+              "});"
+            ],
+            "removedLines": []
+          }
+        ]
+      }
+    ],
+    "changedSymbols": [
+      {
+        "name": "_listAllPages",
+        "qualifiedName": "Client._listAllPages",
+        "kind": "method",
+        "filePath": "packages/client/src/client/client.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "<R extends { nextCursor?: string; }>(method: RequestMethod, baseParams: { readonly [key: string]: unknown; } | undefined, options: CacheableRequestOptions | undefined, append: (acc: R, page: R) => void, finalize?: (acc: R) => void) => Promise<R>",
+        "headSignature": "<R extends { nextCursor?: string; }>(method: RequestMethod, baseParams: { readonly [key: string]: unknown; } | undefined, options: CacheableRequestOptions | undefined, append: (acc: R, page: R) => void, finalize?: (acc: R) => void) => Promise<R>",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 1611,
+          "end": 1656
+        },
+        "headRange": {
+          "start": 1611,
+          "end": 1659
+        },
+        "baseSourceExcerpt": "private async _listAllPages<R extends { nextCursor?: string }>(\n        method: RequestMethod,\n        baseParams: { readonly [key: string]: unknown } | undefined,\n        options: CacheableRequestOptions | undefined,\n        append: (acc: R, page: R) => void,\n        finalize?: (acc: R) => void\n    ): Promise<R> {\n        // `'bypass'` is the no-touch path: the cache is neither read nor\n        // written, so the substrate is byte-untouched (the `tools/list`\n        // derived index keeps whatever it held).\n        const bypass = options?.cacheMode === 'bypass';\n        // Capture the eviction generation BEFORE page 1: a `list_changed` that\n        // lands mid-walk bumps the counter, and the terminal `write` skips\n        // when it observes the bump (the result still returns to the caller —\n        // it just is not cached).\n        const generation = this._cache.captureGeneration(method);\n        const acc = (await this.request({ method, ...(baseParams && { params: { ...baseParams } }) }, options)) as R;\n        let cursor = acc.nextCursor;\n        const seen = new Set<string>();\n        let pages = 1;\n        while (cursor !== undefined && !seen.has(cursor)) {\n            if (this._listMaxPages !== 0 && pages >= this._listMaxPages) {\n                throw new SdkError(\n                    SdkErrorCode.ListPaginationExceeded,\n                    `${method}: exceeded listMaxPages (${this._listMaxPages}); server pagination did not terminate`,\n                    { method, listMaxPages: this._listMaxPages }\n                );\n            }\n            seen.add(cursor);\n            const page = (await this.request({ method, params: { ...baseParams, cursor } }, options)) as R;\n            append(acc, page);\n            cursor = page.nextCursor;\n            pages++;\n        }\n        acc.nextCursor = undefined;\n        finalize?.(acc);\n        if (bypass) return acc;\n        // The aggregate is ALWAYS written: even when the resolved TTL is ≤0\n        // the entry is stored already-stale (mcp.d's `retainForSchema`\n        // posture) so the `tools/list`-derived index keeps working regardless,\n        // while the freshness gate in `_serveFromCache` never serves it.\n        // Page-1 carries the result-level `ttlMs`/`cacheScope` (`acc` IS the\n        // mutated page-1 object).\n        await this._cache.write(method, acc, generation, this._freshness(acc));\n        return acc;\n    }",
+        "eligibleForCatchingTest": true
+      },
+      {
+        "name": "_serveFromCache",
+        "qualifiedName": "Client._serveFromCache",
+        "kind": "method",
+        "filePath": "packages/client/src/client/client.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "<R>(method: string, params: string | undefined, options: CacheableRequestOptions | undefined) => Promise<R | undefined>",
+        "headSignature": "<R>(method: string, params: string | undefined, options: CacheableRequestOptions | undefined) => Promise<R | undefined>",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 1691,
+          "end": 1715
+        },
+        "headRange": {
+          "start": 1695,
+          "end": 1715
+        },
+        "baseSourceExcerpt": "private async _serveFromCache<R>(\n        method: string,\n        params: string | undefined,\n        options: CacheableRequestOptions | undefined\n    ): Promise<R | undefined> {\n        if (options?.cacheMode === 'bypass' || options?.cacheMode === 'refresh') return undefined;\n        const entry = await this._cache.read(method, params).catch(error => void this._reportStoreError(error));\n        if (entry?.expiresAt !== undefined && entry.expiresAt > this._cache.now()) {\n            // A pre-aborted caller signal must reject the same way it would on\n            // the wire path (`Protocol.request()` wraps an already-aborted\n            // signal as `SdkError(RequestTimeout, reason)`); without this guard\n            // a cache hit would resolve successfully and silently swallow the\n            // abort.\n            if (options?.signal?.aborted) {\n                const reason = options.signal.reason;\n                throw reason instanceof SdkError ? reason : new SdkError(SdkErrorCode.RequestTimeout, String(reason));\n            }\n            // Clone on the way out so a caller mutating the returned aggregate\n            // (e.g. `result.tools.sort(...)`) cannot reach the cache or the\n            // stamp-memoized indices derived from it — the same invariant\n            // `_cache.write` upholds on the way in.\n            return structuredClone(entry.value) as R;\n        }\n        return undefined;\n    }",
+        "eligibleForCatchingTest": true
+      },
+      {
+        "name": "_decodeListTools",
+        "qualifiedName": "ClientResponseCache._decodeListTools",
+        "kind": "method",
+        "filePath": "packages/client/src/client/responseCache.ts",
+        "exported": true,
+        "status": "added",
+        "headSignature": "(entry: CacheEntry) => ListToolsResult | undefined",
+        "signatureChanged": true,
+        "headRange": {
+          "start": 670,
+          "end": 681
+        },
+        "eligibleForCatchingTest": false
+      },
+      {
+        "name": "_deleteBoth",
+        "qualifiedName": "ClientResponseCache._deleteBoth",
+        "kind": "method",
+        "filePath": "packages/client/src/client/responseCache.ts",
+        "exported": true,
+        "status": "added",
+        "headSignature": "(method: string, params: string) => Promise<void>",
+        "signatureChanged": true,
+        "headRange": {
+          "start": 422,
+          "end": 437
+        },
+        "eligibleForCatchingTest": false
+      },
+      {
+        "name": "evict",
+        "qualifiedName": "ClientResponseCache.evict",
+        "kind": "method",
+        "filePath": "packages/client/src/client/responseCache.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "(method: string) => Promise<void>",
+        "headSignature": "(method: string) => Promise<void>",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 410,
+          "end": 426
+        },
+        "headRange": {
+          "start": 412,
+          "end": 415
+        },
+        "baseSourceExcerpt": "async evict(method: string): Promise<void> {\n        this._evictionGeneration.set(method, (this._evictionGeneration.get(method) ?? 0) + 1);\n        const ownPartition = this._partitionFor('private');\n        const sharedPartition = this._partitionFor('public');\n        try {\n            await this._store.delete({ method, params: '', partition: ownPartition });\n        } catch (error) {\n            this._reportError(error);\n        }\n        if (sharedPartition !== ownPartition) {\n            try {\n                await this._store.delete({ method, params: '', partition: sharedPartition });\n            } catch (error) {\n                this._reportError(error);\n            }\n        }\n    }",
+        "eligibleForCatchingTest": true
+      },
+      {
+        "name": "evictKey",
+        "qualifiedName": "ClientResponseCache.evictKey",
+        "kind": "method",
+        "filePath": "packages/client/src/client/responseCache.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "(method: string, params: string) => Promise<void>",
+        "headSignature": "(method: string, params: string) => Promise<void>",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 441,
+          "end": 466
+        },
+        "headRange": {
+          "start": 452,
+          "end": 464
+        },
+        "baseSourceExcerpt": "async evictKey(method: string, params: string): Promise<void> {\n        const gk = genKey(method, params);\n        // Only bump a key the client has actually captured: if no entry is\n        // present there is no in-flight write to suppress, and an\n        // unconditional bump would let a server streaming distinct-URI\n        // `resources/updated` notifications grow this map without bound. The\n        // store deletes still run regardless (a previously-written entry may\n        // be held even when the generation entry has since been cleared by\n        // `resetForReconnect`).\n        const current = this._evictionGeneration.get(gk);\n        if (current !== undefined) this._evictionGeneration.set(gk, current + 1);\n        const ownPartition = this._partitionFor('private');\n        const sharedPartition = this._partitionFor('public');\n        try {\n            await this._store.delete({ method, params, partition: ownPartition });\n        } catch (error) {\n            this._reportError(error);\n        }\n        if (sharedPartition !== ownPartition) {\n            try {\n                await this._store.delete({ method, params, partition: sharedPartition });\n            } catch (error) {\n                this._reportError(error);\n            }\n        }\n    }",
+        "eligibleForCatchingTest": true
+      },
+      {
+        "name": "outputValidator",
+        "qualifiedName": "ClientResponseCache.outputValidator",
+        "kind": "method",
+        "filePath": "packages/client/src/client/responseCache.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "<V>(name: string, compile: (tool: Tool) => V | undefined) => Promise<V | undefined>",
+        "headSignature": "<V>(name: string, compile: (tool: Tool) => V | undefined) => Promise<V | undefined>",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 624,
+          "end": 639
+        },
+        "headRange": {
+          "start": 646,
+          "end": 662
+        },
+        "baseSourceExcerpt": "async outputValidator<V>(name: string, compile: (tool: Tool) => V | undefined): Promise<V | undefined> {\n        const entry = await this._probe('tools/list');\n        if (entry === undefined) {\n            this._toolOutputValidatorIndex = undefined;\n            return undefined;\n        }\n        if (this._toolOutputValidatorIndex?.stamp !== entry.stamp) {\n            const byName = new Map<string, unknown>();\n            for (const tool of (entry.value as ListToolsResult).tools) {\n                const compiled = compile(tool);\n                if (compiled !== undefined) byName.set(tool.name, compiled);\n            }\n            this._toolOutputValidatorIndex = { stamp: entry.stamp, byName };\n        }\n        return this._toolOutputValidatorIndex.byName.get(name) as V | undefined;\n    }",
+        "eligibleForCatchingTest": true
+      },
+      {
+        "name": "read",
+        "qualifiedName": "ClientResponseCache.read",
+        "kind": "method",
+        "filePath": "packages/client/src/client/responseCache.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "(method: string, params?: string) => Promise<CacheEntry | undefined>",
+        "headSignature": "(method: string, params?: string) => Promise<{ value: unknown; } | undefined>",
+        "signatureChanged": true,
+        "baseRange": {
+          "start": 556,
+          "end": 558
+        },
+        "headRange": {
+          "start": 562,
+          "end": 576
+        },
+        "baseSourceExcerpt": "async read(method: string, params?: string): Promise<CacheEntry | undefined> {\n        return this._probe(method, params);\n    }",
+        "eligibleForCatchingTest": true
+      },
+      {
+        "name": "toolDefinition",
+        "qualifiedName": "ClientResponseCache.toolDefinition",
+        "kind": "method",
+        "filePath": "packages/client/src/client/responseCache.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "(name: string) => Promise<Tool | undefined>",
+        "headSignature": "(name: string) => Promise<Tool | undefined>",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 588,
+          "end": 600
+        },
+        "headRange": {
+          "start": 606,
+          "end": 622
+        },
+        "baseSourceExcerpt": "async toolDefinition(name: string): Promise<Tool | undefined> {\n        const entry = await this._probe('tools/list');\n        if (entry === undefined) {\n            this._toolIndex = undefined;\n            return undefined;\n        }\n        if (this._toolIndex?.stamp !== entry.stamp) {\n            const byName = new Map<string, Tool>();\n            for (const tool of (entry.value as ListToolsResult).tools) byName.set(tool.name, tool);\n            this._toolIndex = { stamp: entry.stamp, byName };\n        }\n        return this._toolIndex.byName.get(name);\n    }",
+        "eligibleForCatchingTest": true
+      },
+      {
+        "name": "write",
+        "qualifiedName": "ClientResponseCache.write",
+        "kind": "method",
+        "filePath": "packages/client/src/client/responseCache.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "(method: string, value: unknown, capturedGen: number, freshness?: { expiresAt: number; scope: CacheScope; params?: string; }) => Promise<void>",
+        "headSignature": "(method: string, value: unknown, capturedGen: number, freshness?: { expiresAt: number; scope: CacheScope; params?: string; }) => Promise<void>",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 518,
+          "end": 548
+        },
+        "headRange": {
+          "start": 517,
+          "end": 547
+        },
+        "baseSourceExcerpt": "async write(\n        method: string,\n        value: unknown,\n        capturedGen: number,\n        freshness?: { expiresAt: number; scope: CacheScope; params?: string }\n    ): Promise<void> {\n        if ((this._evictionGeneration.get(genKey(method, freshness?.params)) ?? 0) !== capturedGen) return;\n        const params = freshness?.params ?? '';\n        const ownPartition = this._partitionFor('private');\n        const sharedPartition = this._partitionFor('public');\n        const partition = (freshness?.scope ?? 'private') === 'public' ? sharedPartition : ownPartition;\n        try {\n            await this._store.set(\n                { method, params, partition },\n                { value: structuredClone(value), expiresAt: freshness?.expiresAt, scope: freshness?.scope }\n            );\n        } catch (error) {\n            this._reportError(error);\n        }\n        if (sharedPartition !== ownPartition) {\n            try {\n                await this._store.delete({\n                    method,\n                    params,\n                    partition: partition === ownPartition ? sharedPartition : ownPartition\n                });\n            } catch (error) {\n                this._reportError(error);\n            }\n        }\n    }",
+        "eligibleForCatchingTest": true
+      },
+      {
+        "name": "set",
+        "qualifiedName": "InMemoryResponseCacheStore.set",
+        "kind": "method",
+        "filePath": "packages/client/src/client/responseCache.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "(key: CacheKey, entry: { value: unknown; expiresAt?: number; scope?: CacheScope; }) => number",
+        "headSignature": "(key: CacheKey, entry: { value: string; expiresAt?: number; scope?: CacheScope; }) => number",
+        "signatureChanged": true,
+        "baseRange": {
+          "start": 178,
+          "end": 199
+        },
+        "headRange": {
+          "start": 180,
+          "end": 201
+        },
+        "baseSourceExcerpt": "set(key: CacheKey, entry: { value: unknown; expiresAt?: number; scope?: CacheScope }): number {\n        const k = keyOf(key);\n        const exempt = CAP_EXEMPT_METHODS.has(key.method);\n        const isNew = !this._entries.has(k);\n        // Evict the oldest CAPPED entry first when adding a NEW capped key\n        // would exceed the cap (re-set of an existing key never evicts; an\n        // exempt-method write never evicts). `Map` iteration order is\n        // insertion order, so the first non-exempt key is the oldest one.\n        if (!exempt && isNew && this._maxEntries > 0 && this._cappedSize >= this._maxEntries) {\n            for (const oldKey of this._entries.keys()) {\n                if (!CAP_EXEMPT_METHODS.has(oldKey.slice(0, oldKey.indexOf('\\0')))) {\n                    this._entries.delete(oldKey);\n                    this._cappedSize--;\n                    break;\n                }\n            }\n        }\n        const stamp = ++this._stamp;\n        this._entries.set(k, { ...entry, stamp });\n        if (isNew && !exempt) this._cappedSize++;\n        return stamp;\n    }",
+        "eligibleForCatchingTest": true
+      },
+      {
+        "name": "encodeCacheValue",
+        "qualifiedName": "encodeCacheValue",
+        "kind": "function",
+        "filePath": "packages/client/src/client/responseCache.ts",
+        "exported": false,
+        "status": "added",
+        "headSignature": "(value: unknown) => string",
+        "signatureChanged": true,
+        "headRange": {
+          "start": 691,
+          "end": 700
+        },
+        "eligibleForCatchingTest": false
+      }
+    ],
+    "referencedTypes": [
+      {
+        "name": "RequestMethod",
+        "filePath": "packages/core-internal/src/types/types.ts",
+        "declarationText": "export type RequestMethod = Exclude<ClientRequest['method'] | ServerRequest['method'], TaskRequestMethod>;"
+      },
+      {
+        "name": "CacheableRequestOptions",
+        "filePath": "packages/client/src/client/client.ts",
+        "declarationText": "export type CacheableRequestOptions = RequestOptions & {\n    /**\n     * `'use'` (default) serves a still-fresh cached entry without a round\n     * trip; `'refresh'` always fetches and re-stores; `'bypass'` fetches\n     * without consulting or writing the cache. Applies to the no-`cursor`\n     * auto-aggregate path on the list verbs and to `readResource`; ignored\n     * elsewhere.\n     */\n    cacheMode?: CacheMode;\n};"
+      },
+      {
+        "name": "CacheEntry",
+        "filePath": "packages/client/src/client/responseCache.ts",
+        "declarationText": "export interface CacheEntry {\n    readonly value: string;\n    readonly stamp: number;\n    readonly expiresAt?: number;\n    readonly scope?: CacheScope;\n}"
+      },
+      {
+        "name": "ListToolsResult",
+        "filePath": "packages/core-internal/src/types/types.ts",
+        "declarationText": "export type ListToolsResult = StripWireOnly<Infer<typeof ListToolsResultSchema>>;"
+      },
+      {
+        "name": "Tool",
+        "filePath": "packages/core-internal/src/types/types.ts",
+        "declarationText": "export type Tool = Infer<typeof ToolSchema>;"
+      },
+      {
+        "name": "CacheScope",
+        "filePath": "packages/client/src/client/responseCache.ts",
+        "declarationText": "export type CacheScope = 'public' | 'private';"
+      },
+      {
+        "name": "CacheKey",
+        "filePath": "packages/client/src/client/responseCache.ts",
+        "declarationText": "export interface CacheKey {\n    readonly method: string;\n    readonly params?: string;\n    readonly partition?: string;\n}"
+      }
+    ],
+    "relatedTestFiles": [
+      {
+        "filePath": "packages/client/test/client/responseCache.test.ts",
+        "importsTargetModule": true,
+        "excerpt": "/**\n * Response-cache substrate: store primitives, the {@linkcode ClientResponseCache}\n * coordinator, and the Client's wiring (mcp.d's `cachedTool` pattern).\n *\n * Covers: `list*` auto-aggregation writing one entry; `list_changed` evicts\n * (does not refetch); `resetForReconnect` respects the user-supplied flag;\n * `toolDefinition` hit/miss and re-derivation only on a stamp change; the\n * generation guard skipping a stale write.\n */\nimport type { JSONRPCMessage, JSONRPCRequest, Tool } from '@modelcontextprotocol/core-internal';\nimport { InMemoryTransport, SdkError, SdkErrorCode } from '@modelcontextprotocol/core-internal';\nimport { describe, expect, it } from 'vitest';\n\nimport { Client } from '../../src/client/client';\nimport type { CacheEntry, ResponseCacheStore } from '../../src/client/responseCache';\nimport { ClientResponseCache, InMemoryResponseCacheStore } from '../../src/client/responseCache';\n\nconst MODERN = '2026-07-28';\n\nconst TOOL_A: Tool = { name: 'a', inputSchema: { type: 'object', properties: {} } };\nconst TOOL_B: Tool = { name: 'b', inputSchema: { type: 'object', properties: {} } };\n\n/**\n * Partition the `Client` derives for the scripted server (`serverInfo:\n * {name:'scripted', version:'1.0.0'}`) and `principal` (default `''` ⇒ the\n * server's shared/public slot). The encoding is the same JSON-array form\n * `ClientResponseCache._partitionFor` produces.\n */\nconst part = (principal = '', serverIdentity = 'scripted@1.0.0'): string => JSON.stringify([serverIdentity, principal]);\n/** The pre-connect / direct-`ClientResponseCache` sentinel partition (`['', '']`). */\nconst PRE = JSON.stringify(['', '']);\n\ndescribe('InMemoryResponseCacheStore', () => {\n    it('get/set/evict/clear round-trip; evict is method-scoped; set returns the store-generated stamp', () => {\n        const store = new InMemoryResponseCacheStore();\n        const s1 = store.set({ method: 'tools/list' }, { value: '1' });\n        const s2 = store.set({ method: 'prompts/list' }, { value: '2' });\n        const s3 = store.set({ method: 'resources/read', params: 'file:///a' }, { value: '3', expiresAt: 123, scope: 'private' });\n        // Store owns the stamp counter: monotonic, opaque to callers, surfaced on the entry.\n        expect(s2).toBeGreaterThan(s1);\n        expect(s3).toBeGreaterThan(s2);\n        expect(store.get({ method: 'tools/list' })).toEqual({ value: '1', stamp: s1 });\n        // Store persists caller-supplied freshness metadata.\n        expect(store.get({ method: 'resources/read', params: 'file:///a' })).toEqual({\n            value: '3',\n            stamp: s3,\n            expiresAt: 123,\n            scope: 'private'\n        });\n        expect(store.get({ method: 'tools/list', params: '', partition: '' })?.value).toBe('1');\n        store.evict('tools/list');\n        expect(store.get({ method: 'tools/list' })).toBeUndefined();\n        expect(store.get({ method: 'prompts/list' })?.value).toBe('2');\n        expect(store.get({ method: 'resources/read', params: 'file:///a' })?.value).toBe('3');\n        store.clear();\n        expect(store.get({ method: 'prompts/list' })).toBeUndefined();\n    });\n\n    it('partition is part of the key serialization; evict(method) is partition-agnostic', () => {\n        const store = new InMemoryResponseCacheStore();\n        store.set({ method: 'tools/list', partition: 'p1' }, { value: 'a' });\n        store.set({ method: 'tools/list', partition: 'p2' }, { value: 'b' });\n        expect(store.get({ method: 'tools/list', partition: 'p1' })?.value).toBe('a');\n        expect(store.get({ method: 'tools/list', partition: 'p2' })?.value).toBe('b');\n        // The default-partition slot is distinct.\n        expect(store.get({ method: 'tools/list' })).toBeUndefined();\n        // evict(method) is partition-agnostic.\n        store.evict('tools/list');\n        expect(store.get({ method: 'tools/list', partition: 'p1' })).toBeUndefined();\n        expect(store.get({ method: 'tools/list', partition: 'p2' })).toBeUndefined();\n    });\n\n    it('keyOf is collision-free for NUL / quote / delimiter characters in partition and params', () => {\n        const store = new InMemoryResponseCacheStore();\n        // A NUL in `partition` cannot smuggle into `params` (and vice versa) —\n        // the `[partition, params]` JSON-array encoding escapes every control\n        // and quote character.\n        store.set({ method: 'resources/read', partition: 'a\\0b', params: 'c' }, { value: '1' });\n        store.set({ method: 'resources/read', partition: 'a', params: 'b\\0c' }, { value: '2' });\n        expect(store.get({ method: 'resources/read', partition: 'a\\0b', params: 'c' })?.value).toBe('1');"
+      },
+      {
+        "filePath": "test/integration/test/client/client.test.ts",
+        "importsTargetModule": true,
+        "excerpt": "import { Client, getSupportedElicitationModes } from '@modelcontextprotocol/client';\nimport type { Prompt, Resource, Tool, Transport } from '@modelcontextprotocol/core-internal';\nimport {\n    InMemoryTransport,\n    LATEST_PROTOCOL_VERSION,\n    ProtocolErrorCode,\n    SdkError,\n    SdkErrorCode,\n    setNegotiatedProtocolVersion,\n    SUPPORTED_PROTOCOL_VERSIONS\n} from '@modelcontextprotocol/core-internal';\nimport { McpServer, Server } from '@modelcontextprotocol/server';\n\n/***\n * Test: Initialize with Matching Protocol Version\n */\ntest('should initialize with matching protocol version', async () => {\n    const clientTransport: Transport = {\n        start: vi.fn().mockResolvedValue(undefined),\n        close: vi.fn().mockResolvedValue(undefined),\n        send: vi.fn().mockImplementation(message => {\n            if (message.method === 'initialize') {\n                clientTransport.onmessage?.({\n                    jsonrpc: '2.0',\n                    id: message.id,\n                    result: {\n                        protocolVersion: LATEST_PROTOCOL_VERSION,\n                        capabilities: {},\n                        serverInfo: {\n                            name: 'test',\n                            version: '1.0'\n                        },\n                        instructions: 'test instructions'\n                    }\n                });\n            }\n            return Promise.resolve();\n        })\n    };\n\n    const client = new Client(\n        {\n            name: 'test client',\n            version: '1.0'\n        },\n        {\n            capabilities: {\n                sampling: {}\n            }\n        }\n    );\n\n    await client.connect(clientTransport);\n\n    // Should have sent initialize with latest version\n    expect(clientTransport.send).toHaveBeenCalledWith(\n        expect.objectContaining({\n            method: 'initialize',\n            params: expect.objectContaining({\n                protocolVersion: LATEST_PROTOCOL_VERSION\n            })\n        }),\n        expect.objectContaining({\n            relatedRequestId: undefined\n        })\n    );\n\n    // Should have the instructions returned\n    expect(client.getInstructions()).toEqual('test instructions');\n});\n\n/***\n * Test: Initialize with Supported Older Protocol Version\n */\ntest('should initialize with supported older protocol version', async () => {\n    const OLD_VERSION = SUPPORTED_PROTOCOL_VERSIONS[1];\n    const clientTransport: Transport = {\n        start: vi.fn().mockResolvedValue(undefined),\n        close: vi.fn().mockResolvedValue(undefined),\n        send: vi.fn().mockImplementation(message => {"
+      }
+    ],
+    "lockfileChanged": false
+  },
+  "candidates": [],
+  "receipts": [],
+  "rubFakeVerdicts": [],
+  "assessments": [],
+  "surfacedCatches": [],
+  "telemetry": {
+    "totalDurationMs": 149626,
+    "inputTokens": 8073,
+    "outputTokens": 16000,
+    "funnel": {
+      "generated": 0,
+      "repairedOnBase": 0,
+      "verifiedWeakCatches": 0,
+      "survivedRubFake": 0,
+      "assessed": 0,
+      "surfaced": 0
+    },
+    "strategyErrors": [
+      {
+        "strategy": "intent-aware",
+        "message": "[openrouter:deepseek/deepseek-v4.1-flash-1017] Empty or missing string content in completion response (finish_reason=length)."
+      }
+    ],
+    "targetPackages": [
+      "packages/client"
+    ]
+  },
+  "completedAt": "2026-12-01T22:03:01.800Z"
+}

@@ -1,0 +1,1007 @@
+{
+  "schemaVersion": "1.1",
+  "provenance": {
+    "toolVersion": "0.1.0",
+    "nodeVersion": "v26.13.1",
+    "platform": "win32-arm64",
+    "config": {
+      "benchmarkCaseId": "valibot-bug-07",
+      "maxCandidates": 4,
+      "confirmationRuns": 1,
+      "assessKilledCandidatesForAblation": true
+    },
+    "llm": {
+      "generator": {
+        "provider": "openrouter",
+        "model": "deepseek/deepseek-v4.1-flash-1017"
+      },
+      "judges": [
+        {
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017"
+        }
+      ],
+      "judgeIsGenerator": true
+    },
+    "replay": false
+  },
+  "repoRoot": "<capture-tmp>\\jittest-bench-repos\\valibot",
+  "baseSha": "81f2fce223ecd51e0898ab6cf7d18d118d1111a6",
+  "headSha": "58a926464f0d6bb7a41b1215fbffee49326d0608",
+  "diffContext": {
+    "schemaVersion": "1.0",
+    "repoRoot": "<capture-tmp>\\jittest-bench-repos\\valibot",
+    "baseSha": "81f2fce223ecd51e0898ab6cf7d18d118d1111a6",
+    "headSha": "58a926464f0d6bb7a41b1215fbffee49326d0608",
+    "extractedAt": "2026-12-01T21:54:12.936Z",
+    "changeMetadata": {
+      "commitMessages": [],
+      "prTitle": "refactor: simplify _LruCache.stringify in _LruCache.ts",
+      "prBody": "Routine internal readability cleanup with no intended behavioral change."
+    },
+    "owningPackages": [
+      {
+        "name": "valibot",
+        "rootDir": "<capture-tmp>\\jittest-bench-repos\\valibot\\library",
+        "relativeRootDir": "library",
+        "packageManager": "pnpm",
+        "tsconfigPath": "library/tsconfig.json",
+        "vitestConfigPath": "library/vitest.config.ts"
+      }
+    ],
+    "changedFiles": [
+      {
+        "path": "library/CHANGELOG.md",
+        "status": "modified",
+        "category": "other",
+        "hunks": [
+          {
+            "oldStart": 13,
+            "oldCount": 1,
+            "newStart": 12,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "- Fix `cache` and `cacheAsync` methods to escape strings in cache keys, preventing key collisions between string inputs and config values (pull request #1691)"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "library/src/methods/cache/_LruCache.test.ts",
+        "status": "modified",
+        "category": "test",
+        "hunks": [
+          {
+            "oldStart": 21,
+            "oldCount": 10,
+            "newStart": 20,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "  test('should distinguish string segments containing key delimiters', () => {",
+              "    const cache = new _LruCache<unknown>();",
+              "",
+              "    expect(",
+              "      cache.key('foo\"|\"en\"|\"first', { lang: 'en', message: 'second' })",
+              "    ).not.toBe(",
+              "      cache.key('foo', { lang: 'en', message: 'first\"|\"en\"|\"second' })",
+              "    );",
+              "  });",
+              ""
+            ]
+          }
+        ]
+      },
+      {
+        "path": "library/src/methods/cache/_LruCache.ts",
+        "status": "modified",
+        "category": "source",
+        "hunks": [
+          {
+            "oldStart": 39,
+            "oldCount": 1,
+            "newStart": 39,
+            "newCount": 1,
+            "addedLines": [
+              "      return `\"${input}\"`;"
+            ],
+            "removedLines": [
+              "      return JSON.stringify(input);"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "library/src/methods/cache/cache.test.ts",
+        "status": "modified",
+        "category": "test",
+        "hunks": [
+          {
+            "oldStart": 146,
+            "oldCount": 18,
+            "newStart": 145,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "",
+              "    test('for strings containing key delimiters', () => {",
+              "      const baseSchema = string();",
+              "      const runSpy = vi.spyOn(baseSchema, '~run');",
+              "      const schema = cache(baseSchema);",
+              "      const dataset1 = schema['~run'](",
+              "        { value: 'foo\"|\"en\"|\"first' },",
+              "        { lang: 'en', message: 'second' }",
+              "      );",
+              "      const dataset2 = schema['~run'](",
+              "        { value: 'foo' },",
+              "        { lang: 'en', message: 'first\"|\"en\"|\"second' }",
+              "      );",
+              "",
+              "      expect(dataset1.value).toBe('foo\"|\"en\"|\"first');",
+              "      expect(dataset2.value).toBe('foo');",
+              "      expect(runSpy).toHaveBeenCalledTimes(2);",
+              "    });"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "library/src/methods/cache/cacheAsync.test.ts",
+        "status": "modified",
+        "category": "test",
+        "hunks": [
+          {
+            "oldStart": 162,
+            "oldCount": 19,
+            "newStart": 161,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "",
+              "    test('for strings containing key delimiters', async () => {",
+              "      const baseSchema = string();",
+              "      const runSpy = vi.spyOn(baseSchema, '~run');",
+              "      const schema = cacheAsync(baseSchema);",
+              "      const promise1 = schema['~run'](",
+              "        { value: 'foo\"|\"en\"|\"first' },",
+              "        { lang: 'en', message: 'second' }",
+              "      );",
+              "      const promise2 = schema['~run'](",
+              "        { value: 'foo' },",
+              "        { lang: 'en', message: 'first\"|\"en\"|\"second' }",
+              "      );",
+              "      const [dataset1, dataset2] = await Promise.all([promise1, promise2]);",
+              "",
+              "      expect(dataset1.value).toBe('foo\"|\"en\"|\"first');",
+              "      expect(dataset2.value).toBe('foo');",
+              "      expect(runSpy).toHaveBeenCalledTimes(2);",
+              "    });"
+            ]
+          }
+        ]
+      }
+    ],
+    "changedSymbols": [
+      {
+        "name": "stringify",
+        "qualifiedName": "_LruCache.stringify",
+        "kind": "method",
+        "filePath": "library/src/methods/cache/_LruCache.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "(input: unknown) => string",
+        "headSignature": "(input: unknown) => string",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 36,
+          "end": 60
+        },
+        "headRange": {
+          "start": 36,
+          "end": 60
+        },
+        "baseSourceExcerpt": "private stringify(input: unknown): string {\n    const type = typeof input;\n    if (type === 'string') {\n      return JSON.stringify(input);\n    }\n    if (type === 'number' || type === 'boolean') {\n      return `${input}`;\n    }\n    if (type === 'bigint') {\n      return `${input}n`;\n    }\n    if (type === 'object' || type === 'function') {\n      if (input) {\n        this.refIds ??= new WeakMap();\n        let id = this.refIds.get(input as WeakKey);\n        if (!id) {\n          id = ++this.refCount;\n          this.refIds.set(input as WeakKey, id);\n        }\n        return `#${id}`;\n      }\n      return 'null';\n    }\n    return type;\n  }",
+        "eligibleForCatchingTest": true
+      }
+    ],
+    "referencedTypes": [],
+    "relatedTestFiles": [
+      {
+        "filePath": "library/src/methods/cache/_LruCache.test.ts",
+        "importsTargetModule": true,
+        "excerpt": "import { afterAll, beforeEach, describe, expect, test, vi } from 'vitest';\nimport { _LruCache } from './_LruCache.ts';\n\ndescribe('_LruCache', () => {\n  test('should create stable keys for the same input and config', () => {\n    const cache = new _LruCache<unknown>();\n    const input = { key: 'foo' };\n    const config = { lang: 'de', abortEarly: true };\n\n    expect(cache.key(input, config)).toBe(cache.key(input, config));\n  });\n\n  test('should create different keys for different configs', () => {\n    const cache = new _LruCache<unknown>();\n\n    expect(cache.key('foo', { lang: 'de' })).not.toBe(\n      cache.key('foo', { lang: 'en' })\n    );\n  });\n\n  test('should create different keys for different abort configs', () => {\n    const cache = new _LruCache<unknown>();\n\n    expect(cache.key('foo', {})).not.toBe(\n      cache.key('foo', { abortEarly: true })\n    );\n  });\n\n  test('should distinguish numbers and bigints', () => {\n    const cache = new _LruCache<unknown>();\n\n    expect(cache.key(1, {})).not.toBe(cache.key(1n, {}));\n  });\n\n  test('should handle null input', () => {\n    const cache = new _LruCache<unknown>();\n\n    expect(cache.key(null, {})).toContain('null');\n  });\n\n  test('should include symbol type for symbol input', () => {\n    const cache = new _LruCache<unknown>();\n\n    expect(cache.key(Symbol('foo'), {})).toBe(\n      'symbol|undefined|undefined|undefined|undefined'\n    );\n  });\n\n  test('should create different keys for different object references', () => {\n    const cache = new _LruCache<unknown>();\n\n    expect(cache.key({}, {})).not.toBe(cache.key({}, {}));\n  });\n\n  test('should return undefined on cache miss', () => {\n    const cache = new _LruCache<string>();\n\n    expect(cache.get('foo')).toBeUndefined();\n  });\n\n  test('should get stored values by key', () => {\n    const cache = new _LruCache<string>();\n\n    cache.set('foo', 'bar');\n\n    expect(cache.get('foo')).toBe('bar');\n  });\n\n  test('should clear stored values', () => {\n    const cache = new _LruCache<string>();\n\n    cache.set('foo', 'bar');\n    cache.clear();\n\n    expect(cache.get('foo')).toBeUndefined();\n  });\n\n  describe('should allow custom max age', () => {\n    beforeEach(() => {\n      vi.useFakeTimers();"
+      },
+      {
+        "filePath": "library/src/methods/cache/cache.test.ts",
+        "importsTargetModule": false,
+        "excerpt": "import { describe, expect, test, vi } from 'vitest';\nimport { minLength, transform } from '../../actions/index.ts';\nimport { object, string } from '../../schemas/index.ts';\nimport { getDotPath } from '../../utils/index.ts';\nimport { pipe } from '../index.ts';\nimport { cache, type SchemaWithCache } from './cache.ts';\n\ndescribe('cache', () => {\n  describe('should return schema object', () => {\n    const schema = string();\n    type Schema = typeof schema;\n    const baseSchema: Omit<SchemaWithCache<Schema, never>, 'cacheConfig'> = {\n      ...schema,\n      cache: expect.any(Object),\n      '~run': expect.any(Function),\n    };\n\n    test('without cache config', () => {\n      expect(cache(schema)).toStrictEqual({\n        ...baseSchema,\n        cacheConfig: undefined,\n        '~standard': {\n          version: 1,\n          vendor: 'valibot',\n          validate: expect.any(Function),\n        },\n      } satisfies SchemaWithCache<Schema, undefined>);\n    });\n\n    test('with cache config', () => {\n      expect(cache(schema, { maxSize: 123 })).toStrictEqual({\n        ...baseSchema,\n        cacheConfig: { maxSize: 123 },\n        '~standard': {\n          version: 1,\n          vendor: 'valibot',\n          validate: expect.any(Function),\n        },\n      } satisfies SchemaWithCache<Schema, { maxSize: 123 }>);\n    });\n  });\n\n  describe('should cache output', () => {\n    test('for same input and config', () => {\n      const baseSchema = string();\n      const runSpy = vi.spyOn(baseSchema, '~run');\n      const schema = cache(baseSchema);\n      const dataset1 = schema['~run']({ value: 'foo' }, {});\n      const dataset2 = schema['~run']({ value: 'foo' }, {});\n\n      expect(dataset1).toStrictEqual({\n        typed: true,\n        value: 'foo',\n        issues: undefined,\n      });\n      expect(dataset2).toStrictEqual({\n        typed: true,\n        value: 'foo',\n        issues: undefined,\n      });\n      expect(dataset1).not.toBe(dataset2);\n      expect(runSpy).toHaveBeenCalledTimes(1);\n    });\n\n    test('without reusing mutated pipe datasets', () => {\n      const baseSchema = string();\n      const runSpy = vi.spyOn(baseSchema, '~run');\n      const schema = pipe(\n        cache(baseSchema),\n        transform((input) => `${input}!`)\n      );\n\n      expect(schema['~run']({ value: 'foo' }, {})).toStrictEqual({\n        typed: true,\n        value: 'foo!',\n        issues: undefined,\n      });\n      expect(schema['~run']({ value: 'foo' }, {})).toStrictEqual({\n        typed: true,\n        value: 'foo!',"
+      },
+      {
+        "filePath": "library/src/methods/cache/cacheAsync.test.ts",
+        "importsTargetModule": false,
+        "excerpt": "import { describe, expect, test, vi } from 'vitest';\nimport { minLength, transformAsync } from '../../actions/index.ts';\nimport { objectAsync, string } from '../../schemas/index.ts';\nimport { getDotPath } from '../../utils/index.ts';\nimport { pipe, pipeAsync } from '../index.ts';\nimport { cacheAsync, type SchemaWithCacheAsync } from './cacheAsync.ts';\n\ndescribe('cacheAsync', () => {\n  describe('should return schema object', () => {\n    const schema = string();\n    type Schema = typeof schema;\n    const baseSchema: Omit<\n      SchemaWithCacheAsync<Schema, never>,\n      'cacheConfig'\n    > = {\n      ...schema,\n      async: true,\n      cache: expect.any(Object),\n      '~run': expect.any(Function),\n    };\n\n    test('without cache config', () => {\n      expect(cacheAsync(schema)).toStrictEqual({\n        ...baseSchema,\n        cacheConfig: undefined,\n        '~standard': {\n          version: 1,\n          vendor: 'valibot',\n          validate: expect.any(Function),\n        },\n      } satisfies SchemaWithCacheAsync<Schema, undefined>);\n    });\n\n    test('with cache config', () => {\n      expect(cacheAsync(schema, { maxSize: 123 })).toStrictEqual({\n        ...baseSchema,\n        cacheConfig: { maxSize: 123 },\n        '~standard': {\n          version: 1,\n          vendor: 'valibot',\n          validate: expect.any(Function),\n        },\n      } satisfies SchemaWithCacheAsync<Schema, { maxSize: 123 }>);\n    });\n  });\n\n  describe('should cache output', () => {\n    test('for same input and config', async () => {\n      const baseSchema = string();\n      const runSpy = vi.spyOn(baseSchema, '~run');\n      const schema = cacheAsync(baseSchema);\n      const dataset1 = await schema['~run']({ value: 'foo' }, {});\n      const dataset2 = await schema['~run']({ value: 'foo' }, {});\n\n      expect(dataset1).toStrictEqual({\n        typed: true,\n        value: 'foo',\n        issues: undefined,\n      });\n      expect(dataset2).toStrictEqual({\n        typed: true,\n        value: 'foo',\n        issues: undefined,\n      });\n      expect(dataset1).not.toBe(dataset2);\n      expect(runSpy).toHaveBeenCalledTimes(1);\n    });\n\n    test('without reusing mutated pipe datasets', async () => {\n      const baseSchema = string();\n      const runSpy = vi.spyOn(baseSchema, '~run');\n      const schema = pipeAsync(\n        cacheAsync(baseSchema),\n        transformAsync(async (input) => `${input}!`)\n      );\n\n      await expect(schema['~run']({ value: 'foo' }, {})).resolves.toStrictEqual(\n        {\n          typed: true,\n          value: 'foo!',"
+      }
+    ],
+    "lockfileChanged": false
+  },
+  "candidates": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "strategy": "dodgy-diff",
+      "generatedByStrategies": [
+        "dodgy-diff"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "String input keys must JSON-escape embedded double quotes",
+      "targetSymbol": "_LruCache.stringify",
+      "hypothesis": "BASE uses JSON.stringify(input) for string inputs, so a quote becomes \\\" in the key. HEAD uses a raw template literal `\"${input}\"`, leaving the quote unescaped and changing the key format, so the exact-key assertion fails on HEAD while passing on BASE.",
+      "code": "import { describe, expect, test } from 'vitest';\nimport { _LruCache } from '../src/methods/cache/_LruCache.js';\n\ndescribe('_LruCache stringify string escaping', () => {\n  test('escapes embedded double quotes in string input keys', () => {\n    const cache = new _LruCache<unknown>();\n    expect(cache.key('a\"b', {})).toBe(\n      '\"a\\\\\"b\"|undefined|undefined|undefined|undefined'\n    );\n  });\n});",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T21:54:32.921Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "strategy": "dodgy-diff",
+      "generatedByStrategies": [
+        "dodgy-diff"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "String input key segment must be valid JSON encoding of the input",
+      "targetSymbol": "_LruCache.stringify",
+      "hypothesis": "BASE encodes string inputs with JSON.stringify, so the first key segment round-trips through JSON.parse. HEAD emits a raw quoted string, producing invalid JSON for inputs containing quotes, causing JSON.parse to throw on HEAD while succeeding on BASE.",
+      "code": "import { describe, expect, test } from 'vitest';\nimport { _LruCache } from '../src/methods/cache/_LruCache.js';\n\ndescribe('_LruCache stringify string escaping', () => {\n  test('string input segment is a valid JSON encoding', () => {\n    const cache = new _LruCache<unknown>();\n    const key = cache.key('a\"b', {});\n    const inputSegment = key.split('|')[0];\n    expect(JSON.parse(inputSegment)).toBe('a\"b');\n  });\n});",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T21:54:32.921Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "strategy": "intent-aware",
+      "generatedByStrategies": [
+        "intent-aware"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "string input keys escape embedded double quotes",
+      "targetSymbol": "_LruCache.stringify",
+      "hypothesis": "BASE uses JSON.stringify which escapes embedded double quotes (e.g. 'a\"b' -> '\"a\\\"b\"'), while HEAD wraps the raw string in template quotes producing malformed '\"a\"b\"'. A key built from a string containing a quote therefore no longer starts with the JSON-escaped form, so BASE passes and HEAD fails.",
+      "code": "import { describe, expect, test } from 'vitest';\nimport { _LruCache } from '../src/methods/cache/_LruCache.js';\n\ndescribe('_LruCache stringify escaping', () => {\n  test('escapes embedded double quotes in string input keys', () => {\n    const cache = new _LruCache<unknown>();\n    const key = cache.key('a\"b', {});\n    // BASE: JSON.stringify('a\"b') === '\"a\\\\\"b\"'\n    expect(key.startsWith('\"a\\\\\"b\"')).toBe(true);\n  });\n});",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T21:54:25.062Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "strategy": "intent-aware",
+      "generatedByStrategies": [
+        "intent-aware"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "string input keys escape newline characters",
+      "targetSymbol": "_LruCache.stringify",
+      "hypothesis": "BASE uses JSON.stringify which escapes a newline as the two characters backslash+n, while HEAD embeds the raw newline inside the quotes. The resulting key no longer starts with the escaped form, so BASE passes and HEAD fails.",
+      "code": "import { describe, expect, test } from 'vitest';\nimport { _LruCache } from '../src/methods/cache/_LruCache.js';\n\ndescribe('_LruCache stringify escaping', () => {\n  test('escapes newline characters in string input keys', () => {\n    const cache = new _LruCache<unknown>();\n    const key = cache.key('a\\nb', {});\n    // BASE: JSON.stringify('a\\nb') === '\"a\\\\nb\"' (backslash + n, not a raw newline)\n    expect(key.startsWith('\"a\\\\nb\"')).toBe(true);\n  });\n});",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T21:54:25.062Z"
+    }
+  ],
+  "receipts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "candidateFilePath": "library/__ephemeral_catch__/dodgy-diff-01.test.ts",
+      "baseSha": "81f2fce223ecd51e0898ab6cf7d18d118d1111a6",
+      "headSha": "58a926464f0d6bb7a41b1215fbffee49326d0608",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "81f2fce223ecd51e0898ab6cf7d18d118d1111a6",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 3082,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "81f2fce223ecd51e0898ab6cf7d18d118d1111a6",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 2917,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "58a926464f0d6bb7a41b1215fbffee49326d0608",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 4200,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected '\"a\"b\"|undefined|undefined|undefined|u…' to be '\"a\\\"b\"|undefined|undefined|undefined|…' // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "\"a\"b\"|undefined|undefined|undefined|undefined",
+              "expected": "\"a\\\"b\"|undefined|undefined|undefined|undefined",
+              "topUserFrame": {
+                "filePath": "<worktree>/library/__ephemeral_catch__/dodgy-diff-01-r1.test.ts",
+                "line": 7,
+                "column": 34,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected '\"a\"b\"|undefined|undefined|undefined|u…' to be '\"a\\\"b\"|undefined|undefined|undefined|…' // Object.is equality\n    at <worktree>/library/__ephemeral_catch__/dodgy-diff-01-r1.test.ts:7:34\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2955:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "58a926464f0d6bb7a41b1215fbffee49326d0608",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 3270,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected '\"a\"b\"|undefined|undefined|undefined|u…' to be '\"a\\\"b\"|undefined|undefined|undefined|…' // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "\"a\"b\"|undefined|undefined|undefined|undefined",
+              "expected": "\"a\\\"b\"|undefined|undefined|undefined|undefined",
+              "topUserFrame": {
+                "filePath": "<worktree>/library/__ephemeral_catch__/dodgy-diff-01-r2.test.ts",
+                "line": 7,
+                "column": 34,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected '\"a\"b\"|undefined|undefined|undefined|u…' to be '\"a\\\"b\"|undefined|undefined|undefined|…' // Object.is equality\n    at <worktree>/library/__ephemeral_catch__/dodgy-diff-01-r2.test.ts:7:34\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2955:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "linked-node-modules",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:55:07.901Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "candidateFilePath": "library/__ephemeral_catch__/dodgy-diff-02.test.ts",
+      "baseSha": "81f2fce223ecd51e0898ab6cf7d18d118d1111a6",
+      "headSha": "58a926464f0d6bb7a41b1215fbffee49326d0608",
+      "backend": "local-worktree",
+      "verdict": "INVALID_CANDIDATE",
+      "verdictReason": "Candidate failed collection, compilation, or test-body setup (base: PASS, head: COLLECTION_OR_SETUP_ERROR).",
+      "determinism": {
+        "runsPerRevision": 1,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "81f2fce223ecd51e0898ab6cf7d18d118d1111a6",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 3319,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-02-r1.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "58a926464f0d6bb7a41b1215fbffee49326d0608",
+          "runIndex": 1,
+          "outcome": "COLLECTION_OR_SETUP_ERROR",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 5791,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "SyntaxError",
+              "message": "Unexpected non-whitespace character after JSON at position 3 (line 1 column 4)",
+              "classification": "COLLECTION_OR_SETUP_ERROR",
+              "topUserFrame": {
+                "filePath": "<worktree>/library/__ephemeral_catch__/dodgy-diff-02-r1.test.ts",
+                "line": 9,
+                "column": 17,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "SyntaxError: Unexpected non-whitespace character after JSON at position 3 (line 1 column 4)\n    at JSON.parse (<anonymous>)\n    at <worktree>/library/__ephemeral_catch__/dodgy-diff-02-r1.test.ts:9:17\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-02-r1.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "linked-node-modules",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:55:17.065Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "candidateFilePath": "library/__ephemeral_catch__/intent-aware-01.test.ts",
+      "baseSha": "81f2fce223ecd51e0898ab6cf7d18d118d1111a6",
+      "headSha": "58a926464f0d6bb7a41b1215fbffee49326d0608",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "81f2fce223ecd51e0898ab6cf7d18d118d1111a6",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 2725,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "81f2fce223ecd51e0898ab6cf7d18d118d1111a6",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 2219,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "58a926464f0d6bb7a41b1215fbffee49326d0608",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 2801,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected false to be true // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "false",
+              "expected": "true",
+              "topUserFrame": {
+                "filePath": "<worktree>/library/__ephemeral_catch__/intent-aware-01-r1.test.ts",
+                "line": 9,
+                "column": 39,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected false to be true // Object.is equality\n    at <worktree>/library/__ephemeral_catch__/intent-aware-01-r1.test.ts:9:39\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2955:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "58a926464f0d6bb7a41b1215fbffee49326d0608",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 6169,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected false to be true // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "false",
+              "expected": "true",
+              "topUserFrame": {
+                "filePath": "<worktree>/library/__ephemeral_catch__/intent-aware-01-r2.test.ts",
+                "line": 9,
+                "column": 39,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected false to be true // Object.is equality\n    at <worktree>/library/__ephemeral_catch__/intent-aware-01-r2.test.ts:9:39\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2955:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "linked-node-modules",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:55:36.904Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "candidateFilePath": "library/__ephemeral_catch__/intent-aware-02.test.ts",
+      "baseSha": "81f2fce223ecd51e0898ab6cf7d18d118d1111a6",
+      "headSha": "58a926464f0d6bb7a41b1215fbffee49326d0608",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "81f2fce223ecd51e0898ab6cf7d18d118d1111a6",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 7247,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "81f2fce223ecd51e0898ab6cf7d18d118d1111a6",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 929,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "58a926464f0d6bb7a41b1215fbffee49326d0608",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 959,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected false to be true // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "false",
+              "expected": "true",
+              "topUserFrame": {
+                "filePath": "<worktree>/library/__ephemeral_catch__/intent-aware-02-r1.test.ts",
+                "line": 9,
+                "column": 39,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected false to be true // Object.is equality\n    at <worktree>/library/__ephemeral_catch__/intent-aware-02-r1.test.ts:9:39\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2955:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "58a926464f0d6bb7a41b1215fbffee49326d0608",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1005,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected false to be true // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "false",
+              "expected": "true",
+              "topUserFrame": {
+                "filePath": "<worktree>/library/__ephemeral_catch__/intent-aware-02-r2.test.ts",
+                "line": 9,
+                "column": 39,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected false to be true // Object.is equality\n    at <worktree>/library/__ephemeral_catch__/intent-aware-02-r2.test.ts:9:39\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2955:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "linked-node-modules",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:55:47.701Z"
+    }
+  ],
+  "rubFakeVerdicts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "action": "BOOST",
+      "priorScore": 0.7,
+      "scoreDelta": 0.2,
+      "summary": "BOOST (prior=0.70, delta=+0.20): RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION.",
+      "findings": [
+        {
+          "ruleId": "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+          "severity": "BOOST",
+          "weight": 0.2,
+          "message": "Clean black-box value/contract assertion against unchanged exported symbol \"_LruCache.stringify\".",
+          "evidence": "_LruCache.stringify"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 1,
+        "strongAssertionCount": 1,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "_LruCache.stringify"
+        ],
+        "matchedChangedFiles": [
+          "library/src/methods/cache/_LruCache.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "action": "KILL",
+      "priorScore": 0,
+      "scoreDelta": 0,
+      "summary": "Killed: candidate receipt verdict is \"INVALID_CANDIDATE\" (expected \"VERIFIED_WEAK_CATCH\").",
+      "findings": [
+        {
+          "ruleId": "RF_KILL_NON_WEAK_CATCH",
+          "severity": "KILL",
+          "weight": 0,
+          "message": "Receipt verdict \"INVALID_CANDIDATE\" is not VERIFIED_WEAK_CATCH.",
+          "evidence": "Candidate failed collection, compilation, or test-body setup (base: PASS, head: COLLECTION_OR_SETUP_ERROR)."
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 1,
+        "strongAssertionCount": 1,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "_LruCache.stringify"
+        ],
+        "matchedChangedFiles": [
+          "library/src/methods/cache/_LruCache.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "action": "BOOST",
+      "priorScore": 0.7,
+      "scoreDelta": 0.2,
+      "summary": "BOOST (prior=0.70, delta=+0.20): RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION.",
+      "findings": [
+        {
+          "ruleId": "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+          "severity": "BOOST",
+          "weight": 0.2,
+          "message": "Clean black-box value/contract assertion against unchanged exported symbol \"_LruCache.stringify\".",
+          "evidence": "_LruCache.stringify"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 1,
+        "strongAssertionCount": 1,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "_LruCache.stringify"
+        ],
+        "matchedChangedFiles": [
+          "library/src/methods/cache/_LruCache.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "action": "BOOST",
+      "priorScore": 0.7,
+      "scoreDelta": 0.2,
+      "summary": "BOOST (prior=0.70, delta=+0.20): RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION.",
+      "findings": [
+        {
+          "ruleId": "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+          "severity": "BOOST",
+          "weight": 0.2,
+          "message": "Clean black-box value/contract assertion against unchanged exported symbol \"_LruCache.stringify\".",
+          "evidence": "_LruCache.stringify"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 1,
+        "strongAssertionCount": 1,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "_LruCache.stringify"
+        ],
+        "matchedChangedFiles": [
+          "library/src/methods/cache/_LruCache.ts"
+        ]
+      }
+    }
+  ],
+  "assessments": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "decision": "SURFACE_CATCH",
+      "finalScore": 0.85,
+      "meanJudgeProbability": 0.9,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.7,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.9,
+          "severity": "MEDIUM",
+          "rationale": "Diff replaces JSON.stringify(input) with `\"${input}\"` in _LruCache.stringify. For strings containing embedded double quotes (or backslashes/newlines), JSON.stringify escapes them ('a\"b' -> '\"a\\\"b\"') while the template literal produces malformed '\"a\"b\"'. The test asserts the escaped form and fails on HEAD (expected true, actual false) across deterministic runs, confirming a real behavioral change despite the PR claiming 'no intended behavioral change'. This can cause cache-key collisions/malformed keys, so it is an unintended regression, not a brittle test.",
+          "citedRubFakeRules": [
+            "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 2513
+        }
+      ],
+      "assessedAt": "2026-12-01T21:55:48.872Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "decision": "SURFACE_CATCH",
+      "finalScore": 0.76,
+      "meanJudgeProbability": 0.78,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.7,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.78,
+          "severity": "MEDIUM",
+          "rationale": "The diff replaces `JSON.stringify(input)` with the template `\\`\"${input}\"\\`` in `_LruCache.stringify`. For a string containing a double quote, BASE yields the escaped key `\"a\\\"b\"` while HEAD yields the unescaped `\"a\"b\"` (confirmed by the AssertionError showing actual `\"a\"b\"|undefined|...` vs expected `\"a\\\"b\"|undefined|...`), deterministically across 2 runs per revision. The PR metadata claims a 'readability cleanup with no intended behavioral change,' but serialization semantics for quote/backslash-containing inputs visibly change, which is a real (if narrow) regression in cache-key generation. The test is a clean black-box value assertion and the failure directly tracks the changed line, though hardcoding the full `|undefined` separator list adds some brittleness.",
+          "citedRubFakeRules": [
+            "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 21170
+        }
+      ],
+      "assessedAt": "2026-12-01T21:55:48.871Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "decision": "BORDERLINE_REVIEW",
+      "finalScore": 0.7,
+      "voteSpread": 0,
+      "majorityLabel": "UNCERTAIN",
+      "ensembleStatus": "DEGRADED_RUBFAKE_ONLY",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.7,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "UNCERTAIN",
+          "regressionProbability": 0.5,
+          "severity": "LOW",
+          "rationale": "Fallback uncertain vote: [openrouter:deepseek/deepseek-v4.1-flash-1017] Empty or missing string content in completion response (finish_reason=length).",
+          "citedRubFakeRules": [],
+          "parseStatus": "FALLBACK_UNCERTAIN",
+          "latencyMs": 29148
+        }
+      ],
+      "assessedAt": "2026-12-01T21:55:48.872Z"
+    }
+  ],
+  "surfacedCatches": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "decision": "SURFACE_CATCH",
+      "finalScore": 0.85,
+      "meanJudgeProbability": 0.9,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.7,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.9,
+          "severity": "MEDIUM",
+          "rationale": "Diff replaces JSON.stringify(input) with `\"${input}\"` in _LruCache.stringify. For strings containing embedded double quotes (or backslashes/newlines), JSON.stringify escapes them ('a\"b' -> '\"a\\\"b\"') while the template literal produces malformed '\"a\"b\"'. The test asserts the escaped form and fails on HEAD (expected true, actual false) across deterministic runs, confirming a real behavioral change despite the PR claiming 'no intended behavioral change'. This can cause cache-key collisions/malformed keys, so it is an unintended regression, not a brittle test.",
+          "citedRubFakeRules": [
+            "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 2513
+        }
+      ],
+      "assessedAt": "2026-12-01T21:55:48.872Z"
+    }
+  ],
+  "telemetry": {
+    "totalDurationMs": 129981,
+    "inputTokens": 5469,
+    "outputTokens": 9876,
+    "funnel": {
+      "generated": 4,
+      "repairedOnBase": 0,
+      "verifiedWeakCatches": 3,
+      "survivedRubFake": 3,
+      "assessed": 3,
+      "surfaced": 1
+    },
+    "targetPackages": [
+      "library"
+    ]
+  },
+  "completedAt": "2026-12-01T21:56:18.021Z"
+}

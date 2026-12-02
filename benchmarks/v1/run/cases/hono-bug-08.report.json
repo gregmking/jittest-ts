@@ -1,0 +1,925 @@
+{
+  "schemaVersion": "1.1",
+  "provenance": {
+    "toolVersion": "0.1.0",
+    "nodeVersion": "v26.13.1",
+    "platform": "win32-arm64",
+    "config": {
+      "benchmarkCaseId": "hono-bug-08",
+      "maxCandidates": 4,
+      "confirmationRuns": 1,
+      "assessKilledCandidatesForAblation": true
+    },
+    "llm": {
+      "generator": {
+        "provider": "openrouter",
+        "model": "deepseek/deepseek-v4.1-flash-1017"
+      },
+      "judges": [
+        {
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017"
+        }
+      ],
+      "judgeIsGenerator": true
+    },
+    "replay": false
+  },
+  "repoRoot": "<capture-tmp>\\jittest-bench-repos\\hono",
+  "baseSha": "95431d13f868cfd40ad49475d8c1999ca132ff84",
+  "headSha": "a46d6025e4f59218ced85331029ba3be9ad487f0",
+  "diffContext": {
+    "schemaVersion": "1.0",
+    "repoRoot": "<capture-tmp>\\jittest-bench-repos\\hono",
+    "baseSha": "95431d13f868cfd40ad49475d8c1999ca132ff84",
+    "headSha": "a46d6025e4f59218ced85331029ba3be9ad487f0",
+    "extractedAt": "2026-12-01T21:53:40.715Z",
+    "changeMetadata": {
+      "commitMessages": [],
+      "prTitle": "refactor: simplify compress in index.ts",
+      "prBody": "Routine internal readability cleanup with no intended behavioral change."
+    },
+    "owningPackages": [
+      {
+        "name": "hono",
+        "rootDir": "<capture-tmp>\\jittest-bench-repos\\hono",
+        "relativeRootDir": "",
+        "packageManager": "pnpm",
+        "tsconfigPath": "tsconfig.json",
+        "vitestConfigPath": "vitest.config.ts"
+      }
+    ],
+    "changedFiles": [
+      {
+        "path": "src/middleware/compress/index.test.ts",
+        "status": "modified",
+        "category": "test",
+        "hunks": [
+          {
+            "oldStart": 231,
+            "oldCount": 9,
+            "newStart": 230,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "    it('should convert strong ETag to weak ETag for HEAD requests', async () => {",
+              "      const res = await app.request('/strong-etag', {",
+              "        method: 'HEAD',",
+              "        headers: { 'Accept-Encoding': 'gzip' },",
+              "      })",
+              "      expect(res.headers.get('Content-Encoding')).toBe('gzip')",
+              "      expect(res.headers.get('ETag')).toBe('W/\"strong-etag\"')",
+              "    })",
+              ""
+            ]
+          },
+          {
+            "oldStart": 407,
+            "oldCount": 1,
+            "newStart": 398,
+            "newCount": 1,
+            "addedLines": [
+              "    it('should handle HEAD requests without compression', async () => {"
+            ],
+            "removedLines": [
+              "    it('should send the headers of the compressed response for HEAD requests', async () => {"
+            ]
+          },
+          {
+            "oldStart": 413,
+            "oldCount": 17,
+            "newStart": 404,
+            "newCount": 1,
+            "addedLines": [
+              "      expect(res.headers.get('Content-Encoding')).toBeNull()"
+            ],
+            "removedLines": [
+              "      expect(res.headers.get('Content-Encoding')).toBe('gzip')",
+              "      expect(res.headers.get('Content-Length')).toBeNull()",
+              "      expect(res.headers.get('Vary')).toBe('Accept-Encoding')",
+              "      expect(await res.text()).toBe('')",
+              "    })",
+              "",
+              "    it('should keep Content-Length for HEAD requests when GET is not compressed', async () => {",
+              "      const small = await app.request('/small', {",
+              "        method: 'HEAD',",
+              "        headers: { 'Accept-Encoding': 'gzip' },",
+              "      })",
+              "      expect(small.headers.get('Content-Encoding')).toBeNull()",
+              "      expect(small.headers.get('Content-Length')).toBe('5')",
+              "",
+              "      const noEncoding = await app.request('/large', { method: 'HEAD' })",
+              "      expect(noEncoding.headers.get('Content-Encoding')).toBeNull()",
+              "      expect(noEncoding.headers.get('Content-Length')).toBe('1024')"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "src/middleware/compress/index.ts",
+        "status": "modified",
+        "category": "source",
+        "hunks": [
+          {
+            "oldStart": 97,
+            "oldCount": 0,
+            "newStart": 98,
+            "newCount": 1,
+            "addedLines": [
+              "      ctx.req.method === 'HEAD' || // HEAD request"
+            ],
+            "removedLines": []
+          },
+          {
+            "oldStart": 123,
+            "oldCount": 5,
+            "newStart": 124,
+            "newCount": 3,
+            "addedLines": [
+              "    // Compress the response",
+              "    const stream = new CompressionStream(encoding)",
+              "    ctx.res = new Response(ctx.res.body.pipeThrough(stream), ctx.res)"
+            ],
+            "removedLines": [
+              "    // Compress the response. A HEAD response carries the same headers without the body.",
+              "    ctx.res =",
+              "      ctx.req.method === 'HEAD'",
+              "        ? new Response(null, ctx.res)",
+              "        : new Response(ctx.res.body.pipeThrough(new CompressionStream(encoding)), ctx.res)"
+            ]
+          }
+        ]
+      }
+    ],
+    "changedSymbols": [
+      {
+        "name": "compress",
+        "qualifiedName": "compress",
+        "kind": "arrow_function",
+        "filePath": "src/middleware/compress/index.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "(options?: CompressionOptions) => MiddlewareHandler",
+        "headSignature": "(options?: CompressionOptions) => MiddlewareHandler",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 72,
+          "end": 137
+        },
+        "headRange": {
+          "start": 72,
+          "end": 136
+        },
+        "baseSourceExcerpt": "compress = (options?: CompressionOptions): MiddlewareHandler => {\n  const threshold = options?.threshold ?? 1024\n  const candidates: readonly Encoding[] = options?.encoding ? [options.encoding] : ENCODING_TYPES\n\n  const contentTypeFilter = options?.contentTypeFilter ?? COMPRESSIBLE_CONTENT_TYPE_REGEX\n  const shouldCompress =\n    typeof contentTypeFilter === 'function'\n      ? (res: Response) => {\n          const type = res.headers.get('Content-Type')\n          return type && contentTypeFilter(type)\n        }\n      : (res: Response) => {\n          const type = res.headers.get('Content-Type')\n          return type && contentTypeFilter.test(type)\n        }\n\n  return async function compress(ctx, next) {\n    await next()\n\n    const contentLength = ctx.res.headers.get('Content-Length')\n\n    // Check if response should be compressed\n    if (\n      ctx.res.status === 206 || // partial content, Content-Range refers to the uncompressed bytes\n      ctx.res.headers.has('Content-Encoding') || // already encoded\n      ctx.res.headers.has('Transfer-Encoding') || // already encoded or chunked\n      (contentLength && Number(contentLength) < threshold) || // content-length below threshold\n      !shouldCompress(ctx.res) || // not compressible type\n      !shouldTransform(ctx.res) // cache-control: no-transform\n    ) {\n      return\n    }\n\n    // From here on the representation is selected from the request's Accept-Encoding,\n    // so caches must key on that header. This is done before the negotiation result is\n    // known, because an identity response served for a missing or unsupported\n    // Accept-Encoding is just as much a negotiated representation: RFC 9110 lists\n    // Accept-Encoding \"or lack thereof\" as a determining factor. Without this, a shared\n    // cache could reuse the identity response for a client that does accept gzip.\n    // https://www.rfc-editor.org/rfc/rfc9110#field.vary\n    const current = ctx.res.headers.get('Vary')\n    if (current !== '*' && !(current && varyAcceptEncodingRegExp.test(current))) {\n      ctx.header('Vary', current ? `${current}, Accept-Encoding` : 'Accept-Encoding')\n    }\n\n    const accepted = ctx.req.header('Accept-Encoding')\n    const encoding = selectEncoding(accepted, candidates)\n    if (!encoding || !ctx.res.body) {\n      return\n    }\n\n    // Compress the response. A HEAD response carries the same headers without the body.\n    ctx.res =\n      ctx.req.method === 'HEAD'\n        ? new Response(null, ctx.res)\n        : new Response(ctx.res.body.pipeThrough(new CompressionStream(encoding)), ctx.res)\n    ctx.res.headers.delete('Content-Length')\n    ctx.res.headers.set('Content-Encoding', encoding)\n\n    // Convert strong ETag to weak ETag since compressed content is not byte-identical\n    const etag = ctx.res.headers.get('ETag')\n    if (etag && !etag.startsWith('W/')) {\n      ctx.res.headers.set('ETag', `W/${etag}`)\n    }\n  }\n}",
+        "eligibleForCatchingTest": true
+      }
+    ],
+    "referencedTypes": [
+      {
+        "name": "CompressionOptions",
+        "filePath": "src/middleware/compress/index.ts",
+        "declarationText": "interface CompressionOptions {\n  encoding?: Encoding\n  threshold?: number\n  contentTypeFilter?: ContentTypeFilter\n}"
+      },
+      {
+        "name": "MiddlewareHandler",
+        "filePath": "src/types.ts",
+        "declarationText": "export type MiddlewareHandler<\n  E extends Env = any,\n  P extends string = string,\n  I extends Input = {},\n  R extends HandlerResponse<any> = Response,\n> = (c: Context<E, P, I>, next: Next) => Promise<R | void>"
+      },
+      {
+        "name": "Encoding",
+        "filePath": "src/middleware/compress/index.ts",
+        "declarationText": "type Encoding = (typeof ENCODING_TYPES)[number]"
+      }
+    ],
+    "relatedTestFiles": [
+      {
+        "filePath": "src/middleware/compress/index.test.ts",
+        "importsTargetModule": false,
+        "excerpt": "import { compress } from '.'\nimport { stream, streamSSE } from '../../helper/streaming'\nimport { Hono } from '../../hono'\n\ndescribe('Compress Middleware', () => {\n  const app = new Hono()\n\n  // Apply compress middleware to all routes\n  app.use('*', compress())\n\n  // Test routes\n  app.get('/small', (c) => {\n    c.header('Content-Type', 'text/plain')\n    c.header('Content-Length', '5')\n    return c.text('small')\n  })\n  app.get('/large', (c) => {\n    c.header('Content-Type', 'text/plain')\n    c.header('Content-Length', '1024')\n    return c.text('a'.repeat(1024))\n  })\n  app.get('/small-json', (c) => {\n    c.header('Content-Type', 'application/json')\n    c.header('Content-Length', '26')\n    return c.json({ message: 'Hello, World!' })\n  })\n  app.get('/large-json', (c) => {\n    c.header('Content-Type', 'application/json')\n    c.header('Content-Length', '1024')\n    return c.json({ data: 'a'.repeat(1024), message: 'Large JSON' })\n  })\n  app.get('/no-transform', (c) => {\n    c.header('Content-Type', 'text/plain')\n    c.header('Content-Length', '1024')\n    c.header('Cache-Control', 'no-transform')\n    return c.text('a'.repeat(1024))\n  })\n  app.get('/jpeg-image', (c) => {\n    c.header('Content-Type', 'image/jpeg')\n    c.header('Content-Length', '1024')\n    return c.body(new Uint8Array(1024)) // Simulated JPEG data\n  })\n  app.get('/already-compressed', (c) => {\n    c.header('Content-Type', 'application/octet-stream')\n    c.header('Content-Encoding', 'br')\n    c.header('Content-Length', '1024')\n    return c.body(new Uint8Array(1024)) // Simulated compressed data\n  })\n  app.get('/transfer-encoding-deflate', (c) => {\n    c.header('Content-Type', 'application/octet-stream')\n    c.header('Transfer-Encoding', 'deflate')\n    c.header('Content-Length', '1024')\n    return c.body(new Uint8Array(1024)) // Simulated deflate data\n  })\n  app.get('/chunked', (c) => {\n    c.header('Content-Type', 'application/octet-stream')\n    c.header('Transfer-Encoding', 'chunked')\n    c.header('Content-Length', '1024')\n    return c.body(new Uint8Array(1024)) // Simulated chunked data\n  })\n  app.get('/partial', (c) => {\n    c.header('Content-Type', 'text/plain')\n    c.header('Content-Length', '1024')\n    c.header('Content-Range', 'bytes 0-1023/2048')\n    return c.body('a'.repeat(1024), 206)\n  })\n  app.get('/stream', (c) =>\n    stream(c, async (stream) => {\n      c.header('Content-Type', 'text/plain')\n      // 60000 bytes\n      for (let i = 0; i < 10000; i++) {\n        await stream.write('chunk ')\n      }\n    })\n  )\n  app.get('/already-compressed-stream', (c) =>\n    stream(c, async (stream) => {\n      c.header('Content-Type', 'text/plain')\n      c.header('Content-Encoding', 'br')\n      // 60000 bytes"
+      },
+      {
+        "filePath": "adapters/aws-lambda/test/index.test.ts",
+        "importsTargetModule": false,
+        "excerpt": "import { Readable } from 'stream'\nimport { Hono } from 'hono'\nimport { basicAuth } from 'hono/basic-auth'\nimport { getCookie, setCookie } from 'hono/cookie'\nimport { streamSSE, streamText } from 'hono/streaming'\nimport {\n  ALBProcessor,\n  EventV1Processor,\n  EventV2Processor,\n  getProcessor,\n  handle,\n  streamHandle,\n} from '../src/handler'\nimport type {\n  ALBProxyEvent,\n  APIGatewayProxyEventV2,\n  LatticeProxyEventV2,\n  LambdaEvent,\n} from '../src/handler'\nimport type {\n  ApiGatewayRequestContext,\n  ApiGatewayRequestContextV2,\n  LatticeRequestContextV2,\n  LambdaContext,\n} from '../src/types'\nimport './mock'\n\ntype Bindings = {\n  event: LambdaEvent\n  lambdaContext: LambdaContext\n  requestContext: ApiGatewayRequestContext | ApiGatewayRequestContextV2\n}\n\nconst testApiGatewayRequestContextV2 = {\n  accountId: '123456789012',\n  apiId: 'urlid',\n  authentication: null,\n  authorizer: {\n    iam: {\n      accessKey: 'AKIA...',\n      accountId: '111122223333',\n      callerId: 'AIDA...',\n      cognitoIdentity: null,\n      principalOrgId: null,\n      userArn: 'arn:aws:iam::111122223333:user/example-user',\n      userId: 'AIDA...',\n    },\n  },\n  domainName: 'example.com',\n  domainPrefix: '<url-id>',\n  http: {\n    method: 'POST',\n    path: '/my/path',\n    protocol: 'HTTP/1.1',\n    sourceIp: '123.123.123.123',\n    userAgent: 'agent',\n  },\n  requestId: 'id',\n  routeKey: '$default',\n  stage: '$default',\n  time: '12/Mar/2020:19:03:58 +0000',\n  timeEpoch: 1583348638390,\n  customProperty: 'customValue',\n}\n\nconst testLatticeRequestContext: LatticeRequestContextV2 = {\n  serviceNetworkArn: 'arn:aws:vpc-lattice:us-east-1:111122223333:servicenetwork/sn-a1b2c3',\n  serviceArn: 'arn:aws:vpc-lattice:us-east-1:111122223333:service/svc-a1b2c3',\n  targetGroupArn: 'arn:aws:vpc-lattice:us-east-1:111122223333:targetgroup/tg-a1b2c3',\n  region: 'us-east-1',\n  timeEpoch: '1759915938150314',\n  identity: {\n    sourceVpcArn: 'arn:aws:ec2:us-east-1:111122223333:vpc/vpc-a1b2c3',\n  },\n}\n\ndescribe('AWS Lambda Adapter for Hono', () => {\n  const app = new Hono<{ Bindings: Bindings }>()\n\n  app.get('/', (c) => {"
+      },
+      {
+        "filePath": "adapters/bun/test/index.test.ts",
+        "importsTargetModule": true,
+        "excerpt": "import { afterAll, beforeEach, describe, expect, it, mock } from 'bun:test'\nimport fs from 'node:fs/promises'\nimport path from 'node:path'\nimport { Hono } from 'hono'\nimport type { WSMessageReceive } from 'hono/ws'\nimport { createBunWebSocket, serveStatic, toSSG } from '../src/index'\nimport type { BunWebSocketData } from '../src/index'\n\ndescribe('serveStatic', () => {\n  const app = new Hono()\n  const onNotFound = mock(() => {})\n  app.all('/favicon.ico', serveStatic({ path: './test/favicon.ico' }))\n  app.all('/favicon-notfound.ico', serveStatic({ path: './test/favicon-notfound.ico', onNotFound }))\n  app.use('/favicon-notfound.ico', async (c, next) => {\n    await next()\n    c.header('X-Custom', 'Bun')\n  })\n  app.get(\n    '/static/*',\n    serveStatic({\n      root: './test/',\n      onNotFound,\n    })\n  )\n  app.get(\n    '/dot-static/*',\n    serveStatic({\n      root: './test/',\n      rewriteRequestPath: (path) => path.replace(/^\\/dot-static/, './.static'),\n    })\n  )\n  app.all('/static-absolute-root/*', serveStatic({ root: path.dirname(__filename) }))\n\n  beforeEach(() => onNotFound.mockClear())\n\n  it('Should return static file correctly', async () => {\n    const res = await app.request(new Request('http://localhost/favicon.ico'))\n    await res.arrayBuffer()\n    expect(res.status).toBe(200)\n    expect(res.headers.get('Content-Type')).toBe('image/x-icon')\n  })\n\n  it('Should return 404 response', async () => {\n    const res = await app.request(new Request('http://localhost/favicon-notfound.ico'))\n    expect(res.status).toBe(404)\n    expect(res.headers.get('X-Custom')).toBe('Bun')\n    expect(onNotFound).toHaveBeenCalledWith(\n      process.platform === 'win32' ? 'test\\\\favicon-notfound.ico' : 'test/favicon-notfound.ico',\n      expect.anything()\n    )\n  })\n\n  it('Should return 200 response - /static/plain.txt', async () => {\n    const res = await app.request(new Request('http://localhost/static/plain.txt'))\n    expect(res.status).toBe(200)\n    expect(await res.text()).toMatch(/^Bun!(\\r?\\n)?$/)\n    expect(onNotFound).not.toHaveBeenCalled()\n  })\n\n  it('Should return 200 response - /static/download', async () => {\n    const res = await app.request(new Request('http://localhost/static/download'))\n    expect(res.status).toBe(200)\n    expect(await res.text()).toMatch(/^download(\\r?\\n)?$/)\n    expect(onNotFound).not.toHaveBeenCalled()\n  })\n\n  it('Should return 200 response - /dot-static/plain.txt', async () => {\n    const res = await app.request(new Request('http://localhost/dot-static/plain.txt'))\n    expect(res.status).toBe(200)\n    expect(await res.text()).toMatch(/^Bun!!(\\r?\\n)?$/)\n  })\n\n  it('Should return 200 response - /static/helloworld', async () => {\n    const res = await app.request('http://localhost/static/helloworld')\n    expect(res.status).toBe(200)\n    expect(await res.text()).toMatch(/Hi\\r?\\n/)\n  })\n\n  it('Should return 200 response - /static/hello.world', async () => {\n    const res = await app.request('http://localhost/static/hello.world')"
+      },
+      {
+        "filePath": "adapters/lambda-edge/test/index.test.ts",
+        "importsTargetModule": false,
+        "excerpt": "import { Hono } from 'hono'\nimport { basicAuth } from 'hono/basic-auth'\nimport type {\n  Callback,\n  CloudFrontConfig,\n  CloudFrontRequest,\n  CloudFrontResponse,\n} from '../src/handler'\nimport { handle } from '../src/handler'\n\ntype Bindings = {\n  callback: Callback\n  config: CloudFrontConfig\n  request: CloudFrontRequest\n  response: CloudFrontResponse\n}\n\ndescribe('Lambda@Edge Adapter for Hono', () => {\n  const app = new Hono<{ Bindings: Bindings }>()\n\n  app.get('/', (c) => {\n    return c.text('Hello Lambda!')\n  })\n\n  app.get('/binary', (c) => {\n    return c.body('Fake Image', 200, {\n      'Content-Type': 'image/png',\n    })\n  })\n\n  app.post('/post', async (c) => {\n    const body = (await c.req.parseBody()) as { message: string }\n    return c.text(body.message)\n  })\n\n  app.get('/callback/request', async (c, next) => {\n    await next()\n    c.env.callback(null, c.env.request)\n  })\n\n  app.get('/config/eventCheck', async (c, next) => {\n    await next()\n    if (c.env.config.eventType in ['viewer-request', 'origin-request']) {\n      c.env.callback(null, c.env.request)\n    } else {\n      c.env.callback(null, c.env.response)\n    }\n  })\n\n  app.get('/callback/response', async (c, next) => {\n    await next()\n    c.env.callback(null, c.env.response)\n  })\n\n  app.post('/post/binary', async (c) => {\n    const body = await c.req.blob()\n    return c.text(`${body.size} bytes`)\n  })\n\n  const username = 'hono-user-a'\n  const password = 'hono-password-a'\n  app.use('/auth/*', basicAuth({ username, password }))\n  app.get('/auth/abc', (c) => c.text('Good Night Lambda!'))\n\n  app.get('/header/add', async (c, next) => {\n    c.env.response.headers['Strict-Transport-Security'.toLowerCase()] = [\n      {\n        key: 'Strict-Transport-Security',\n        value: 'max-age=63072000; includeSubdomains; preload',\n      },\n    ]\n    c.env.response.headers['X-Custom'.toLowerCase()] = [\n      {\n        key: 'X-Custom',\n        value: 'Foo',\n      },\n    ]\n    await next()\n    c.env.callback(null, c.env.response)\n  })"
+      }
+    ],
+    "lockfileChanged": false
+  },
+  "candidates": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "strategy": "dodgy-diff",
+      "generatedByStrategies": [
+        "dodgy-diff"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "compress middleware still adds Vary: Accept-Encoding to HEAD responses",
+      "targetSymbol": "src/middleware/compress/index.ts::compress",
+      "hypothesis": "In BASE, a HEAD request to a compressible resource passes the guard list, then gets 'Vary: Accept-Encoding' set BEFORE the encoding/body check and the HEAD-specific null-body Response is produced. In HEAD, 'ctx.req.method === \"HEAD\"' was added to the early-return guard block, so HEAD requests bail out before the Vary header is ever set. Thus BASE response carries Vary: Accept-Encoding while HEAD response has no Vary header.",
+      "code": "import { describe, it, expect } from 'vitest'\nimport { Hono } from '../src/hono.js'\nimport { compress } from '../src/middleware/compress/index.js'\n\ndescribe('compress middleware HEAD handling', () => {\n  it('adds Vary: Accept-Encoding to HEAD responses for compressible resources', async () => {\n    const app = new Hono()\n    app.use('*', compress())\n    app.on(['GET', 'HEAD'], '/large', (c) => {\n      c.header('Content-Type', 'text/plain')\n      c.header('Content-Length', '1024')\n      return c.text('a'.repeat(1024))\n    })\n\n    const res = await app.request('/large', {\n      method: 'HEAD',\n      headers: { 'Accept-Encoding': 'gzip' },\n    })\n\n    expect(res.headers.get('Vary')).toBe('Accept-Encoding')\n  })\n})",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T21:54:12.439Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "strategy": "intent-aware",
+      "generatedByStrategies": [
+        "intent-aware"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "HEAD responses to compressible resources must still carry Vary: Accept-Encoding",
+      "targetSymbol": "compress",
+      "hypothesis": "On BASE, a HEAD request passes the guard checks, so compress sets the Vary header (via ctx.header) before negotiating encoding, and the header survives the `new Response(null, ctx.res)` rebuild. On HEAD, the refactor adds `ctx.req.method === 'HEAD'` to the early-return condition, so the middleware returns before setting Vary. Thus BASE yields `Vary: Accept-Encoding` on HEAD while HEAD yields no Vary header. This silently breaks the cache-keying invariant the removed comment explicitly documents.",
+      "code": "import { describe, it, expect } from 'vitest'\nimport { compress } from '../src/middleware/compress/index.js'\nimport { Hono } from '../src/hono.js'\n\ndescribe('compress HEAD Vary regression', () => {\n  const app = new Hono()\n  app.use('*', compress())\n\n  app.get('/large', (c) => {\n    c.header('Content-Type', 'text/plain')\n    c.header('Content-Length', '1024')\n    return c.text('a'.repeat(1024))\n  })\n\n  it('adds Vary: Accept-Encoding to HEAD responses for compressible resources', async () => {\n    const res = await app.request('/large', {\n      method: 'HEAD',\n      headers: { 'Accept-Encoding': 'gzip' },\n    })\n    expect(res.headers.get('Vary')).toContain('Accept-Encoding')\n  })\n})",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T21:54:12.442Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "strategy": "intent-aware",
+      "generatedByStrategies": [
+        "intent-aware"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "HEAD responses must set Vary even when no Accept-Encoding is provided",
+      "targetSymbol": "compress",
+      "hypothesis": "On BASE the Vary header is applied before selectEncoding runs, so even a HEAD request with no Accept-Encoding (which negotiates to identity) ends up with `Vary: Accept-Encoding`. On HEAD the new early `ctx.req.method === 'HEAD'` branch returns before the Vary logic executes, so the response has no Vary header. This asserts the documented BASE behavior that HEAD carries the same negotiation headers as GET.",
+      "code": "import { describe, it, expect } from 'vitest'\nimport { compress } from '../src/middleware/compress/index.js'\nimport { Hono } from '../src/hono.js'\n\ndescribe('compress HEAD Vary (no Accept-Encoding) regression', () => {\n  const app = new Hono()\n  app.use('*', compress())\n\n  app.get('/large', (c) => {\n    c.header('Content-Type', 'text/plain')\n    c.header('Content-Length', '1024')\n    return c.text('a'.repeat(1024))\n  })\n\n  it('sets Vary: Accept-Encoding on HEAD even without an Accept-Encoding request header', async () => {\n    const res = await app.request('/large', { method: 'HEAD' })\n    expect(res.headers.get('Vary')).toContain('Accept-Encoding')\n  })\n})",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T21:54:12.442Z"
+    }
+  ],
+  "receipts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "candidateFilePath": "__ephemeral_catch__/dodgy-diff-01.test.ts",
+      "baseSha": "95431d13f868cfd40ad49475d8c1999ca132ff84",
+      "headSha": "a46d6025e4f59218ced85331029ba3be9ad487f0",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "95431d13f868cfd40ad49475d8c1999ca132ff84",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 2336,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "95431d13f868cfd40ad49475d8c1999ca132ff84",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1897,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "a46d6025e4f59218ced85331029ba3be9ad487f0",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1869,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected null to be 'Accept-Encoding' // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "null",
+              "expected": "\"Accept-Encoding\"",
+              "topUserFrame": {
+                "filePath": "<worktree>/__ephemeral_catch__/dodgy-diff-01-r1.test.ts",
+                "line": 20,
+                "column": 37,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected null to be 'Accept-Encoding' // Object.is equality\n    at <worktree>/__ephemeral_catch__/dodgy-diff-01-r1.test.ts:20:37\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:2783:20"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "a46d6025e4f59218ced85331029ba3be9ad487f0",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 2049,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected null to be 'Accept-Encoding' // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "null",
+              "expected": "\"Accept-Encoding\"",
+              "topUserFrame": {
+                "filePath": "<worktree>/__ephemeral_catch__/dodgy-diff-01-r2.test.ts",
+                "line": 20,
+                "column": 37,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected null to be 'Accept-Encoding' // Object.is equality\n    at <worktree>/__ephemeral_catch__/dodgy-diff-01-r2.test.ts:20:37\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:2783:20"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "linked-node-modules",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:54:23.026Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "candidateFilePath": "__ephemeral_catch__/intent-aware-01.test.ts",
+      "baseSha": "95431d13f868cfd40ad49475d8c1999ca132ff84",
+      "headSha": "a46d6025e4f59218ced85331029ba3be9ad487f0",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "95431d13f868cfd40ad49475d8c1999ca132ff84",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 4957,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "95431d13f868cfd40ad49475d8c1999ca132ff84",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 8867,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "a46d6025e4f59218ced85331029ba3be9ad487f0",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 3483,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "the given combination of arguments (null and string) is invalid for this assertion. You can use an array, a map, an object, a set, a string, or a weakset instead of a string",
+              "classification": "ASSERTION_FAILURE",
+              "topUserFrame": {
+                "filePath": "<worktree>/__ephemeral_catch__/intent-aware-01-r1.test.ts",
+                "line": 20,
+                "column": 37,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: the given combination of arguments (null and string) is invalid for this assertion. You can use an array, a map, an object, a set, a string, or a weakset instead of a string\n    at Proxy.<anonymous> (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/index.m3L2HgmY.js:2067:15)\n    at Proxy.<anonymous> (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/index.m3L2HgmY.js:1934:14)\n    at Proxy.methodWrapper (<repo>/node_modules/.pnpm/chai@6.2.2/node_modules/chai/index.js:1700:25)\n    at <worktree>/__ephemeral_catch__/intent-aware-01-r1.test.ts:20:37\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:2783:20"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "a46d6025e4f59218ced85331029ba3be9ad487f0",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 6415,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "the given combination of arguments (null and string) is invalid for this assertion. You can use an array, a map, an object, a set, a string, or a weakset instead of a string",
+              "classification": "ASSERTION_FAILURE",
+              "topUserFrame": {
+                "filePath": "<worktree>/__ephemeral_catch__/intent-aware-01-r2.test.ts",
+                "line": 20,
+                "column": 37,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: the given combination of arguments (null and string) is invalid for this assertion. You can use an array, a map, an object, a set, a string, or a weakset instead of a string\n    at Proxy.<anonymous> (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/index.m3L2HgmY.js:2067:15)\n    at Proxy.<anonymous> (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/index.m3L2HgmY.js:1934:14)\n    at Proxy.methodWrapper (<repo>/node_modules/.pnpm/chai@6.2.2/node_modules/chai/index.js:1700:25)\n    at <worktree>/__ephemeral_catch__/intent-aware-01-r2.test.ts:20:37\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:2783:20"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "linked-node-modules",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:54:46.954Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "candidateFilePath": "__ephemeral_catch__/intent-aware-02.test.ts",
+      "baseSha": "95431d13f868cfd40ad49475d8c1999ca132ff84",
+      "headSha": "a46d6025e4f59218ced85331029ba3be9ad487f0",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "95431d13f868cfd40ad49475d8c1999ca132ff84",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 3342,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "95431d13f868cfd40ad49475d8c1999ca132ff84",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 3219,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "a46d6025e4f59218ced85331029ba3be9ad487f0",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 2274,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "the given combination of arguments (null and string) is invalid for this assertion. You can use an array, a map, an object, a set, a string, or a weakset instead of a string",
+              "classification": "ASSERTION_FAILURE",
+              "topUserFrame": {
+                "filePath": "<worktree>/__ephemeral_catch__/intent-aware-02-r1.test.ts",
+                "line": 17,
+                "column": 37,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: the given combination of arguments (null and string) is invalid for this assertion. You can use an array, a map, an object, a set, a string, or a weakset instead of a string\n    at Proxy.<anonymous> (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/index.m3L2HgmY.js:2067:15)\n    at Proxy.<anonymous> (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/index.m3L2HgmY.js:1934:14)\n    at Proxy.methodWrapper (<repo>/node_modules/.pnpm/chai@6.2.2/node_modules/chai/index.js:1700:25)\n    at <worktree>/__ephemeral_catch__/intent-aware-02-r1.test.ts:17:37\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:2783:20"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "a46d6025e4f59218ced85331029ba3be9ad487f0",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 2875,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "the given combination of arguments (null and string) is invalid for this assertion. You can use an array, a map, an object, a set, a string, or a weakset instead of a string",
+              "classification": "ASSERTION_FAILURE",
+              "topUserFrame": {
+                "filePath": "<worktree>/__ephemeral_catch__/intent-aware-02-r2.test.ts",
+                "line": 17,
+                "column": 37,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: the given combination of arguments (null and string) is invalid for this assertion. You can use an array, a map, an object, a set, a string, or a weakset instead of a string\n    at Proxy.<anonymous> (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/index.m3L2HgmY.js:2067:15)\n    at Proxy.<anonymous> (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/index.m3L2HgmY.js:1934:14)\n    at Proxy.methodWrapper (<repo>/node_modules/.pnpm/chai@6.2.2/node_modules/chai/index.js:1700:25)\n    at <worktree>/__ephemeral_catch__/intent-aware-02-r2.test.ts:17:37\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:2783:20"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "linked-node-modules",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:54:58.980Z"
+    }
+  ],
+  "rubFakeVerdicts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "action": "BOOST",
+      "priorScore": 0.8,
+      "scoreDelta": 0.3,
+      "summary": "BOOST (prior=0.80, delta=+0.30): RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION, RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT.",
+      "findings": [
+        {
+          "ruleId": "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+          "severity": "BOOST",
+          "weight": 0.2,
+          "message": "Clean black-box value/contract assertion against unchanged exported symbol \"compress\".",
+          "evidence": "compress"
+        },
+        {
+          "ruleId": "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+          "severity": "BOOST",
+          "weight": 0.1,
+          "message": "Candidate directly imports unchanged eligible symbol(s): compress.",
+          "evidence": "compress"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 1,
+        "strongAssertionCount": 1,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "compress"
+        ],
+        "matchedChangedFiles": [
+          "src/middleware/compress/index.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "action": "BOOST",
+      "priorScore": 0.8,
+      "scoreDelta": 0.3,
+      "summary": "BOOST (prior=0.80, delta=+0.30): RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION, RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT.",
+      "findings": [
+        {
+          "ruleId": "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+          "severity": "BOOST",
+          "weight": 0.2,
+          "message": "Clean black-box value/contract assertion against unchanged exported symbol \"compress\".",
+          "evidence": "compress"
+        },
+        {
+          "ruleId": "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+          "severity": "BOOST",
+          "weight": 0.1,
+          "message": "Candidate directly imports unchanged eligible symbol(s): compress.",
+          "evidence": "compress"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 1,
+        "strongAssertionCount": 1,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "compress"
+        ],
+        "matchedChangedFiles": [
+          "src/middleware/compress/index.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "action": "BOOST",
+      "priorScore": 0.8,
+      "scoreDelta": 0.3,
+      "summary": "BOOST (prior=0.80, delta=+0.30): RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION, RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT.",
+      "findings": [
+        {
+          "ruleId": "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+          "severity": "BOOST",
+          "weight": 0.2,
+          "message": "Clean black-box value/contract assertion against unchanged exported symbol \"compress\".",
+          "evidence": "compress"
+        },
+        {
+          "ruleId": "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+          "severity": "BOOST",
+          "weight": 0.1,
+          "message": "Candidate directly imports unchanged eligible symbol(s): compress.",
+          "evidence": "compress"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 1,
+        "strongAssertionCount": 1,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "compress"
+        ],
+        "matchedChangedFiles": [
+          "src/middleware/compress/index.ts"
+        ]
+      }
+    }
+  ],
+  "assessments": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "decision": "SURFACE_CATCH",
+      "finalScore": 0.89,
+      "meanJudgeProbability": 0.92,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.8,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.92,
+          "severity": "MEDIUM",
+          "rationale": "The diff adds `ctx.req.method === 'HEAD'` to the early-return guard at line 98, so HEAD requests now bail out before the `Vary: Accept-Encoding` header is set. The removed HEAD-specific Response branch also shows HEAD handling was intentionally altered, despite the PR claiming no behavioral change. The candidate test is a clean public-contract assertion on `compress` and deterministically fails on HEAD with `actual=null` for Vary, confirming a real header regression for HEAD responses.",
+          "citedRubFakeRules": [
+            "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 3001
+        }
+      ],
+      "assessedAt": "2026-12-01T21:55:00.873Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "decision": "SURFACE_CATCH",
+      "finalScore": 0.89,
+      "meanJudgeProbability": 0.92,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.8,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.92,
+          "severity": "MEDIUM",
+          "rationale": "The diff adds `ctx.req.method === 'HEAD'` to the early-return condition at line 98, before the Vary/negotiation logic, and removes the later HEAD-specific response construction at lines 124-126. On BASE, HEAD without Accept-Encoding still reached the Vary logic and returned `Vary: Accept-Encoding`; on HEAD it now returns early with `Vary` null. The candidate test directly exercises this public behavior and fails deterministically with `res.headers.get('Vary') === null`. The PR claims no intended behavioral change, so losing the HEAD Vary header is an unintended regression.",
+          "citedRubFakeRules": [
+            "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 10413
+        }
+      ],
+      "assessedAt": "2026-12-01T21:55:00.873Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "decision": "SURFACE_CATCH",
+      "finalScore": 0.875,
+      "meanJudgeProbability": 0.9,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.8,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.9,
+          "severity": "MEDIUM",
+          "rationale": "The diff adds `ctx.req.method === 'HEAD'` to the early-return guard and removes the prior HEAD-specific `new Response(null, ctx.res)` path. On BASE, HEAD requests reached the Vary-setting logic and preserved headers; on HEAD, the middleware returns before setting `Vary: Accept-Encoding`. The candidate test directly exercises the public `compress` middleware and fails deterministically with `Vary` null, contradicting the PR's stated no-behavioral-change intent and breaking cache-keying for HEAD responses.",
+          "citedRubFakeRules": [
+            "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 6649
+        }
+      ],
+      "assessedAt": "2026-12-01T21:55:00.873Z"
+    }
+  ],
+  "surfacedCatches": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "decision": "SURFACE_CATCH",
+      "finalScore": 0.89,
+      "meanJudgeProbability": 0.92,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.8,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.92,
+          "severity": "MEDIUM",
+          "rationale": "The diff adds `ctx.req.method === 'HEAD'` to the early-return guard at line 98, so HEAD requests now bail out before the `Vary: Accept-Encoding` header is set. The removed HEAD-specific Response branch also shows HEAD handling was intentionally altered, despite the PR claiming no behavioral change. The candidate test is a clean public-contract assertion on `compress` and deterministically fails on HEAD with `actual=null` for Vary, confirming a real header regression for HEAD responses.",
+          "citedRubFakeRules": [
+            "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 3001
+        }
+      ],
+      "assessedAt": "2026-12-01T21:55:00.873Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "decision": "SURFACE_CATCH",
+      "finalScore": 0.89,
+      "meanJudgeProbability": 0.92,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.8,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.92,
+          "severity": "MEDIUM",
+          "rationale": "The diff adds `ctx.req.method === 'HEAD'` to the early-return condition at line 98, before the Vary/negotiation logic, and removes the later HEAD-specific response construction at lines 124-126. On BASE, HEAD without Accept-Encoding still reached the Vary logic and returned `Vary: Accept-Encoding`; on HEAD it now returns early with `Vary` null. The candidate test directly exercises this public behavior and fails deterministically with `res.headers.get('Vary') === null`. The PR claims no intended behavioral change, so losing the HEAD Vary header is an unintended regression.",
+          "citedRubFakeRules": [
+            "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 10413
+        }
+      ],
+      "assessedAt": "2026-12-01T21:55:00.873Z"
+    }
+  ],
+  "telemetry": {
+    "totalDurationMs": 97003,
+    "inputTokens": 8724,
+    "outputTokens": 16026,
+    "funnel": {
+      "generated": 3,
+      "repairedOnBase": 0,
+      "verifiedWeakCatches": 3,
+      "survivedRubFake": 3,
+      "assessed": 3,
+      "surfaced": 2
+    },
+    "targetPackages": [
+      ""
+    ]
+  },
+  "completedAt": "2026-12-01T21:55:11.289Z"
+}

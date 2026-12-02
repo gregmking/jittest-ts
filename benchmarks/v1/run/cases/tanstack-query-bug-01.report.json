@@ -1,0 +1,489 @@
+{
+  "schemaVersion": "1.1",
+  "provenance": {
+    "toolVersion": "0.1.0",
+    "nodeVersion": "v26.13.1",
+    "platform": "win32-arm64",
+    "config": {
+      "benchmarkCaseId": "tanstack-query-bug-01",
+      "maxCandidates": 4,
+      "confirmationRuns": 1,
+      "assessKilledCandidatesForAblation": true
+    },
+    "llm": {
+      "generator": {
+        "provider": "openrouter",
+        "model": "deepseek/deepseek-v4.1-flash-1017"
+      },
+      "judges": [
+        {
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017"
+        }
+      ],
+      "judgeIsGenerator": true
+    },
+    "replay": false
+  },
+  "repoRoot": "<capture-tmp>\\jittest-bench-repos\\tanstack-query",
+  "baseSha": "00dc8de8fe04f78ed24405f3ec19f20880b1c9f6",
+  "headSha": "d07ed1977c7d8c9c5cbc32e675338f073a93f1d3",
+  "diffContext": {
+    "schemaVersion": "1.0",
+    "repoRoot": "<capture-tmp>\\jittest-bench-repos\\tanstack-query",
+    "baseSha": "00dc8de8fe04f78ed24405f3ec19f20880b1c9f6",
+    "headSha": "d07ed1977c7d8c9c5cbc32e675338f073a93f1d3",
+    "extractedAt": "2026-12-01T21:44:11.404Z",
+    "changeMetadata": {
+      "commitMessages": [],
+      "prTitle": "refactor: simplify VueQueryPlugin in vueQueryPlugin.ts",
+      "prBody": "Routine internal readability cleanup with no intended behavioral change."
+    },
+    "owningPackages": [
+      {
+        "name": "@tanstack/vue-query",
+        "rootDir": "<capture-tmp>\\jittest-bench-repos\\tanstack-query\\packages\\vue-query",
+        "relativeRootDir": "packages/vue-query",
+        "packageManager": "pnpm",
+        "tsconfigPath": "packages/vue-query/tsconfig.json",
+        "vitestConfigPath": "packages/vue-query/vite.config.ts"
+      }
+    ],
+    "changedFiles": [
+      {
+        "path": ".changeset/vue-query-plugin-failed-restore.md",
+        "status": "deleted",
+        "category": "other",
+        "hunks": [
+          {
+            "oldStart": 1,
+            "oldCount": 5,
+            "newStart": 0,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "---",
+              "'@tanstack/vue-query': patch",
+              "---",
+              "",
+              "Reset `isRestoring` in `VueQueryPlugin` when the `clientPersister` promise rejects, so queries no longer wait forever for a failed restore, and handle the rejection instead of leaving it unhandled."
+            ]
+          }
+        ]
+      },
+      {
+        "path": "packages/vue-query/src/__tests__/vueQueryPlugin.test.ts",
+        "status": "modified",
+        "category": "test",
+        "hunks": [
+          {
+            "oldStart": 331,
+            "oldCount": 26,
+            "newStart": 330,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "    it('should reset isRestoring and not call clientPersisterOnSuccess when restoring fails', async () => {",
+              "      const key = createKey()",
+              "      const appMock = getAppMock()",
+              "      const customClient = new QueryClient()",
+              "      const clientPersisterOnSuccess = vi.fn<(client: QueryClient) => void>()",
+              "",
+              "      VueQueryPlugin.install(appMock, {",
+              "        queryClient: customClient,",
+              "        clientPersister: () => [",
+              "          vi.fn<() => void>(),",
+              "          Promise.reject(new Error('Error restoring client')),",
+              "        ],",
+              "        clientPersisterOnSuccess,",
+              "      })",
+              "",
+              "      const queryFn = vi.fn<() => string>(() => 'data')",
+              "      useQuery({ queryKey: key, queryFn }, customClient)",
+              "",
+              "      expect(customClient.isRestoring?.value).toBe(true)",
+              "      expect(queryFn).not.toHaveBeenCalled()",
+              "      await vi.advanceTimersByTimeAsync(0)",
+              "      expect(customClient.isRestoring?.value).toBe(false)",
+              "      expect(queryFn).toHaveBeenCalledTimes(1)",
+              "      expect(clientPersisterOnSuccess).not.toHaveBeenCalled()",
+              "    })",
+              ""
+            ]
+          }
+        ]
+      },
+      {
+        "path": "packages/vue-query/src/vueQueryPlugin.ts",
+        "status": "modified",
+        "category": "source",
+        "hunks": [
+          {
+            "oldStart": 102,
+            "oldCount": 13,
+            "newStart": 102,
+            "newCount": 6,
+            "addedLines": [
+              "      promise.then(() => {",
+              "        if (client.isRestoring) {",
+              "          client.isRestoring.value = false",
+              "        }",
+              "        options.clientPersisterOnSuccess?.(client)",
+              "      })"
+            ],
+            "removedLines": [
+              "      promise.then(",
+              "        () => {",
+              "          if (client.isRestoring) {",
+              "            client.isRestoring.value = false",
+              "          }",
+              "          options.clientPersisterOnSuccess?.(client)",
+              "        },",
+              "        () => {",
+              "          if (client.isRestoring) {",
+              "            client.isRestoring.value = false",
+              "          }",
+              "        },",
+              "      )"
+            ]
+          }
+        ]
+      }
+    ],
+    "changedSymbols": [
+      {
+        "name": "VueQueryPlugin",
+        "qualifiedName": "VueQueryPlugin",
+        "kind": "variable",
+        "filePath": "packages/vue-query/src/vueQueryPlugin.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "{ install: (app: any, options?: VueQueryPluginOptions) => void; }",
+        "headSignature": "{ install: (app: any, options?: VueQueryPluginOptions) => void; }",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 75,
+          "end": 163
+        },
+        "headRange": {
+          "start": 75,
+          "end": 156
+        },
+        "baseSourceExcerpt": "VueQueryPlugin = {\n  install: (app: any, options: VueQueryPluginOptions = {}) => {\n    const clientKey = getClientKey(options.queryClientKey)\n    let client: QueryClient\n\n    if ('queryClient' in options && options.queryClient) {\n      client = options.queryClient\n    } else {\n      const clientConfig =\n        'queryClientConfig' in options ? options.queryClientConfig : undefined\n      client = new QueryClient(clientConfig)\n    }\n\n    if (!environmentManager.isServer()) {\n      client.mount()\n    }\n\n    let persisterUnmount = () => {\n      // noop\n    }\n\n    if (options.clientPersister) {\n      if (client.isRestoring) {\n        client.isRestoring.value = true\n      }\n      const [unmount, promise] = options.clientPersister(client)\n      persisterUnmount = unmount\n      promise.then(\n        () => {\n          if (client.isRestoring) {\n            client.isRestoring.value = false\n          }\n          options.clientPersisterOnSuccess?.(client)\n        },\n        () => {\n          if (client.isRestoring) {\n            client.isRestoring.value = false\n          }\n        },\n      )\n    }\n\n    const cleanup = () => {\n      client.unmount()\n      persisterUnmount()\n    }\n\n    if (app.onUnmount) {\n      app.onUnmount(cleanup)\n    } else {\n      const originalUnmount = app.unmount\n      app.unmount = function vueQueryUnmount() {\n        cleanup()\n        originalUnmount()\n      }\n    }\n\n    if (isVue2) {\n      app.mixin({\n        beforeCreate() {\n          // HACK: taken from provide(): https://github.com/vuejs/composition-api/blob/master/src/apis/inject.ts#L30\n          if (!this._provided) {\n            const provideCache = {}\n            Object.defineProperty(this, '_provided', {\n              get: () => provideCache,\n              set: (v) => Object.assign(provideCache, v),\n            })\n          }\n\n          this._provided[clientKey] = client\n\n          if (process.env.NODE_ENV === 'development') {\n            if (this === this.$root && options.enableDevtoolsV6Plugin) {\n              setupDevtools(this, client)\n            }\n          }\n        },\n      })\n    } else {\n      app.provide(clientKey, client)\n\n      if (process.env.NODE_ENV === 'development') {\n        if (options.enableDevtoolsV6Plugin) {\n          setupDevtools(app, client)\n        }\n      }\n    }\n  },\n}",
+        "eligibleForCatchingTest": true
+      }
+    ],
+    "referencedTypes": [
+      {
+        "name": "VueQueryPluginOptions",
+        "filePath": "packages/vue-query/src/vueQueryPlugin.ts",
+        "declarationText": "export type VueQueryPluginOptions = ConfigOptions | ClientOptions"
+      }
+    ],
+    "relatedTestFiles": [
+      {
+        "filePath": "packages/vue-query/src/__tests__/vueQueryPlugin.test.ts",
+        "importsTargetModule": true,
+        "excerpt": "import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'\nimport { isVue2, isVue3, ref } from 'vue-demi'\nimport { environmentManager } from '@tanstack/query-core'\nimport { createKey, sleep } from '@tanstack/query-test-utils'\nimport { QueryClient } from '../queryClient'\nimport { VueQueryPlugin } from '../vueQueryPlugin'\nimport { VUE_QUERY_CLIENT } from '../utils'\nimport { setupDevtools } from '../devtools/devtools'\nimport { useQuery } from '../useQuery'\nimport { useQueries } from '../useQueries'\nimport type { App, ComponentOptions } from 'vue'\n\nvi.mock(import('../devtools/devtools'))\nvi.mock(import('../useQueryClient'))\nvi.mock(import('../useBaseQuery'))\n\ntype UnmountCallback = () => void\n\ninterface TestApp extends App {\n  onUnmount: UnmountCallback\n  _unmount: UnmountCallback\n  _mixin: ComponentOptions\n  _provided: Record<string, any>\n  $root: TestApp\n}\n\nfunction getAppMock(withUnmountHook = false): TestApp {\n  const mock = {\n    provide: vi.fn<TestApp['provide']>(),\n    unmount: vi.fn<TestApp['unmount']>(),\n    onUnmount: withUnmountHook\n      ? vi.fn<(u: UnmountCallback) => void>((u: UnmountCallback) => {\n          mock._unmount = u\n        })\n      : undefined,\n    mixin: (m: ComponentOptions) => {\n      mock._mixin = m\n    },\n  } as unknown as TestApp\n\n  return mock\n}\n\ndescribe('VueQueryPlugin', () => {\n  beforeEach(() => {\n    vi.useFakeTimers()\n  })\n\n  afterEach(() => {\n    vi.useRealTimers()\n  })\n\n  describe('devtools', () => {\n    it('should NOT setup devtools', () => {\n      const setupDevtoolsMock = vi.mocked(setupDevtools)\n      const appMock = getAppMock()\n      VueQueryPlugin.install(appMock)\n\n      expect(setupDevtoolsMock).toHaveBeenCalledTimes(0)\n    })\n\n    it.runIf(isVue2)('should NOT setup devtools by default in Vue 2', () => {\n      const envCopy = process.env.NODE_ENV\n      process.env.NODE_ENV = 'development'\n      const setupDevtoolsMock = vi.mocked(setupDevtools)\n      const appMock = getAppMock()\n      VueQueryPlugin.install(appMock)\n\n      appMock.$root = appMock\n      appMock._mixin.beforeCreate?.call(appMock)\n      process.env.NODE_ENV = envCopy\n\n      expect(setupDevtoolsMock).toHaveBeenCalledTimes(0)\n    })\n\n    it.runIf(isVue2)('should setup devtools in Vue 2', () => {\n      const envCopy = process.env.NODE_ENV\n      process.env.NODE_ENV = 'development'\n      const setupDevtoolsMock = vi.mocked(setupDevtools)\n      const appMock = getAppMock()"
+      },
+      {
+        "filePath": "packages/vue-query/src/__tests__/filterTypes.test-d.ts",
+        "importsTargetModule": false,
+        "excerpt": "import { describe, expectTypeOf, it } from 'vitest'\nimport type {\n  MutationFilters as CoreMutationFilters,\n  QueryFilters as CoreQueryFilters,\n} from '@tanstack/query-core'\nimport type { MutationFilters, QueryFilters } from '../index'\n\ndescribe('filter type exports', () => {\n  it('should re-export core query filters', () => {\n    expectTypeOf<QueryFilters>().toEqualTypeOf<CoreQueryFilters>()\n    expectTypeOf<QueryFilters<readonly ['todos', string]>>().toEqualTypeOf<\n      CoreQueryFilters<readonly ['todos', string]>\n    >()\n  })\n\n  it('should re-export core mutation filters', () => {\n    expectTypeOf<MutationFilters>().toEqualTypeOf<CoreMutationFilters>()\n    expectTypeOf<\n      MutationFilters<string, Error, number, boolean>\n    >().toEqualTypeOf<CoreMutationFilters<string, Error, number, boolean>>()\n  })\n})\n"
+      },
+      {
+        "filePath": "packages/vue-query/src/__tests__/infiniteQueryOptions.test-d.ts",
+        "importsTargetModule": false,
+        "excerpt": "import { assertType, describe, expectTypeOf, it } from 'vitest'\nimport { dataTagSymbol } from '@tanstack/query-core'\nimport { reactive } from 'vue-demi'\nimport { createKey } from '@tanstack/query-test-utils'\nimport { infiniteQueryOptions } from '../infiniteQueryOptions'\nimport { QueryClient } from '../queryClient'\nimport { useInfiniteQuery } from '../useInfiniteQuery'\nimport type { InfiniteData } from '@tanstack/query-core'\n\n// Regression test for exported infiniteQueryOptions inference under declaration emit.\n// TypeScript should be able to name the return type without expanding the\n// internal data tag symbols into the consumer's .d.ts output.\nexport const exportedInfiniteQueryOptions = infiniteQueryOptions({\n  queryKey: ['invalid'],\n  getNextPageParam: () => 1,\n  initialPageParam: 1,\n})\n\ndescribe('infiniteQueryOptions', () => {\n  it('should not allow excess properties', () => {\n    const key = createKey()\n    assertType(\n      infiniteQueryOptions({\n        queryKey: key,\n        queryFn: () => Promise.resolve('data'),\n        getNextPageParam: () => 1,\n        initialPageParam: 1,\n        // @ts-expect-error this is a good error, because stallTime does not exist!\n        stallTime: 1000,\n      }),\n    )\n  })\n\n  it('should infer types for callbacks', () => {\n    const key = createKey()\n    infiniteQueryOptions({\n      queryKey: key,\n      queryFn: () => Promise.resolve('data'),\n      staleTime: 1000,\n      getNextPageParam: () => 1,\n      initialPageParam: 1,\n      select: (data) => {\n        expectTypeOf(data).toEqualTypeOf<InfiniteData<string, number>>()\n      },\n    })\n  })\n\n  it('should work when passed to useInfiniteQuery', () => {\n    const key = createKey()\n    const options = infiniteQueryOptions({\n      queryKey: key,\n      queryFn: () => Promise.resolve('string'),\n      getNextPageParam: () => 1,\n      initialPageParam: 1,\n    })\n\n    const { data } = reactive(useInfiniteQuery(options))\n\n    expectTypeOf(data).toEqualTypeOf<\n      InfiniteData<string, unknown> | undefined\n    >()\n  })\n\n  it('should keep initialData required when it is defined', () => {\n    const options = infiniteQueryOptions({\n      queryKey: createKey(),\n      queryFn: () => Promise.resolve({ example: true }),\n      initialData: { pages: [{ example: true }], pageParams: [1] },\n      getNextPageParam: () => 1,\n      initialPageParam: 1,\n    })\n\n    expectTypeOf<undefined>().not.toExtend<typeof options.initialData>()\n  })\n\n  it('should have defined data when passed to useInfiniteQuery with defined initialData', () => {\n    const options = infiniteQueryOptions({\n      queryKey: createKey(),\n      queryFn: () => Promise.resolve({ example: true }),\n      initialData: { pages: [{ example: true }], pageParams: [1] },"
+      },
+      {
+        "filePath": "packages/vue-query/src/__tests__/infiniteQueryOptions.test.ts",
+        "importsTargetModule": false,
+        "excerpt": "import { describe, expect, it } from 'vitest'\nimport { createKey } from '@tanstack/query-test-utils'\nimport { infiniteQueryOptions } from '../infiniteQueryOptions'\n\ndescribe('infiniteQueryOptions', () => {\n  it('should return the object received as a parameter without any modification.', () => {\n    const object = {\n      queryKey: createKey(),\n      queryFn: () => Promise.resolve(5),\n      getNextPageParam: () => null,\n      initialPageParam: null,\n    } as const\n\n    expect(infiniteQueryOptions(object)).toBe(object)\n  })\n})\n"
+      }
+    ],
+    "lockfileChanged": false
+  },
+  "candidates": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "strategy": "intent-aware",
+      "generatedByStrategies": [
+        "intent-aware"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "resets isRestoring when persister promise rejects",
+      "targetSymbol": "VueQueryPlugin",
+      "hypothesis": "BASE attaches a rejection handler to the persister promise that resets client.isRestoring to false; HEAD removes it, leaving isRestoring true on rejection.",
+      "code": "import { describe, expect, it, vi } from 'vitest'\nimport { VueQueryPlugin } from '../src/vueQueryPlugin.js'\n\ndescribe('VueQueryPlugin persister rejection handling', () => {\n  it('resets isRestoring when the persister promise rejects', async () => {\n    const client = {\n      mount: vi.fn(),\n      unmount: vi.fn(),\n      isRestoring: { value: true },\n    } as any\n\n    const app = {\n      provide: vi.fn(),\n      unmount: vi.fn(),\n      onUnmount: vi.fn(),\n      mixin: vi.fn(),\n    } as any\n\n    const rejectionError = new Error('persist failed')\n    const persisterPromise = {\n      then(onFulfilled: any, onRejected: any) {\n        if (onRejected) {\n          onRejected(rejectionError)\n        }\n      },\n    }\n\n    VueQueryPlugin.install(app, {\n      queryClient: client,\n      clientPersister: () => [() => {}, persisterPromise as any],\n    })\n\n    await Promise.resolve()\n\n    expect(client.isRestoring.value).toBe(false)\n  })\n})",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T21:44:27.605Z"
+    }
+  ],
+  "receipts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "candidateFilePath": "packages/vue-query/__ephemeral_catch__/intent-aware-01.test.ts",
+      "baseSha": "00dc8de8fe04f78ed24405f3ec19f20880b1c9f6",
+      "headSha": "d07ed1977c7d8c9c5cbc32e675338f073a93f1d3",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "00dc8de8fe04f78ed24405f3ec19f20880b1c9f6",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 3263,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-01-r1.json\n",
+          "stderrExcerpt": "\u001b[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:\n  - JSON import \"./package.json\" without import attributes (vite.config.ts:4:25). Add `with { type: 'json' }`\nSet `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.\u001b[39m\n"
+        },
+        {
+          "revision": "base",
+          "sha": "00dc8de8fe04f78ed24405f3ec19f20880b1c9f6",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1252,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-01-r2.json\n",
+          "stderrExcerpt": "\u001b[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:\n  - JSON import \"./package.json\" without import attributes (vite.config.ts:4:25). Add `with { type: 'json' }`\nSet `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.\u001b[39m\n"
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "d07ed1977c7d8c9c5cbc32e675338f073a93f1d3",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1228,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected true to be false // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "true",
+              "expected": "false",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/vue-query/__ephemeral_catch__/intent-aware-01-r1.test.ts",
+                "line": 35,
+                "column": 38,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected true to be false // Object.is equality\n    at <worktree>/packages/vue-query/__ephemeral_catch__/intent-aware-01-r1.test.ts:35:38\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-01-r1.json\n",
+          "stderrExcerpt": "\u001b[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:\n  - JSON import \"./package.json\" without import attributes (vite.config.ts:4:25). Add `with { type: 'json' }`\nSet `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.\u001b[39m\n"
+        },
+        {
+          "revision": "head",
+          "sha": "d07ed1977c7d8c9c5cbc32e675338f073a93f1d3",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1234,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected true to be false // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "true",
+              "expected": "false",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/vue-query/__ephemeral_catch__/intent-aware-01-r2.test.ts",
+                "line": 35,
+                "column": 38,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected true to be false // Object.is equality\n    at <worktree>/packages/vue-query/__ephemeral_catch__/intent-aware-01-r2.test.ts:35:38\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-01-r2.json\n",
+          "stderrExcerpt": "\u001b[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:\n  - JSON import \"./package.json\" without import attributes (vite.config.ts:4:25). Add `with { type: 'json' }`\nSet `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.\u001b[39m\n"
+        }
+      ],
+      "environment": {
+        "installStrategy": "frozen-install",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:49:56.092Z"
+    }
+  ],
+  "rubFakeVerdicts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "action": "DOWNRANK",
+      "priorScore": 0.15,
+      "scoreDelta": -0.35,
+      "summary": "DOWNRANK (prior=0.15, delta=-0.35): RF_DOWNRANK_EXCESSIVE_MOCKING, RF_DOWNRANK_TYPE_ESCAPE_HATCH, RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT.",
+      "findings": [
+        {
+          "ruleId": "RF_DOWNRANK_EXCESSIVE_MOCKING",
+          "severity": "DOWNRANK",
+          "weight": -0.25,
+          "message": "Candidate has 6 mock/spy setups exceeding its 1 assertions."
+        },
+        {
+          "ruleId": "RF_DOWNRANK_TYPE_ESCAPE_HATCH",
+          "severity": "DOWNRANK",
+          "weight": -0.2,
+          "message": "Candidate uses 3 TypeScript type-safety escape hatch(es) (as any / as unknown as / @ts-*).",
+          "line": 6,
+          "evidence": "{ mount: vi.fn(), unmount: vi.fn(), isRestoring: { value: true }, } as any"
+        },
+        {
+          "ruleId": "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+          "severity": "BOOST",
+          "weight": 0.1,
+          "message": "Candidate directly imports unchanged eligible symbol(s): VueQueryPlugin.",
+          "evidence": "VueQueryPlugin"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 1,
+        "strongAssertionCount": 1,
+        "weakAssertionCount": 0,
+        "mockCallCount": 6,
+        "typeEscapeHatchCount": 3,
+        "targetedChangedSymbols": [
+          "VueQueryPlugin"
+        ],
+        "matchedChangedFiles": [
+          "packages/vue-query/src/vueQueryPlugin.ts"
+        ]
+      }
+    }
+  ],
+  "assessments": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "decision": "SURFACE_CATCH",
+      "finalScore": 0.735,
+      "meanJudgeProbability": 0.93,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "DOWNRANK",
+      "rubFakePriorScore": 0.15,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.93,
+          "severity": "MEDIUM",
+          "rationale": "The diff removes the rejection handler from promise.then in vueQueryPlugin.ts. BASE reset client.isRestoring.value=false on both fulfillment and rejection; HEAD resets it only on fulfillment. The candidate test's thenable invokes onRejected only when supplied, so BASE passes and HEAD leaves isRestoring true, matching the deterministic AssertionError expected false actual true. The PR claims no behavioral change, so this is an unintended regression. RubFake downranks reflect test doubles/type escapes, but the test directly imports the changed symbol and asserts the exact removed rejection path.",
+          "citedRubFakeRules": [
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+            "RF_DOWNRANK_EXCESSIVE_MOCKING",
+            "RF_DOWNRANK_TYPE_ESCAPE_HATCH"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 10030
+        }
+      ],
+      "assessedAt": "2026-12-01T21:50:57.094Z"
+    }
+  ],
+  "surfacedCatches": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "decision": "SURFACE_CATCH",
+      "finalScore": 0.735,
+      "meanJudgeProbability": 0.93,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "DOWNRANK",
+      "rubFakePriorScore": 0.15,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.93,
+          "severity": "MEDIUM",
+          "rationale": "The diff removes the rejection handler from promise.then in vueQueryPlugin.ts. BASE reset client.isRestoring.value=false on both fulfillment and rejection; HEAD resets it only on fulfillment. The candidate test's thenable invokes onRejected only when supplied, so BASE passes and HEAD leaves isRestoring true, matching the deterministic AssertionError expected false actual true. The PR claims no behavioral change, so this is an unintended regression. RubFake downranks reflect test doubles/type escapes, but the test directly imports the changed symbol and asserts the exact removed rejection path.",
+          "citedRubFakeRules": [
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+            "RF_DOWNRANK_EXCESSIVE_MOCKING",
+            "RF_DOWNRANK_TYPE_ESCAPE_HATCH"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 10030
+        }
+      ],
+      "assessedAt": "2026-12-01T21:50:57.094Z"
+    }
+  ],
+  "telemetry": {
+    "totalDurationMs": 425993,
+    "inputTokens": 3487,
+    "outputTokens": 7157,
+    "funnel": {
+      "generated": 1,
+      "repairedOnBase": 0,
+      "verifiedWeakCatches": 1,
+      "survivedRubFake": 1,
+      "assessed": 1,
+      "surfaced": 1
+    },
+    "strategyErrors": [
+      {
+        "strategy": "dodgy-diff",
+        "message": "[openrouter:deepseek/deepseek-v4.1-flash-1017] Empty or missing string content in completion response (finish_reason=length)."
+      }
+    ],
+    "targetPackages": [
+      "packages/vue-query"
+    ]
+  },
+  "completedAt": "2026-12-01T21:51:07.125Z"
+}

@@ -1,0 +1,805 @@
+{
+  "schemaVersion": "1.1",
+  "provenance": {
+    "toolVersion": "0.1.0",
+    "nodeVersion": "v26.13.1",
+    "platform": "win32-arm64",
+    "config": {
+      "benchmarkCaseId": "mcp-sdk-clean-06",
+      "maxCandidates": 4,
+      "confirmationRuns": 1,
+      "assessKilledCandidatesForAblation": true
+    },
+    "llm": {
+      "generator": {
+        "provider": "openrouter",
+        "model": "deepseek/deepseek-v4.1-flash-1017"
+      },
+      "judges": [
+        {
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017"
+        }
+      ],
+      "judgeIsGenerator": true
+    },
+    "replay": false
+  },
+  "repoRoot": "<capture-tmp>\\jittest-bench-repos\\mcp-sdk",
+  "baseSha": "3ab61c61f5ff1cd6b67eec6222247c66635495fd",
+  "headSha": "5a1867390b91b8836f49af76c45427279f513325",
+  "diffContext": {
+    "schemaVersion": "1.0",
+    "repoRoot": "<capture-tmp>\\jittest-bench-repos\\mcp-sdk",
+    "baseSha": "3ab61c61f5ff1cd6b67eec6222247c66635495fd",
+    "headSha": "5a1867390b91b8836f49af76c45427279f513325",
+    "extractedAt": "2026-12-01T22:07:59.659Z",
+    "changeMetadata": {
+      "commitMessages": [
+        "feat(server-legacy): add expectedResource to requireBearerAuth (#2952)\n\nCo-authored-by: Felix Weinberger <3823880+felixweinberger@users.noreply.github.com>"
+      ],
+      "prTitle": "feat(server-legacy): add expectedResource to requireBearerAuth (#2952)",
+      "prBody": "Original upstream commit 5a186739: feat(server-legacy): add expectedResource to requireBearerAuth (#2952)"
+    },
+    "owningPackages": [
+      {
+        "name": "@modelcontextprotocol/server-legacy",
+        "rootDir": "<capture-tmp>\\jittest-bench-repos\\mcp-sdk\\packages\\server-legacy",
+        "relativeRootDir": "packages/server-legacy",
+        "packageManager": "pnpm",
+        "tsconfigPath": "packages/server-legacy/tsconfig.json",
+        "vitestConfigPath": "packages/server-legacy/vitest.config.js"
+      }
+    ],
+    "changedFiles": [
+      {
+        "path": ".changeset/server-legacy-expected-resource.md",
+        "status": "added",
+        "category": "other",
+        "hunks": [
+          {
+            "oldStart": 0,
+            "oldCount": 0,
+            "newStart": 1,
+            "newCount": 5,
+            "addedLines": [
+              "---",
+              "'@modelcontextprotocol/server-legacy': patch",
+              "---",
+              "",
+              "`requireBearerAuth` in `@modelcontextprotocol/server-legacy` takes the optional `expectedResource` that `@modelcontextprotocol/server` 2.3.0 and `@modelcontextprotocol/sdk` 1.32.0 added: the resource the token must be issued for (its audience), usually the server's URL. When it is set, a token is accepted only if the verifier reports that value in `AuthInfo.resource`; the two are compared as strings, ignoring a fragment and one trailing slash. A token reported for another value, or for none, is answered `401 invalid_token` with the usual `WWW-Authenticate` challenge. When it is not set, nothing changes. The package stays frozen otherwise; this option is added so that its `requireBearerAuth` matches the 1.x middleware it is a copy of."
+            ],
+            "removedLines": []
+          }
+        ]
+      },
+      {
+        "path": "packages/server-legacy/src/auth/middleware/bearerAuth.ts",
+        "status": "modified",
+        "category": "source",
+        "hunks": [
+          {
+            "oldStart": 21,
+            "oldCount": 0,
+            "newStart": 22,
+            "newCount": 7,
+            "addedLines": [
+              "",
+              "    /**",
+              "     * Optional resource the token must be issued for (its audience), usually the server's URL.",
+              "     * When set, the verifier has to report this value in `AuthInfo.resource` (a fragment and one trailing slash",
+              "     * are ignored); any other token is refused with `401 invalid_token`.",
+              "     */",
+              "    expectedResource?: URL;"
+            ],
+            "removedLines": []
+          },
+          {
+            "oldStart": 23,
+            "oldCount": 0,
+            "newStart": 31,
+            "newCount": 13,
+            "addedLines": [
+              "// The serialized value without its fragment and without one trailing slash.",
+              "function comparableResource(value: URL): string {",
+              "    const text = String(value);",
+              "    const hash = text.indexOf('#');",
+              "    return (hash === -1 ? text : text.slice(0, hash)).replace(/\\/$/, '');",
+              "}",
+              "",
+              "// A reported resource matches when it serializes to the same string as the expected one, fragment and one trailing slash aside.",
+              "function sameResource(reported: URL | undefined, expected: URL): boolean {",
+              "    if (!reported) return false;",
+              "    return comparableResource(reported) === comparableResource(expected);",
+              "}",
+              ""
+            ],
+            "removedLines": []
+          },
+          {
+            "oldStart": 41,
+            "oldCount": 1,
+            "newStart": 61,
+            "newCount": 6,
+            "addedLines": [
+              "export function requireBearerAuth({",
+              "    verifier,",
+              "    requiredScopes = [],",
+              "    resourceMetadataUrl,",
+              "    expectedResource",
+              "}: BearerAuthMiddlewareOptions): RequestHandler {"
+            ],
+            "removedLines": [
+              "export function requireBearerAuth({ verifier, requiredScopes = [], resourceMetadataUrl }: BearerAuthMiddlewareOptions): RequestHandler {"
+            ]
+          },
+          {
+            "oldStart": 66,
+            "oldCount": 0,
+            "newStart": 92,
+            "newCount": 4,
+            "addedLines": [
+              "            if (expectedResource !== undefined && !sameResource(authInfo.resource, expectedResource)) {",
+              "                throw new InvalidTokenError('Token was not issued for this resource');",
+              "            }",
+              ""
+            ],
+            "removedLines": []
+          }
+        ]
+      },
+      {
+        "path": "packages/server-legacy/test/auth/middleware/bearerAuth.test.ts",
+        "status": "modified",
+        "category": "test",
+        "hunks": [
+          {
+            "oldStart": 500,
+            "oldCount": 0,
+            "newStart": 501,
+            "newCount": 78,
+            "addedLines": [
+              "",
+              "    describe('with expectedResource', () => {",
+              "        const expectedResource = new URL('https://api.example.com/mcp');",
+              "        const notIssuedForThisResource = { error: 'invalid_token', error_description: 'Token was not issued for this resource' };",
+              "",
+              "        async function handle(reported: string | undefined, options: { expectedResource?: URL; requiredScopes?: string[] } = {}) {",
+              "            const authInfo: AuthInfo = {",
+              "                token: 'valid-token',",
+              "                clientId: 'client-123',",
+              "                scopes: ['read'],",
+              "                expiresAt: Date.now() / 1000 + 3600",
+              "            };",
+              "            if (reported !== undefined) authInfo.resource = new URL(reported);",
+              "            mockVerifyAccessToken.mockResolvedValue(authInfo);",
+              "            const req = { headers: { authorization: 'Bearer valid-token' } } as Request;",
+              "            const res = createExpressResponseMock();",
+              "            const next = vi.fn();",
+              "            await requireBearerAuth({ verifier: mockVerifier, ...options })(req, res, next);",
+              "            return { req, res, next, authInfo };",
+              "        }",
+              "",
+              "        function expectAccepted({ req, res, next, authInfo }: Awaited<ReturnType<typeof handle>>) {",
+              "            expect(req.auth).toEqual(authInfo);",
+              "            expect(next).toHaveBeenCalled();",
+              "            expect(res.status).not.toHaveBeenCalled();",
+              "        }",
+              "",
+              "        function expectUnauthorized({ req, res, next }: Awaited<ReturnType<typeof handle>>) {",
+              "            expect(res.status).toHaveBeenCalledWith(401);",
+              "            expect(res.set).toHaveBeenCalledWith(",
+              "                'WWW-Authenticate',",
+              "                expect.stringMatching(/^Bearer error=\"invalid_token\", error_description=\"Token was not issued for this resource\"/)",
+              "            );",
+              "            expect(res.json).toHaveBeenCalledWith(notIssuedForThisResource);",
+              "            expect(req.auth).toBeUndefined();",
+              "            expect(next).not.toHaveBeenCalled();",
+              "        }",
+              "",
+              "        it('should compare AuthInfo.resource only when expectedResource is set', async () => {",
+              "            expectAccepted(await handle('https://other.example.com/mcp'));",
+              "            expectUnauthorized(await handle('https://other.example.com/mcp', { expectedResource }));",
+              "        });",
+              "",
+              "        it('should reject a token without a reported resource only when expectedResource is set', async () => {",
+              "            expectAccepted(await handle(undefined));",
+              "            expectUnauthorized(await handle(undefined, { expectedResource }));",
+              "        });",
+              "",
+              "        it('should accept a token reported for expectedResource, one trailing slash aside on either value', async () => {",
+              "            expectAccepted(await handle('https://api.example.com/mcp', { expectedResource }));",
+              "            expectAccepted(await handle('https://api.example.com/mcp/', { expectedResource }));",
+              "            expectAccepted(await handle('https://api.example.com/mcp', { expectedResource: new URL('https://api.example.com/mcp/') }));",
+              "            expectAccepted(await handle('HTTPS://API.example.com:443/mcp', { expectedResource }));",
+              "            expectUnauthorized(await handle('https://api.example.com/mcp//', { expectedResource }));",
+              "        });",
+              "",
+              "        it('should ignore a fragment on either value', async () => {",
+              "            expectAccepted(await handle('https://api.example.com/mcp#section', { expectedResource }));",
+              "            expectAccepted(await handle('https://api.example.com/mcp', { expectedResource: new URL(`${expectedResource}#section`) }));",
+              "            expectAccepted(await handle('https://api.example.com/mcp/#section', { expectedResource }));",
+              "            expectUnauthorized(await handle('https://api.example.com/other#section', { expectedResource }));",
+              "        });",
+              "",
+              "        it.each([",
+              "            'https://other.example.com/mcp',",
+              "            'http://api.example.com/mcp',",
+              "            'https://api.example.com:8443/mcp',",
+              "            'https://api.example.com/',",
+              "            'https://api.example.com/mcp/tools',",
+              "            'https://api.example.com/mcp?tenant=a'",
+              "        ])('should return 401 for a token reported for %s', async reported => {",
+              "            expectUnauthorized(await handle(reported, { expectedResource }));",
+              "        });",
+              "",
+              "        it('should return 401 for a token reported for another resource before checking scopes', async () => {",
+              "            expectUnauthorized(await handle('https://other.example.com/mcp', { expectedResource, requiredScopes: ['write'] }));",
+              "        });",
+              "    });"
+            ],
+            "removedLines": []
+          }
+        ]
+      }
+    ],
+    "changedSymbols": [
+      {
+        "name": "comparableResource",
+        "qualifiedName": "comparableResource",
+        "kind": "function",
+        "filePath": "packages/server-legacy/src/auth/middleware/bearerAuth.ts",
+        "exported": false,
+        "status": "added",
+        "headSignature": "(value: URL) => string",
+        "signatureChanged": true,
+        "headRange": {
+          "start": 32,
+          "end": 36
+        },
+        "eligibleForCatchingTest": false
+      },
+      {
+        "name": "requireBearerAuth",
+        "qualifiedName": "requireBearerAuth",
+        "kind": "function",
+        "filePath": "packages/server-legacy/src/auth/middleware/bearerAuth.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "({ verifier, requiredScopes, resourceMetadataUrl }: BearerAuthMiddlewareOptions) => RequestHandler",
+        "headSignature": "({ verifier, requiredScopes, resourceMetadataUrl, expectedResource }: BearerAuthMiddlewareOptions) => RequestHandler",
+        "signatureChanged": true,
+        "baseRange": {
+          "start": 41,
+          "end": 100
+        },
+        "headRange": {
+          "start": 61,
+          "end": 129
+        },
+        "baseSourceExcerpt": "export function requireBearerAuth({ verifier, requiredScopes = [], resourceMetadataUrl }: BearerAuthMiddlewareOptions): RequestHandler {\n    const buildWwwAuthHeader = (errorCode: string, message: string): string => {\n        let header = `Bearer error=\"${errorCode}\", error_description=\"${message}\"`;\n        if (requiredScopes.length > 0) {\n            header += `, scope=\"${requiredScopes.join(' ')}\"`;\n        }\n        if (resourceMetadataUrl) {\n            header += `, resource_metadata=\"${resourceMetadataUrl}\"`;\n        }\n        return header;\n    };\n\n    return async (req, res, next) => {\n        try {\n            const authHeader = req.headers.authorization;\n            if (!authHeader) {\n                throw new InvalidTokenError('Missing Authorization header');\n            }\n\n            const [type, token] = authHeader.split(' ') as [string | undefined, string | undefined];\n            if (!type || type.toLowerCase() !== 'bearer' || !token) {\n                throw new InvalidTokenError(\"Invalid Authorization header format, expected 'Bearer TOKEN'\");\n            }\n\n            const authInfo = await verifier.verifyAccessToken(token);\n\n            if (requiredScopes.length > 0) {\n                const hasAllScopes = requiredScopes.every(scope => authInfo.scopes.includes(scope));\n\n                if (!hasAllScopes) {\n                    throw new InsufficientScopeError('Insufficient scope');\n                }\n            }\n\n            if (typeof authInfo.expiresAt !== 'number' || Number.isNaN(authInfo.expiresAt)) {\n                throw new InvalidTokenError('Token has no expiration time');\n            } else if (authInfo.expiresAt < Date.now() / 1000) {\n                throw new InvalidTokenError('Token has expired');\n            }\n\n            req.auth = authInfo;\n            next();\n        } catch (error) {\n            if (error instanceof InvalidTokenError) {\n                res.set('WWW-Authenticate', buildWwwAuthHeader(error.errorCode, error.message));\n                res.status(401).json(error.toResponseObject());\n            } else if (error instanceof InsufficientScopeError) {\n                res.set('WWW-Authenticate', buildWwwAuthHeader(error.errorCode, error.message));\n                res.status(403).json(error.toResponseObject());\n            } else if (error instanceof ServerError) {\n                res.status(500).json(error.toResponseObject());\n            } else if (error instanceof OAuthError) {\n                res.status(400).json(error.toResponseObject());\n            } else {\n                const serverError = new ServerError('Internal Server Error');\n                res.status(500).json(serverError.toResponseObject());\n            }\n        }\n    };\n}",
+        "eligibleForCatchingTest": true
+      },
+      {
+        "name": "sameResource",
+        "qualifiedName": "sameResource",
+        "kind": "function",
+        "filePath": "packages/server-legacy/src/auth/middleware/bearerAuth.ts",
+        "exported": false,
+        "status": "added",
+        "headSignature": "(reported: URL | undefined, expected: URL) => boolean",
+        "signatureChanged": true,
+        "headRange": {
+          "start": 39,
+          "end": 42
+        },
+        "eligibleForCatchingTest": false
+      }
+    ],
+    "referencedTypes": [
+      {
+        "name": "BearerAuthMiddlewareOptions",
+        "filePath": "packages/server-legacy/src/auth/middleware/bearerAuth.ts",
+        "declarationText": "export type BearerAuthMiddlewareOptions = {\n    /**\n     * A provider used to verify tokens.\n     */\n    verifier: OAuthTokenVerifier;\n\n    /**\n     * Optional scopes that the token must have.\n     */\n    requiredScopes?: string[];\n\n    /**\n     * Optional resource metadata URL to include in WWW-Authenticate header.\n     */\n    resourceMetadataUrl?: string;\n\n    /**\n     * Optional resource the token must be issued for (its audience), usually the server's URL.\n     * When set, the verifier has to report this value in `AuthInfo.resource` (a fragment and one trailing slash\n     * are ignored); any other token is refused with `401 invalid_token`.\n     */\n    expectedResource?: URL;\n};"
+      }
+    ],
+    "relatedTestFiles": [
+      {
+        "filePath": "packages/server-legacy/test/auth/middleware/bearerAuth.test.ts",
+        "importsTargetModule": true,
+        "excerpt": "import { Request, Response } from 'express';\nimport { Mock } from 'vitest';\nimport { requireBearerAuth } from '../../../src/auth/middleware/bearerAuth';\nimport { AuthInfo } from '../../../src/auth/types';\nimport { InsufficientScopeError, InvalidTokenError, CustomOAuthError, ServerError } from '../../../src/auth/errors';\nimport { OAuthTokenVerifier } from '../../../src/auth/provider';\nimport { createExpressResponseMock } from '../../helpers/http';\n\n// Mock verifier\nconst mockVerifyAccessToken = vi.fn();\nconst mockVerifier: OAuthTokenVerifier = {\n    verifyAccessToken: mockVerifyAccessToken\n};\n\ndescribe('requireBearerAuth middleware', () => {\n    let mockRequest: Partial<Request>;\n    let mockResponse: Partial<Response>;\n    let nextFunction: Mock;\n\n    beforeEach(() => {\n        mockRequest = {\n            headers: {}\n        };\n        mockResponse = createExpressResponseMock();\n        nextFunction = vi.fn();\n        vi.spyOn(console, 'error').mockImplementation(() => {});\n    });\n\n    afterEach(() => {\n        vi.clearAllMocks();\n    });\n\n    it('should call next when token is valid', async () => {\n        const validAuthInfo: AuthInfo = {\n            token: 'valid-token',\n            clientId: 'client-123',\n            scopes: ['read', 'write'],\n            expiresAt: Math.floor(Date.now() / 1000) + 3600 // Token expires in an hour\n        };\n        mockVerifyAccessToken.mockResolvedValue(validAuthInfo);\n\n        mockRequest.headers = {\n            authorization: 'Bearer valid-token'\n        };\n\n        const middleware = requireBearerAuth({ verifier: mockVerifier });\n        await middleware(mockRequest as Request, mockResponse as Response, nextFunction);\n\n        expect(mockVerifyAccessToken).toHaveBeenCalledWith('valid-token');\n        expect(mockRequest.auth).toEqual(validAuthInfo);\n        expect(nextFunction).toHaveBeenCalled();\n        expect(mockResponse.status).not.toHaveBeenCalled();\n        expect(mockResponse.json).not.toHaveBeenCalled();\n    });\n\n    it.each([\n        [100], // Token expired 100 seconds ago\n        [0] // Token expires at the same time as now\n    ])('should reject expired tokens (expired %s seconds ago)', async (expiredSecondsAgo: number) => {\n        const expiresAt = Math.floor(Date.now() / 1000) - expiredSecondsAgo;\n        const expiredAuthInfo: AuthInfo = {\n            token: 'expired-token',\n            clientId: 'client-123',\n            scopes: ['read', 'write'],\n            expiresAt\n        };\n        mockVerifyAccessToken.mockResolvedValue(expiredAuthInfo);\n\n        mockRequest.headers = {\n            authorization: 'Bearer expired-token'\n        };\n\n        const middleware = requireBearerAuth({ verifier: mockVerifier });\n        await middleware(mockRequest as Request, mockResponse as Response, nextFunction);\n\n        expect(mockVerifyAccessToken).toHaveBeenCalledWith('expired-token');\n        expect(mockResponse.status).toHaveBeenCalledWith(401);\n        expect(mockResponse.set).toHaveBeenCalledWith('WWW-Authenticate', expect.stringContaining('Bearer error=\"invalid_token\"'));\n        expect(mockResponse.json).toHaveBeenCalledWith(\n            expect.objectContaining({ error: 'invalid_token', error_description: 'Token has expired' })"
+      },
+      {
+        "filePath": "packages/server/test/server/bearerAuth.test.ts",
+        "importsTargetModule": true,
+        "excerpt": "import { OAuthError, OAuthErrorCode } from '@modelcontextprotocol/core-internal';\nimport type { AuthInfo } from '@modelcontextprotocol/core-internal';\nimport { describe, expect, it, vi } from 'vitest';\n\nimport type { OAuthTokenVerifier } from '../../src/server/middleware/bearerAuth';\nimport { bearerAuthChallengeResponse, requireBearerAuth, verifyBearerToken } from '../../src/server/middleware/bearerAuth';\n\nconst validAuthInfo: AuthInfo = {\n    token: 'valid-token',\n    clientId: 'client-123',\n    scopes: ['read', 'write'],\n    expiresAt: Date.now() / 1000 + 3600\n};\n\nfunction verifierReturning(authInfo: AuthInfo): OAuthTokenVerifier {\n    return { verifyAccessToken: vi.fn().mockResolvedValue(authInfo) };\n}\n\nfunction verifierThrowing(error: unknown): OAuthTokenVerifier {\n    return { verifyAccessToken: vi.fn().mockRejectedValue(error) };\n}\n\ndescribe('verifyBearerToken', () => {\n    it('returns the verifier AuthInfo for a valid token', async () => {\n        const verifier = verifierReturning(validAuthInfo);\n        const authInfo = await verifyBearerToken('Bearer valid-token', { verifier });\n        expect(authInfo).toEqual(validAuthInfo);\n        expect(verifier.verifyAccessToken).toHaveBeenCalledWith('valid-token');\n    });\n\n    it('accepts a case-insensitive Bearer scheme', async () => {\n        const verifier = verifierReturning(validAuthInfo);\n        await expect(verifyBearerToken('bEaReR valid-token', { verifier })).resolves.toEqual(validAuthInfo);\n    });\n\n    it('rejects a missing Authorization header with invalid_token', async () => {\n        await expect(verifyBearerToken(undefined, { verifier: verifierReturning(validAuthInfo) })).rejects.toMatchObject({\n            code: OAuthErrorCode.InvalidToken,\n            message: 'Missing Authorization header'\n        });\n        await expect(verifyBearerToken(null, { verifier: verifierReturning(validAuthInfo) })).rejects.toMatchObject({\n            code: OAuthErrorCode.InvalidToken\n        });\n    });\n\n    it('rejects a non-Bearer or empty-token header as a format error', async () => {\n        const verifier = verifierReturning(validAuthInfo);\n        for (const header of ['Basic dXNlcjpwYXNz', 'Bearer', 'Bearer ']) {\n            await expect(verifyBearerToken(header, { verifier })).rejects.toMatchObject({\n                code: OAuthErrorCode.InvalidToken,\n                message: \"Invalid Authorization header format, expected 'Bearer TOKEN'\"\n            });\n        }\n        expect(verifier.verifyAccessToken).not.toHaveBeenCalled();\n    });\n\n    it('propagates the verifier OAuthError untouched', async () => {\n        const verifier = verifierThrowing(new OAuthError(OAuthErrorCode.InvalidToken, 'unknown token'));\n        await expect(verifyBearerToken('Bearer nope', { verifier })).rejects.toMatchObject({\n            code: OAuthErrorCode.InvalidToken,\n            message: 'unknown token'\n        });\n    });\n\n    it('enforces requiredScopes before expiry (matching the Express middleware order)', async () => {\n        // Expired AND missing a scope: the scope failure wins, as it always has.\n        const verifier = verifierReturning({ ...validAuthInfo, scopes: ['read'], expiresAt: Date.now() / 1000 - 100 });\n        await expect(verifyBearerToken('Bearer t', { verifier, requiredScopes: ['read', 'write'] })).rejects.toMatchObject({\n            code: OAuthErrorCode.InsufficientScope,\n            message: 'Insufficient scope'\n        });\n    });\n\n    it('rejects a token without an expiration time', async () => {\n        const { expiresAt: _dropped, ...withoutExpiry } = validAuthInfo;\n        const verifier = verifierReturning(withoutExpiry as AuthInfo);\n        await expect(verifyBearerToken('Bearer t', { verifier })).rejects.toMatchObject({\n            code: OAuthErrorCode.InvalidToken,\n            message: 'Token has no expiration time'\n        });"
+      }
+    ],
+    "lockfileChanged": false
+  },
+  "candidates": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "strategy": "dodgy-diff",
+      "generatedByStrategies": [
+        "dodgy-diff"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "calls next when expectedResource is set but verifier reports a different resource",
+      "targetSymbol": "requireBearerAuth",
+      "hypothesis": "BASE ignores the unknown expectedResource option and calls next for a valid token; HEAD enforces the resource check and responds 401, so the assertion that next was called fails on HEAD.",
+      "code": "import { describe, it, expect, vi } from 'vitest';\nimport { requireBearerAuth } from '../src/auth/middleware/bearerAuth.js';\n\ndescribe('requireBearerAuth expectedResource', () => {\n  it('calls next when expectedResource is set but verifier reports a different resource (BASE ignores expectedResource)', async () => {\n    const authInfo = {\n      token: 'valid-token',\n      clientId: 'client-123',\n      scopes: [],\n      expiresAt: Math.floor(Date.now() / 1000) + 3600,\n      resource: new URL('https://other.example.com')\n    };\n    const verifier = { verifyAccessToken: vi.fn().mockResolvedValue(authInfo) };\n    const req: any = { headers: { authorization: 'Bearer valid-token' } };\n    const res: any = {\n      set: vi.fn(),\n      status: vi.fn(),\n      json: vi.fn()\n    };\n    res.status.mockReturnValue(res);\n    const next = vi.fn();\n\n    const middleware = requireBearerAuth({\n      verifier,\n      expectedResource: new URL('https://expected.example.com')\n    });\n\n    await middleware(req, res, next);\n\n    expect(next).toHaveBeenCalledTimes(1);\n    expect(res.status).not.toHaveBeenCalled();\n  });\n});",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T22:08:17.699Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "strategy": "dodgy-diff",
+      "generatedByStrategies": [
+        "dodgy-diff"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "calls next when expectedResource is set but verifier reports no resource",
+      "targetSymbol": "requireBearerAuth",
+      "hypothesis": "BASE ignores the unknown expectedResource option and calls next for a valid token without a resource; HEAD treats a missing resource as a mismatch and responds 401, so the assertion that next was called fails on HEAD.",
+      "code": "import { describe, it, expect, vi } from 'vitest';\nimport { requireBearerAuth } from '../src/auth/middleware/bearerAuth.js';\n\ndescribe('requireBearerAuth expectedResource', () => {\n  it('calls next when expectedResource is set but verifier reports no resource (BASE ignores expectedResource)', async () => {\n    const authInfo = {\n      token: 'valid-token',\n      clientId: 'client-123',\n      scopes: [],\n      expiresAt: Math.floor(Date.now() / 1000) + 3600\n    };\n    const verifier = { verifyAccessToken: vi.fn().mockResolvedValue(authInfo) };\n    const req: any = { headers: { authorization: 'Bearer valid-token' } };\n    const res: any = {\n      set: vi.fn(),\n      status: vi.fn(),\n      json: vi.fn()\n    };\n    res.status.mockReturnValue(res);\n    const next = vi.fn();\n\n    const middleware = requireBearerAuth({\n      verifier,\n      expectedResource: new URL('https://expected.example.com')\n    });\n\n    await middleware(req, res, next);\n\n    expect(next).toHaveBeenCalledTimes(1);\n    expect(res.status).not.toHaveBeenCalled();\n  });\n});",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T22:08:17.699Z"
+    }
+  ],
+  "receipts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "candidateFilePath": "packages/server-legacy/__ephemeral_catch__/dodgy-diff-01.test.ts",
+      "baseSha": "3ab61c61f5ff1cd6b67eec6222247c66635495fd",
+      "headSha": "5a1867390b91b8836f49af76c45427279f513325",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "3ab61c61f5ff1cd6b67eec6222247c66635495fd",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1077,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "3ab61c61f5ff1cd6b67eec6222247c66635495fd",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1128,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "5a1867390b91b8836f49af76c45427279f513325",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 940,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected \"vi.fn()\" to be called 1 times, but got 0 times",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "0",
+              "expected": "1",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/server-legacy/__ephemeral_catch__/dodgy-diff-01-r1.test.ts",
+                "line": 30,
+                "column": 18,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected \"vi.fn()\" to be called 1 times, but got 0 times\n    at <worktree>/packages/server-legacy/__ephemeral_catch__/dodgy-diff-01-r1.test.ts:30:18\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:1893:20"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "5a1867390b91b8836f49af76c45427279f513325",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 902,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected \"vi.fn()\" to be called 1 times, but got 0 times",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "0",
+              "expected": "1",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/server-legacy/__ephemeral_catch__/dodgy-diff-01-r2.test.ts",
+                "line": 30,
+                "column": 18,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected \"vi.fn()\" to be called 1 times, but got 0 times\n    at <worktree>/packages/server-legacy/__ephemeral_catch__/dodgy-diff-01-r2.test.ts:30:18\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:1893:20"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "unfrozen-install",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T22:09:55.001Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "candidateFilePath": "packages/server-legacy/__ephemeral_catch__/dodgy-diff-02.test.ts",
+      "baseSha": "3ab61c61f5ff1cd6b67eec6222247c66635495fd",
+      "headSha": "5a1867390b91b8836f49af76c45427279f513325",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "3ab61c61f5ff1cd6b67eec6222247c66635495fd",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1033,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "3ab61c61f5ff1cd6b67eec6222247c66635495fd",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 815,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "5a1867390b91b8836f49af76c45427279f513325",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 930,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected \"vi.fn()\" to be called 1 times, but got 0 times",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "0",
+              "expected": "1",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/server-legacy/__ephemeral_catch__/dodgy-diff-02-r1.test.ts",
+                "line": 29,
+                "column": 18,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected \"vi.fn()\" to be called 1 times, but got 0 times\n    at <worktree>/packages/server-legacy/__ephemeral_catch__/dodgy-diff-02-r1.test.ts:29:18\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:1893:20"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "5a1867390b91b8836f49af76c45427279f513325",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 855,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected \"vi.fn()\" to be called 1 times, but got 0 times",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "0",
+              "expected": "1",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/server-legacy/__ephemeral_catch__/dodgy-diff-02-r2.test.ts",
+                "line": 29,
+                "column": 18,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected \"vi.fn()\" to be called 1 times, but got 0 times\n    at <worktree>/packages/server-legacy/__ephemeral_catch__/dodgy-diff-02-r2.test.ts:29:18\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:1893:20"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "unfrozen-install",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T22:09:58.656Z"
+    }
+  ],
+  "rubFakeVerdicts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "action": "DOWNRANK",
+      "priorScore": 0.05,
+      "scoreDelta": -0.95,
+      "summary": "DOWNRANK (prior=0.05, delta=-0.95): RF_DOWNRANK_CALL_COUNT_OR_ORDER_ASSERTION, RF_DOWNRANK_EXCESSIVE_MOCKING, RF_DOWNRANK_SIGNATURE_CHANGED, RF_DOWNRANK_WALL_CLOCK_OR_RANDOM.",
+      "findings": [
+        {
+          "ruleId": "RF_DOWNRANK_CALL_COUNT_OR_ORDER_ASSERTION",
+          "severity": "DOWNRANK",
+          "weight": -0.2,
+          "message": "Candidate asserts exact call count or invocation order on a spy/mock, which is brittle under valid refactors.",
+          "line": 30,
+          "evidence": "expect(next).toHaveBeenCalledTimes(1)"
+        },
+        {
+          "ruleId": "RF_DOWNRANK_EXCESSIVE_MOCKING",
+          "severity": "DOWNRANK",
+          "weight": -0.25,
+          "message": "Candidate has 5 mock/spy setups exceeding its 2 assertions."
+        },
+        {
+          "ruleId": "RF_DOWNRANK_SIGNATURE_CHANGED",
+          "severity": "DOWNRANK",
+          "weight": -0.35,
+          "message": "Candidate targets modified symbol \"requireBearerAuth\" whose TypeScript signature changed between base and head.",
+          "evidence": "({ verifier, requiredScopes, resourceMetadataUrl }: BearerAuthMiddlewareOptions) => RequestHandler -> ({ verifier, requiredScopes, resourceMetadataUrl, expectedResource }: BearerAuthMiddlewareOptions) => RequestHandler"
+        },
+        {
+          "ruleId": "RF_DOWNRANK_WALL_CLOCK_OR_RANDOM",
+          "severity": "DOWNRANK",
+          "weight": -0.15,
+          "message": "Candidate reads unstubbed wall-clock time, randomness, or process.env, introducing residual flake risk.",
+          "line": 10,
+          "evidence": "Date.now()"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 2,
+        "strongAssertionCount": 0,
+        "weakAssertionCount": 0,
+        "mockCallCount": 5,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "requireBearerAuth"
+        ],
+        "matchedChangedFiles": [
+          "packages/server-legacy/src/auth/middleware/bearerAuth.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "action": "DOWNRANK",
+      "priorScore": 0.05,
+      "scoreDelta": -0.95,
+      "summary": "DOWNRANK (prior=0.05, delta=-0.95): RF_DOWNRANK_CALL_COUNT_OR_ORDER_ASSERTION, RF_DOWNRANK_EXCESSIVE_MOCKING, RF_DOWNRANK_SIGNATURE_CHANGED, RF_DOWNRANK_WALL_CLOCK_OR_RANDOM.",
+      "findings": [
+        {
+          "ruleId": "RF_DOWNRANK_CALL_COUNT_OR_ORDER_ASSERTION",
+          "severity": "DOWNRANK",
+          "weight": -0.2,
+          "message": "Candidate asserts exact call count or invocation order on a spy/mock, which is brittle under valid refactors.",
+          "line": 29,
+          "evidence": "expect(next).toHaveBeenCalledTimes(1)"
+        },
+        {
+          "ruleId": "RF_DOWNRANK_EXCESSIVE_MOCKING",
+          "severity": "DOWNRANK",
+          "weight": -0.25,
+          "message": "Candidate has 5 mock/spy setups exceeding its 2 assertions."
+        },
+        {
+          "ruleId": "RF_DOWNRANK_SIGNATURE_CHANGED",
+          "severity": "DOWNRANK",
+          "weight": -0.35,
+          "message": "Candidate targets modified symbol \"requireBearerAuth\" whose TypeScript signature changed between base and head.",
+          "evidence": "({ verifier, requiredScopes, resourceMetadataUrl }: BearerAuthMiddlewareOptions) => RequestHandler -> ({ verifier, requiredScopes, resourceMetadataUrl, expectedResource }: BearerAuthMiddlewareOptions) => RequestHandler"
+        },
+        {
+          "ruleId": "RF_DOWNRANK_WALL_CLOCK_OR_RANDOM",
+          "severity": "DOWNRANK",
+          "weight": -0.15,
+          "message": "Candidate reads unstubbed wall-clock time, randomness, or process.env, introducing residual flake risk.",
+          "line": 10,
+          "evidence": "Date.now()"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 2,
+        "strongAssertionCount": 0,
+        "weakAssertionCount": 0,
+        "mockCallCount": 5,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "requireBearerAuth"
+        ],
+        "matchedChangedFiles": [
+          "packages/server-legacy/src/auth/middleware/bearerAuth.ts"
+        ]
+      }
+    }
+  ],
+  "assessments": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "decision": "SUPPRESS",
+      "finalScore": 0.05,
+      "meanJudgeProbability": 0.05,
+      "voteSpread": 0,
+      "majorityLabel": "INTENTIONAL_CHANGE",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "DOWNRANK",
+      "rubFakePriorScore": 0.05,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "INTENTIONAL_CHANGE",
+          "regressionProbability": 0.05,
+          "severity": "LOW",
+          "rationale": "The diff intentionally adds `expectedResource?: URL` and a new guard: when set, `sameResource(authInfo.resource, expectedResource)` must pass, otherwise `InvalidTokenError('Token was not issued for this resource')` is thrown. The candidate test supplies `expectedResource` but a verifier result with no `resource`, then asserts `next` is called and no 401 occurs. That is precisely the old BASE behavior the PR intentionally changes; HEAD's 0 next-calls failure is expected. The test also relies on exact mock call counts, excessive mocks, wall-clock `Date.now()`, and targets a signature-changed symbol, so it is weak evidence of regression.",
+          "citedRubFakeRules": [
+            "RF_DOWNRANK_CALL_COUNT_OR_ORDER_ASSERTION",
+            "RF_DOWNRANK_EXCESSIVE_MOCKING",
+            "RF_DOWNRANK_SIGNATURE_CHANGED",
+            "RF_DOWNRANK_WALL_CLOCK_OR_RANDOM"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 6574
+        }
+      ],
+      "assessedAt": "2026-12-01T22:10:08.625Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "decision": "SUPPRESS",
+      "finalScore": 0.02,
+      "meanJudgeProbability": 0.01,
+      "voteSpread": 0,
+      "majorityLabel": "INTENTIONAL_CHANGE",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "DOWNRANK",
+      "rubFakePriorScore": 0.05,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "INTENTIONAL_CHANGE",
+          "regressionProbability": 0.01,
+          "severity": "LOW",
+          "rationale": "The diff intentionally adds `expectedResource?: URL` and enforces it in `requireBearerAuth` via `sameResource(authInfo.resource, expectedResource)`, throwing `InvalidTokenError('Token was not issued for this resource')` on mismatch. The candidate explicitly asserts the old BASE behavior that a mismatched resource is ignored and `next` is called; HEAD correctly returns 401 instead, causing `next` to be called 0 times. This is the PR's intended new behavior, not an unintended regression. The test is also brittle and over-mocked (RubFake downranks).",
+          "citedRubFakeRules": [
+            "RF_DOWNRANK_CALL_COUNT_OR_ORDER_ASSERTION",
+            "RF_DOWNRANK_EXCESSIVE_MOCKING",
+            "RF_DOWNRANK_SIGNATURE_CHANGED",
+            "RF_DOWNRANK_WALL_CLOCK_OR_RANDOM"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 4485
+        }
+      ],
+      "assessedAt": "2026-12-01T22:10:08.625Z"
+    }
+  ],
+  "surfacedCatches": [],
+  "telemetry": {
+    "totalDurationMs": 146200,
+    "inputTokens": 6134,
+    "outputTokens": 5754,
+    "funnel": {
+      "generated": 2,
+      "repairedOnBase": 0,
+      "verifiedWeakCatches": 2,
+      "survivedRubFake": 2,
+      "assessed": 2,
+      "surfaced": 0
+    },
+    "strategyErrors": [
+      {
+        "strategy": "intent-aware",
+        "message": "[openrouter:deepseek/deepseek-v4.1-flash-1017] Empty or missing string content in completion response (finish_reason=length)."
+      }
+    ],
+    "targetPackages": [
+      "packages/server-legacy"
+    ]
+  },
+  "completedAt": "2026-12-01T22:10:15.201Z"
+}

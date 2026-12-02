@@ -1,0 +1,638 @@
+{
+  "schemaVersion": "1.1",
+  "provenance": {
+    "toolVersion": "0.1.0",
+    "nodeVersion": "v26.13.1",
+    "platform": "win32-arm64",
+    "config": {
+      "benchmarkCaseId": "valibot-clean-03",
+      "maxCandidates": 4,
+      "confirmationRuns": 1,
+      "assessKilledCandidatesForAblation": true
+    },
+    "llm": {
+      "generator": {
+        "provider": "openrouter",
+        "model": "deepseek/deepseek-v4.1-flash-1017"
+      },
+      "judges": [
+        {
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017"
+        }
+      ],
+      "judgeIsGenerator": true
+    },
+    "replay": false
+  },
+  "repoRoot": "<capture-tmp>\\jittest-bench-repos\\valibot",
+  "baseSha": "7085a2d6c49b343c1e0e04c8a64cc66660ebd5a7",
+  "headSha": "b29fb3df628bf596d3705b95924f50af13c36fcc",
+  "diffContext": {
+    "schemaVersion": "1.0",
+    "repoRoot": "<capture-tmp>\\jittest-bench-repos\\valibot",
+    "baseSha": "7085a2d6c49b343c1e0e04c8a64cc66660ebd5a7",
+    "headSha": "b29fb3df628bf596d3705b95924f50af13c36fcc",
+    "extractedAt": "2026-12-01T21:58:30.075Z",
+    "changeMetadata": {
+      "commitMessages": [
+        "feat: enhance JWT validation with improved regex and add test for invalid segments"
+      ],
+      "prTitle": "feat: enhance JWT validation with improved regex and add test for invalid segments",
+      "prBody": "Original upstream commit b29fb3df: feat: enhance JWT validation with improved regex and add test for invalid segments"
+    },
+    "owningPackages": [
+      {
+        "name": "valibot",
+        "rootDir": "<capture-tmp>\\jittest-bench-repos\\valibot\\library",
+        "relativeRootDir": "library",
+        "packageManager": "pnpm",
+        "tsconfigPath": "library/tsconfig.json",
+        "vitestConfigPath": "library/vitest.config.ts"
+      }
+    ],
+    "changedFiles": [
+      {
+        "path": "library/src/actions/jwt/jwt.test.ts",
+        "status": "modified",
+        "category": "test",
+        "hunks": [
+          {
+            "oldStart": 74,
+            "oldCount": 1,
+            "newStart": 74,
+            "newCount": 2,
+            "addedLines": [
+              "        'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.c2lnbmF0dXJl',",
+              "        'eyJhbGciOiJub25lIn0.eyJzdWIiOiIxMjMifQ.',"
+            ],
+            "removedLines": [
+              "        'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.c2lnbmF0dXJl==',"
+            ]
+          },
+          {
+            "oldStart": 106,
+            "oldCount": 0,
+            "newStart": 108,
+            "newCount": 9,
+            "addedLines": [
+              "    test('for invalid base64url segments', () => {",
+              "      expectActionIssue(action, baseIssue, [",
+              "        'a.a.a',",
+              "        'a=.a.a',",
+              "        'abc==.def.ghi',",
+              "        'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.c2lnbmF0dXJl==',",
+              "      ]);",
+              "    });",
+              ""
+            ],
+            "removedLines": []
+          }
+        ]
+      },
+      {
+        "path": "library/src/regex.ts",
+        "status": "modified",
+        "category": "source",
+        "hunks": [
+          {
+            "oldStart": 120,
+            "oldCount": 1,
+            "newStart": 120,
+            "newCount": 2,
+            "addedLines": [
+              "export const JWT_REGEX: RegExp =",
+              "  /^(?:[\\w-]{2,3}|(?:[\\w-]{4})+(?:[\\w-]{2,3})?)\\.(?:[\\w-]{2,3}|(?:[\\w-]{4})+(?:[\\w-]{2,3})?)\\.(?:[\\w-]{2,3}|(?:[\\w-]{4})+(?:[\\w-]{2,3})?)?$/u;"
+            ],
+            "removedLines": [
+              "export const JWT_REGEX: RegExp = /^[-\\w]+={0,2}\\.[-\\w]+={0,2}\\.[-\\w]+={0,2}$/u;"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "website/src/routes/api/(actions)/jwt/index.mdx",
+        "status": "modified",
+        "category": "other",
+        "hunks": [
+          {
+            "oldStart": 31,
+            "oldCount": 1,
+            "newStart": 31,
+            "newCount": 1,
+            "addedLines": [
+              "With `jwt` you can validate that a string matches the three-part compact serialization of a JSON Web Token with unpadded Base64URL segments. If the input is not a JWT, you can use `message` to customize the error message."
+            ],
+            "removedLines": [
+              "With `jwt` you can validate that a string matches the three-part structure of a Base64URL-encoded JSON Web Token. If the input is not a JWT, you can use `message` to customize the error message."
+            ]
+          },
+          {
+            "oldStart": 33,
+            "oldCount": 1,
+            "newStart": 33,
+            "newCount": 1,
+            "addedLines": [
+              "> This validation action only checks the structural format of a JWT. It does not decode the token, verify the signature, or validate individual claims. Unsecured JWTs using `alg: \"none\"` are allowed and therefore end with a trailing dot."
+            ],
+            "removedLines": [
+              "> This validation action only checks the structural format of a JWT. It does not decode the token, verify the signature, or validate individual claims."
+            ]
+          }
+        ]
+      }
+    ],
+    "changedSymbols": [
+      {
+        "name": "JWT_REGEX",
+        "qualifiedName": "JWT_REGEX",
+        "kind": "variable",
+        "filePath": "library/src/regex.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "RegExp",
+        "headSignature": "RegExp",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 120,
+          "end": 120
+        },
+        "headRange": {
+          "start": 120,
+          "end": 121
+        },
+        "baseSourceExcerpt": "JWT_REGEX: RegExp = /^[-\\w]+={0,2}\\.[-\\w]+={0,2}\\.[-\\w]+={0,2}$/u",
+        "eligibleForCatchingTest": true
+      }
+    ],
+    "referencedTypes": [],
+    "relatedTestFiles": [
+      {
+        "filePath": "library/src/actions/regex/regex.test.ts",
+        "importsTargetModule": true,
+        "excerpt": "import { describe, expect, test } from 'vitest';\nimport type { StringIssue } from '../../schemas/index.ts';\nimport { expectActionIssue, expectNoActionIssue } from '../../vitest/index.ts';\nimport { regex, type RegexAction, type RegexIssue } from './regex.ts';\n\ndescribe('regex', () => {\n  const requirement = /^ID-\\d{3}$/u;\n\n  describe('should return action object', () => {\n    const baseAction: Omit<RegexAction<string, never>, 'message'> = {\n      kind: 'validation',\n      type: 'regex',\n      reference: regex,\n      expects: `${requirement}`,\n      requirement,\n      async: false,\n      '~run': expect.any(Function),\n    };\n\n    test('with undefined message', () => {\n      const action: RegexAction<string, undefined> = {\n        ...baseAction,\n        message: undefined,\n      };\n      expect(regex(requirement)).toStrictEqual(action);\n      expect(regex(requirement, undefined)).toStrictEqual(action);\n    });\n\n    test('with string message', () => {\n      expect(regex(requirement, 'message')).toStrictEqual({\n        ...baseAction,\n        message: 'message',\n      } satisfies RegexAction<string, string>);\n    });\n\n    test('with function message', () => {\n      const message = () => 'message';\n      expect(regex(requirement, message)).toStrictEqual({\n        ...baseAction,\n        message,\n      } satisfies RegexAction<string, typeof message>);\n    });\n  });\n\n  describe('should return dataset without issues', () => {\n    const action = regex(requirement);\n\n    test('for untyped inputs', () => {\n      const issues: [StringIssue] = [\n        {\n          kind: 'schema',\n          type: 'string',\n          input: null,\n          expected: 'string',\n          received: 'null',\n          message: 'message',\n        },\n      ];\n      expect(\n        action['~run']({ typed: false, value: null, issues }, {})\n      ).toStrictEqual({\n        typed: false,\n        value: null,\n        issues,\n      });\n    });\n\n    test('for matching strings', () => {\n      expectNoActionIssue(action, ['ID-000', 'ID-123', 'ID-999']);\n    });\n  });\n\n  describe('should return dataset with issues', () => {\n    const action = regex(requirement, 'message');\n\n    const baseIssue: Omit<RegexIssue<string>, 'input' | 'received'> = {\n      kind: 'validation',\n      type: 'regex',\n      expected: `${requirement}`,\n      requirement,"
+      },
+      {
+        "filePath": "library/src/actions/args/args.test.ts",
+        "importsTargetModule": false,
+        "excerpt": "import { describe, expect, test } from 'vitest';\nimport { boolean, number, string, tupleWithRest } from '../../schemas/index.ts';\nimport { args, type ArgsAction } from './args.ts';\n\ndescribe('args', () => {\n  type Input = (...args: unknown[]) => number;\n  const schema = tupleWithRest([string(), number()], boolean());\n  type Schema = typeof schema;\n  const action = args(schema);\n\n  test('should return action object', () => {\n    expect(action).toStrictEqual({\n      kind: 'transformation',\n      type: 'args',\n      reference: args,\n      async: false,\n      schema,\n      '~run': expect.any(Function),\n    } satisfies ArgsAction<Input, Schema>);\n  });\n\n  const func = () => 123;\n  const dataset = action['~run']({ typed: true, value: func }, {});\n\n  test('should return new function', () => {\n    expect(dataset).toStrictEqual({\n      typed: true,\n      value: expect.any(Function),\n    });\n    expect(dataset.value).not.toBe(func);\n  });\n\n  test('should not throw error for valid args', () => {\n    if (dataset.typed) {\n      expect(() => dataset.value('foo', 123)).not.toThrowError();\n      expect(() => dataset.value('foo', 123, true)).not.toThrowError();\n      expect(() => dataset.value('foo', 123, true, false)).not.toThrowError();\n      expect(() =>\n        dataset.value('foo', 123, true, false, true)\n      ).not.toThrowError();\n    }\n  });\n\n  test('should throw error for invalid args', () => {\n    if (dataset.typed) {\n      // @ts-expect-error\n      expect(() => dataset.value()).toThrowError();\n      // @ts-expect-error\n      expect(() => dataset.value('foo')).toThrowError();\n      // @ts-expect-error\n      expect(() => dataset.value(null, 123)).toThrowError();\n      // @ts-expect-error\n      expect(() => dataset.value('foo', null)).toThrowError();\n      // @ts-expect-error\n      expect(() => dataset.value(123, 'foo')).toThrowError();\n      // @ts-expect-error\n      expect(() => dataset.value('foo', 123, null)).toThrowError();\n    }\n  });\n});\n"
+      },
+      {
+        "filePath": "library/src/actions/args/argsAsync.test.ts",
+        "importsTargetModule": false,
+        "excerpt": "import { describe, expect, test } from 'vitest';\nimport {\n  boolean,\n  number,\n  string,\n  tupleWithRestAsync,\n} from '../../schemas/index.ts';\nimport { type ArgsActionAsync, argsAsync } from './argsAsync.ts';\n\ndescribe('argsAsync', () => {\n  type Input = (...args: unknown[]) => Promise<number>;\n  const schema = tupleWithRestAsync([string(), number()], boolean());\n  type Schema = typeof schema;\n  const action = argsAsync(schema);\n\n  test('should return action object', () => {\n    expect(action).toStrictEqual({\n      kind: 'transformation',\n      type: 'args',\n      reference: argsAsync,\n      async: false,\n      schema,\n      '~run': expect.any(Function),\n    } satisfies ArgsActionAsync<Input, Schema>);\n  });\n\n  const func = async () => 123;\n  const dataset = action['~run']({ typed: true, value: func }, {});\n\n  test('should return new function', () => {\n    expect(dataset).toStrictEqual({\n      typed: true,\n      value: expect.any(Function),\n    });\n    expect(dataset.value).not.toBe(func);\n  });\n\n  test('should not throw error for valid args', async () => {\n    if (dataset.typed) {\n      await expect(dataset.value('foo', 123)).resolves.not.toThrowError();\n      await expect(dataset.value('foo', 123, true)).resolves.not.toThrowError();\n      await expect(\n        dataset.value('foo', 123, true, false)\n      ).resolves.not.toThrowError();\n      await expect(\n        dataset.value('foo', 123, true, false, true)\n      ).resolves.not.toThrowError();\n    }\n  });\n\n  test('should throw error for invalid args', async () => {\n    if (dataset.typed) {\n      // @ts-expect-error\n      await expect(dataset.value()).rejects.toThrowError();\n      // @ts-expect-error\n      await expect(dataset.value('foo')).rejects.toThrowError();\n      // @ts-expect-error\n      await expect(dataset.value(null, 123)).rejects.toThrowError();\n      // @ts-expect-error\n      await expect(dataset.value('foo', null)).rejects.toThrowError();\n      // @ts-expect-error\n      await expect(dataset.value(123, 'foo')).rejects.toThrowError();\n      await expect(\n        // @ts-expect-error\n        dataset.value('foo', 123, null)\n      ).rejects.toThrowError();\n    }\n  });\n});\n"
+      },
+      {
+        "filePath": "library/src/actions/await/awaitAsync.test.ts",
+        "importsTargetModule": false,
+        "excerpt": "import { describe, expect, test } from 'vitest';\nimport { type AwaitActionAsync, awaitAsync } from './awaitAsync.ts';\n\ndescribe('awaitAsync', () => {\n  type Input = Promise<string>;\n  const action = awaitAsync<Input>();\n\n  test('should return action object', () => {\n    expect(action).toStrictEqual({\n      kind: 'transformation',\n      type: 'await',\n      reference: awaitAsync,\n      async: true,\n      '~run': expect.any(Function),\n    } satisfies AwaitActionAsync<Input>);\n  });\n\n  test('should await promise', async () => {\n    expect(\n      await action['~run']({ typed: true, value: Promise.resolve('foo') }, {})\n    ).toStrictEqual({\n      typed: true,\n      value: 'foo',\n    });\n  });\n});\n"
+      }
+    ],
+    "lockfileChanged": false
+  },
+  "candidates": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "strategy": "dodgy-diff",
+      "generatedByStrategies": [
+        "dodgy-diff"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "JWT_REGEX still accepts single-character segments",
+      "targetSymbol": "JWT_REGEX",
+      "hypothesis": "BASE allows each dot-separated segment to be a single word character, while HEAD requires segments of length 2, 3, or 4+; therefore 'a.b.c' matches on BASE but not on HEAD.",
+      "code": "import { describe, expect, test } from 'vitest';\nimport { JWT_REGEX } from '../src/regex.js';\n\ndescribe('JWT_REGEX', () => {\n  test('accepts single-character segments as before', () => {\n    expect(JWT_REGEX.test('a.b.c')).toBe(true);\n  });\n});",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T21:58:54.495Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "strategy": "dodgy-diff",
+      "generatedByStrategies": [
+        "dodgy-diff"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "JWT_REGEX still accepts base64-style padding",
+      "targetSymbol": "JWT_REGEX",
+      "hypothesis": "BASE permits up to two '=' padding characters at the end of each segment, while HEAD removes '=' support entirely; therefore 'abc.def.ghi=' matches on BASE but not on HEAD.",
+      "code": "import { describe, expect, test } from 'vitest';\nimport { JWT_REGEX } from '../src/regex.js';\n\ndescribe('JWT_REGEX', () => {\n  test('accepts base64-style padding as before', () => {\n    expect(JWT_REGEX.test('abc.def.ghi=')).toBe(true);\n  });\n});",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T21:58:54.495Z"
+    }
+  ],
+  "receipts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "candidateFilePath": "library/__ephemeral_catch__/dodgy-diff-01.test.ts",
+      "baseSha": "7085a2d6c49b343c1e0e04c8a64cc66660ebd5a7",
+      "headSha": "b29fb3df628bf596d3705b95924f50af13c36fcc",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "7085a2d6c49b343c1e0e04c8a64cc66660ebd5a7",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 2539,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "7085a2d6c49b343c1e0e04c8a64cc66660ebd5a7",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 950,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "b29fb3df628bf596d3705b95924f50af13c36fcc",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 2222,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected false to be true // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "false",
+              "expected": "true",
+              "topUserFrame": {
+                "filePath": "<worktree>/library/__ephemeral_catch__/dodgy-diff-01-r1.test.ts",
+                "line": 6,
+                "column": 37,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected false to be true // Object.is equality\n    at <worktree>\\library\\__ephemeral_catch__\\dodgy-diff-01-r1.test.ts:6:37\n    at <worktree>/node_modules/.pnpm/@vitest+runner@3.0.7/node_modules/@vitest/runner/dist/index.js:174:14\n    at <worktree>/node_modules/.pnpm/@vitest+runner@3.0.7/node_modules/@vitest/runner/dist/index.js:558:28\n    at <worktree>/node_modules/.pnpm/@vitest+runner@3.0.7/node_modules/@vitest/runner/dist/index.js:61:24\n    at new Promise (<anonymous>)\n    at runWithTimeout (<worktree>/node_modules/.pnpm/@vitest+runner@3.0.7/node_modules/@vitest/runner/dist/index.js:41:12)\n    at runTest (<worktree>/node_modules/.pnpm/@vitest+runner@3.0.7/node_modules/@vitest/runner/dist/index.js:1137:17)\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at runSuite (<worktree>/node_modules/.pnpm/@vitest+runner@3.0.7/node_modules/@vitest/runner/dist/index.js:1291:15)\n    at runSuite (<worktree>/node_modules/.pnpm/@vitest+runner@3.0.7/node_modules/@vitest/runner/dist/index.js:1291:15)"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "b29fb3df628bf596d3705b95924f50af13c36fcc",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 944,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected false to be true // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "false",
+              "expected": "true",
+              "topUserFrame": {
+                "filePath": "<worktree>/library/__ephemeral_catch__/dodgy-diff-01-r2.test.ts",
+                "line": 6,
+                "column": 37,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected false to be true // Object.is equality\n    at <worktree>\\library\\__ephemeral_catch__\\dodgy-diff-01-r2.test.ts:6:37\n    at <worktree>/node_modules/.pnpm/@vitest+runner@3.0.7/node_modules/@vitest/runner/dist/index.js:174:14\n    at <worktree>/node_modules/.pnpm/@vitest+runner@3.0.7/node_modules/@vitest/runner/dist/index.js:558:28\n    at <worktree>/node_modules/.pnpm/@vitest+runner@3.0.7/node_modules/@vitest/runner/dist/index.js:61:24\n    at new Promise (<anonymous>)\n    at runWithTimeout (<worktree>/node_modules/.pnpm/@vitest+runner@3.0.7/node_modules/@vitest/runner/dist/index.js:41:12)\n    at runTest (<worktree>/node_modules/.pnpm/@vitest+runner@3.0.7/node_modules/@vitest/runner/dist/index.js:1137:17)\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at runSuite (<worktree>/node_modules/.pnpm/@vitest+runner@3.0.7/node_modules/@vitest/runner/dist/index.js:1291:15)\n    at runSuite (<worktree>/node_modules/.pnpm/@vitest+runner@3.0.7/node_modules/@vitest/runner/dist/index.js:1291:15)"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "frozen-install",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:59:39.999Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "candidateFilePath": "library/__ephemeral_catch__/dodgy-diff-02.test.ts",
+      "baseSha": "7085a2d6c49b343c1e0e04c8a64cc66660ebd5a7",
+      "headSha": "b29fb3df628bf596d3705b95924f50af13c36fcc",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "7085a2d6c49b343c1e0e04c8a64cc66660ebd5a7",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 983,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "7085a2d6c49b343c1e0e04c8a64cc66660ebd5a7",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 976,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "b29fb3df628bf596d3705b95924f50af13c36fcc",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 880,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected false to be true // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "false",
+              "expected": "true",
+              "topUserFrame": {
+                "filePath": "<worktree>/library/__ephemeral_catch__/dodgy-diff-02-r1.test.ts",
+                "line": 6,
+                "column": 44,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected false to be true // Object.is equality\n    at <worktree>\\library\\__ephemeral_catch__\\dodgy-diff-02-r1.test.ts:6:44\n    at <worktree>/node_modules/.pnpm/@vitest+runner@3.0.7/node_modules/@vitest/runner/dist/index.js:174:14\n    at <worktree>/node_modules/.pnpm/@vitest+runner@3.0.7/node_modules/@vitest/runner/dist/index.js:558:28\n    at <worktree>/node_modules/.pnpm/@vitest+runner@3.0.7/node_modules/@vitest/runner/dist/index.js:61:24\n    at new Promise (<anonymous>)\n    at runWithTimeout (<worktree>/node_modules/.pnpm/@vitest+runner@3.0.7/node_modules/@vitest/runner/dist/index.js:41:12)\n    at runTest (<worktree>/node_modules/.pnpm/@vitest+runner@3.0.7/node_modules/@vitest/runner/dist/index.js:1137:17)\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at runSuite (<worktree>/node_modules/.pnpm/@vitest+runner@3.0.7/node_modules/@vitest/runner/dist/index.js:1291:15)\n    at runSuite (<worktree>/node_modules/.pnpm/@vitest+runner@3.0.7/node_modules/@vitest/runner/dist/index.js:1291:15)"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "b29fb3df628bf596d3705b95924f50af13c36fcc",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 899,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected false to be true // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "false",
+              "expected": "true",
+              "topUserFrame": {
+                "filePath": "<worktree>/library/__ephemeral_catch__/dodgy-diff-02-r2.test.ts",
+                "line": 6,
+                "column": 44,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected false to be true // Object.is equality\n    at <worktree>\\library\\__ephemeral_catch__\\dodgy-diff-02-r2.test.ts:6:44\n    at <worktree>/node_modules/.pnpm/@vitest+runner@3.0.7/node_modules/@vitest/runner/dist/index.js:174:14\n    at <worktree>/node_modules/.pnpm/@vitest+runner@3.0.7/node_modules/@vitest/runner/dist/index.js:558:28\n    at <worktree>/node_modules/.pnpm/@vitest+runner@3.0.7/node_modules/@vitest/runner/dist/index.js:61:24\n    at new Promise (<anonymous>)\n    at runWithTimeout (<worktree>/node_modules/.pnpm/@vitest+runner@3.0.7/node_modules/@vitest/runner/dist/index.js:41:12)\n    at runTest (<worktree>/node_modules/.pnpm/@vitest+runner@3.0.7/node_modules/@vitest/runner/dist/index.js:1137:17)\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at runSuite (<worktree>/node_modules/.pnpm/@vitest+runner@3.0.7/node_modules/@vitest/runner/dist/index.js:1291:15)\n    at runSuite (<worktree>/node_modules/.pnpm/@vitest+runner@3.0.7/node_modules/@vitest/runner/dist/index.js:1291:15)"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "frozen-install",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:59:43.754Z"
+    }
+  ],
+  "rubFakeVerdicts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "action": "BOOST",
+      "priorScore": 0.8,
+      "scoreDelta": 0.3,
+      "summary": "BOOST (prior=0.80, delta=+0.30): RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION, RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT.",
+      "findings": [
+        {
+          "ruleId": "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+          "severity": "BOOST",
+          "weight": 0.2,
+          "message": "Clean black-box value/contract assertion against unchanged exported symbol \"JWT_REGEX\".",
+          "evidence": "JWT_REGEX"
+        },
+        {
+          "ruleId": "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+          "severity": "BOOST",
+          "weight": 0.1,
+          "message": "Candidate directly imports unchanged eligible symbol(s): JWT_REGEX.",
+          "evidence": "JWT_REGEX"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 1,
+        "strongAssertionCount": 1,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "JWT_REGEX"
+        ],
+        "matchedChangedFiles": [
+          "library/src/regex.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "action": "BOOST",
+      "priorScore": 0.8,
+      "scoreDelta": 0.3,
+      "summary": "BOOST (prior=0.80, delta=+0.30): RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION, RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT.",
+      "findings": [
+        {
+          "ruleId": "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+          "severity": "BOOST",
+          "weight": 0.2,
+          "message": "Clean black-box value/contract assertion against unchanged exported symbol \"JWT_REGEX\".",
+          "evidence": "JWT_REGEX"
+        },
+        {
+          "ruleId": "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+          "severity": "BOOST",
+          "weight": 0.1,
+          "message": "Candidate directly imports unchanged eligible symbol(s): JWT_REGEX.",
+          "evidence": "JWT_REGEX"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 1,
+        "strongAssertionCount": 1,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "JWT_REGEX"
+        ],
+        "matchedChangedFiles": [
+          "library/src/regex.ts"
+        ]
+      }
+    }
+  ],
+  "assessments": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "decision": "SUPPRESS",
+      "finalScore": 0.275,
+      "meanJudgeProbability": 0.1,
+      "voteSpread": 0,
+      "majorityLabel": "INTENTIONAL_CHANGE",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.8,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "INTENTIONAL_CHANGE",
+          "regressionProbability": 0.1,
+          "severity": "LOW",
+          "rationale": "The diff intentionally rewrites JWT_REGEX, replacing the old segment pattern `[ -\\w]+={0,2}` with a new pattern that omits `=` padding entirely. The candidate test asserts the old behavior `'abc.def.ghi='` is accepted, so its BASE-pass/HEAD-fail result directly reflects the deliberate regex change rather than an unintended regression. The PR title also frames this as enhanced JWT validation, and the new regex is consistent with rejecting padded segments.",
+          "citedRubFakeRules": [
+            "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 5475
+        }
+      ],
+      "assessedAt": "2026-12-01T21:59:52.810Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "decision": "SUPPRESS",
+      "finalScore": 0.2375,
+      "meanJudgeProbability": 0.05,
+      "voteSpread": 0,
+      "majorityLabel": "INTENTIONAL_CHANGE",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.8,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "INTENTIONAL_CHANGE",
+          "regressionProbability": 0.05,
+          "severity": "LOW",
+          "rationale": "The diff intentionally replaces JWT_REGEX so each dot-separated segment must be length 2-3 or 4+ and removes '=' padding. The candidate asserts the old behavior that 'a.b.c' is accepted, which HEAD deliberately rejects. PR title/description explicitly describe enhancing JWT validation and adding invalid-segment tests, so the failure reflects an intended contract change, not an unintended regression. RubFake boosts confirm the test is a clean public-contract assertion, but it asserts pre-change semantics.",
+          "citedRubFakeRules": [
+            "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 5454
+        }
+      ],
+      "assessedAt": "2026-12-01T21:59:52.809Z"
+    }
+  ],
+  "surfacedCatches": [],
+  "telemetry": {
+    "totalDurationMs": 91266,
+    "inputTokens": 5631,
+    "outputTokens": 12318,
+    "funnel": {
+      "generated": 2,
+      "repairedOnBase": 0,
+      "verifiedWeakCatches": 2,
+      "survivedRubFake": 2,
+      "assessed": 2,
+      "surfaced": 0
+    },
+    "targetPackages": [
+      "library"
+    ]
+  },
+  "completedAt": "2026-12-01T21:59:58.286Z"
+}

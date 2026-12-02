@@ -1,0 +1,836 @@
+{
+  "schemaVersion": "1.1",
+  "provenance": {
+    "toolVersion": "0.1.0",
+    "nodeVersion": "v26.13.1",
+    "platform": "win32-arm64",
+    "config": {
+      "benchmarkCaseId": "hono-clean-03",
+      "maxCandidates": 4,
+      "confirmationRuns": 1,
+      "assessKilledCandidatesForAblation": true
+    },
+    "llm": {
+      "generator": {
+        "provider": "openrouter",
+        "model": "deepseek/deepseek-v4.1-flash-1017"
+      },
+      "judges": [
+        {
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017"
+        }
+      ],
+      "judgeIsGenerator": true
+    },
+    "replay": false
+  },
+  "repoRoot": "<capture-tmp>\\jittest-bench-repos\\hono",
+  "baseSha": "69b898ebb717f2e40cf69edbca1ea266f1238c03",
+  "headSha": "64a1d5a9e53bf244ab13caff7b7d64dcbfb803de",
+  "diffContext": {
+    "schemaVersion": "1.0",
+    "repoRoot": "<capture-tmp>\\jittest-bench-repos\\hono",
+    "baseSha": "69b898ebb717f2e40cf69edbca1ea266f1238c03",
+    "headSha": "64a1d5a9e53bf244ab13caff7b7d64dcbfb803de",
+    "extractedAt": "2026-12-01T21:58:04.762Z",
+    "changeMetadata": {
+      "commitMessages": [
+        "fix(method-override): drop the body when overriding to GET or HEAD (#5641)\n\nCo-authored-by: hono-kun[bot] <322447950+hono-kun[bot]@users.noreply.github.com>"
+      ],
+      "prTitle": "fix(method-override): drop the body when overriding to GET or HEAD (#5641)",
+      "prBody": "Original upstream commit 64a1d5a9: fix(method-override): drop the body when overriding to GET or HEAD (#5641)"
+    },
+    "owningPackages": [
+      {
+        "name": "hono",
+        "rootDir": "<capture-tmp>\\jittest-bench-repos\\hono",
+        "relativeRootDir": "",
+        "packageManager": "pnpm",
+        "tsconfigPath": "tsconfig.json",
+        "vitestConfigPath": "vitest.config.ts"
+      }
+    ],
+    "changedFiles": [
+      {
+        "path": "src/middleware/method-override/index.test.ts",
+        "status": "modified",
+        "category": "test",
+        "hunks": [
+          {
+            "oldStart": 0,
+            "oldCount": 0,
+            "newStart": 1,
+            "newCount": 1,
+            "addedLines": [
+              "import type { Context } from '../../context'"
+            ],
+            "removedLines": []
+          },
+          {
+            "oldStart": 220,
+            "oldCount": 0,
+            "newStart": 222,
+            "newCount": 85,
+            "addedLines": [
+              "",
+              "  describe('Override to GET or HEAD', () => {",
+              "    const handler = (c: Context) =>",
+              "      c.json({",
+              "        method: c.req.method,",
+              "        contentType: c.req.header('content-type') ?? null,",
+              "        contentLength: c.req.header('content-length') ?? null,",
+              "      })",
+              "    const createApp = (options: Record<string, string>) => {",
+              "      const app = new Hono()",
+              "      app.use('/posts', methodOverride({ app, ...options }))",
+              "      app.on(['get', 'post'], '/posts', handler)",
+              "      return app",
+              "    }",
+              "",
+              "    it.each(['GET', 'HEAD', 'get'])(",
+              "      'Should override POST with a body to %s by header',",
+              "      async (method) => {",
+              "        const res = await createApp({ header: 'X-METHOD-OVERRIDE' }).request('/posts', {",
+              "          method: 'POST',",
+              "          headers: { 'X-METHOD-OVERRIDE': method, 'Content-Type': 'text/plain' },",
+              "          body: 'Hello',",
+              "        })",
+              "        expect(res.status).toBe(200)",
+              "        if (method !== 'HEAD') {",
+              "          expect(await res.json()).toEqual({",
+              "            method: 'GET',",
+              "            contentType: null,",
+              "            contentLength: null,",
+              "          })",
+              "        }",
+              "      }",
+              "    )",
+              "",
+              "    it('Should override POST with a body to GET by query', async () => {",
+              "      const res = await createApp({ query: '_method' }).request('/posts?_method=GET', {",
+              "        method: 'POST',",
+              "        headers: { 'Content-Type': 'text/plain' },",
+              "        body: 'Hello',",
+              "      })",
+              "      expect(res.status).toBe(200)",
+              "      expect(await res.json()).toEqual({ method: 'GET', contentType: null, contentLength: null })",
+              "    })",
+              "",
+              "    it('Should override POST to GET by multipart/form-data', async () => {",
+              "      const form = new FormData()",
+              "      form.append('message', 'Hello')",
+              "      form.append('_method', 'GET')",
+              "      const res = await createApp({}).request('/posts', { method: 'POST', body: form })",
+              "      expect(res.status).toBe(200)",
+              "      expect(await res.json()).toEqual({ method: 'GET', contentType: null, contentLength: null })",
+              "    })",
+              "",
+              "    it('Should override POST to GET by application/x-www-form-urlencoded', async () => {",
+              "      const res = await createApp({}).request('/posts', {",
+              "        method: 'POST',",
+              "        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },",
+              "        body: new URLSearchParams({ message: 'Hello', _method: 'GET' }),",
+              "      })",
+              "      expect(res.status).toBe(200)",
+              "      expect(await res.json()).toEqual({ method: 'GET', contentType: null, contentLength: null })",
+              "    })",
+              "  })",
+              "",
+              "  describe('Content-Length after removing the method field', () => {",
+              "    it('Should not keep the Content-Length of the original form body', async () => {",
+              "      const app = new Hono()",
+              "      app.use('/posts', methodOverride({ app }))",
+              "      app.delete('/posts', async (c) => {",
+              "        const body = await c.req.text()",
+              "        const contentLength = c.req.header('content-length')",
+              "        return c.json({ body, contentLength: contentLength ?? null })",
+              "      })",
+              "      const res = await app.request('/posts', {",
+              "        method: 'POST',",
+              "        headers: {",
+              "          'Content-Type': 'application/x-www-form-urlencoded',",
+              "          'Content-Length': '28',",
+              "        },",
+              "        body: '_method=DELETE&message=Hello',",
+              "      })",
+              "      expect(res.status).toBe(200)",
+              "      expect(await res.json()).toEqual({ body: 'message=Hello', contentLength: null })",
+              "    })",
+              "  })"
+            ],
+            "removedLines": []
+          }
+        ]
+      },
+      {
+        "path": "src/middleware/method-override/index.ts",
+        "status": "modified",
+        "category": "source",
+        "hunks": [
+          {
+            "oldStart": 34,
+            "oldCount": 0,
+            "newStart": 35,
+            "newCount": 9,
+            "addedLines": [
+              "const isBodylessMethod = (method: string) => /^(?:GET|HEAD)$/i.test(method)",
+              "",
+              "const withoutBodyHeaders = (headers: Headers) => {",
+              "  const newHeaders = new Headers(headers)",
+              "  newHeaders.delete('content-type')",
+              "  newHeaders.delete('content-length')",
+              "  return newHeaders",
+              "}",
+              ""
+            ],
+            "removedLines": []
+          },
+          {
+            "oldStart": 78,
+            "oldCount": 10,
+            "newStart": 87,
+            "newCount": 13,
+            "addedLines": [
+              "          const newHeaders = withoutBodyHeaders(clonedRequest.headers)",
+              "          let request: Request",
+              "          if (isBodylessMethod(method as string)) {",
+              "            request = new Request(c.req.url, { headers: newHeaders, method: method as string })",
+              "          } else {",
+              "            const newForm = await newRequest.formData()",
+              "            newForm.delete(methodFormName)",
+              "            request = new Request(c.req.url, {",
+              "              body: newForm,",
+              "              headers: newHeaders,",
+              "              method: method as string,",
+              "            })",
+              "          }"
+            ],
+            "removedLines": [
+              "          const newForm = await newRequest.formData()",
+              "          newForm.delete(methodFormName)",
+              "          const newHeaders = new Headers(clonedRequest.headers)",
+              "          newHeaders.delete('content-type')",
+              "          newHeaders.delete('content-length')",
+              "          const request = new Request(c.req.url, {",
+              "            body: newForm,",
+              "            headers: newHeaders,",
+              "            method: method as string,",
+              "          })"
+            ]
+          },
+          {
+            "oldStart": 97,
+            "oldCount": 5,
+            "newStart": 109,
+            "newCount": 12,
+            "addedLines": [
+              "          const newHeaders = new Headers(newRequest.headers)",
+              "          newHeaders.delete('content-length')",
+              "          const request = isBodylessMethod(method as string)",
+              "            ? new Request(c.req.url, {",
+              "                headers: withoutBodyHeaders(newHeaders),",
+              "                method: method as string,",
+              "              })",
+              "            : new Request(newRequest, {",
+              "                body: new URLSearchParams(params),",
+              "                headers: newHeaders,",
+              "                method: method as string,",
+              "              })"
+            ],
+            "removedLines": [
+              "          const newParams = new URLSearchParams(params)",
+              "          const request = new Request(newRequest, {",
+              "            body: newParams,",
+              "            method: method as string,",
+              "          })"
+            ]
+          },
+          {
+            "oldStart": 113,
+            "oldCount": 4,
+            "newStart": 132,
+            "newCount": 6,
+            "addedLines": [
+              "        const request = isBodylessMethod(method)",
+              "          ? new Request(c.req.url, { headers: withoutBodyHeaders(newHeaders), method })",
+              "          : new Request(c.req.raw, {",
+              "              headers: newHeaders,",
+              "              method,",
+              "            })"
+            ],
+            "removedLines": [
+              "        const request = new Request(c.req.raw, {",
+              "          headers: newHeaders,",
+              "          method,",
+              "        })"
+            ]
+          },
+          {
+            "oldStart": 127,
+            "oldCount": 6,
+            "newStart": 148,
+            "newCount": 8,
+            "addedLines": [
+              "        const requestInit: RequestInit & { duplex?: 'half' } = isBodylessMethod(method)",
+              "          ? { headers: withoutBodyHeaders(c.req.raw.headers), method }",
+              "          : {",
+              "              body: c.req.raw.body,",
+              "              headers: c.req.raw.headers,",
+              "              method,",
+              "              duplex: c.req.raw.body ? 'half' : undefined,",
+              "            }"
+            ],
+            "removedLines": [
+              "        const requestInit: RequestInit & { duplex?: 'half' } = {",
+              "          body: c.req.raw.body,",
+              "          headers: c.req.raw.headers,",
+              "          method,",
+              "          duplex: c.req.raw.body ? 'half' : undefined,",
+              "        }"
+            ]
+          }
+        ]
+      }
+    ],
+    "changedSymbols": [
+      {
+        "name": "isBodylessMethod",
+        "qualifiedName": "isBodylessMethod",
+        "kind": "arrow_function",
+        "filePath": "src/middleware/method-override/index.ts",
+        "exported": false,
+        "status": "added",
+        "headSignature": "(method: string) => boolean",
+        "signatureChanged": true,
+        "headRange": {
+          "start": 35,
+          "end": 35
+        },
+        "eligibleForCatchingTest": false
+      },
+      {
+        "name": "methodOverride",
+        "qualifiedName": "methodOverride",
+        "kind": "arrow_function",
+        "filePath": "src/middleware/method-override/index.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "(options: MethodOverrideOptions) => MiddlewareHandler",
+        "headSignature": "(options: MethodOverrideOptions) => MiddlewareHandler",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 60,
+          "end": 138
+        },
+        "headRange": {
+          "start": 69,
+          "end": 161
+        },
+        "baseSourceExcerpt": "methodOverride = (options: MethodOverrideOptions): MiddlewareHandler =>\n  async function methodOverride(c, next) {\n    if (c.req.method === 'GET') {\n      return await next()\n    }\n\n    const app = options.app\n    // Method override by form\n    if (!(options.header || options.query)) {\n      const contentType = c.req.header('content-type')\n      const methodFormName = options.form || DEFAULT_METHOD_FORM_NAME\n      const clonedRequest = c.req.raw.clone()\n      const newRequest = clonedRequest.clone()\n      // Content-Type is `multipart/form-data`\n      if (contentType?.startsWith('multipart/form-data')) {\n        const form = await clonedRequest.formData()\n        const method = form.get(methodFormName)\n        if (method) {\n          const newForm = await newRequest.formData()\n          newForm.delete(methodFormName)\n          const newHeaders = new Headers(clonedRequest.headers)\n          newHeaders.delete('content-type')\n          newHeaders.delete('content-length')\n          const request = new Request(c.req.url, {\n            body: newForm,\n            headers: newHeaders,\n            method: method as string,\n          })\n          return app.fetch(request, c.env, getExecutionCtx(c))\n        }\n      }\n      // Content-Type is `application/x-www-form-urlencoded`\n      if (contentType?.startsWith('application/x-www-form-urlencoded')) {\n        const params = await parseBody<Record<string, string>>(clonedRequest)\n        const method = params[methodFormName]\n        if (method) {\n          delete params[methodFormName]\n          const newParams = new URLSearchParams(params)\n          const request = new Request(newRequest, {\n            body: newParams,\n            method: method as string,\n          })\n          return app.fetch(request, c.env, getExecutionCtx(c))\n        }\n      }\n    }\n    // Method override by header\n    else if (options.header) {\n      const headerName = options.header\n      const method = c.req.header(headerName)\n      if (method) {\n        const newHeaders = new Headers(c.req.raw.headers)\n        newHeaders.delete(headerName)\n        const request = new Request(c.req.raw, {\n          headers: newHeaders,\n          method,\n        })\n        return app.fetch(request, c.env, getExecutionCtx(c))\n      }\n    }\n    // Method override by query\n    else if (options.query) {\n      const queryName = options.query\n      const method = c.req.query(queryName)\n      if (method) {\n        const url = new URL(c.req.url)\n        url.searchParams.delete(queryName)\n        const requestInit: RequestInit & { duplex?: 'half' } = {\n          body: c.req.raw.body,\n          headers: c.req.raw.headers,\n          method,\n          duplex: c.req.raw.body ? 'half' : undefined,\n        }\n        const request = new Request(url.toString(), requestInit)\n        return app.fetch(request, c.env, getExecutionCtx(c))\n      }\n    }\n    await next()\n  }",
+        "eligibleForCatchingTest": true
+      },
+      {
+        "name": "withoutBodyHeaders",
+        "qualifiedName": "withoutBodyHeaders",
+        "kind": "arrow_function",
+        "filePath": "src/middleware/method-override/index.ts",
+        "exported": false,
+        "status": "added",
+        "headSignature": "(headers: Headers) => Headers",
+        "signatureChanged": true,
+        "headRange": {
+          "start": 37,
+          "end": 42
+        },
+        "eligibleForCatchingTest": false
+      }
+    ],
+    "referencedTypes": [
+      {
+        "name": "MethodOverrideOptions",
+        "filePath": "src/middleware/method-override/index.ts",
+        "declarationText": "type MethodOverrideOptions = {\n  // eslint-disable-next-line @typescript-eslint/no-explicit-any\n  app: Hono<any, any, any>\n} & (\n  | {\n      // Default is 'form' and the value is `_method`\n      form?: string\n      header?: never\n      query?: never\n    }\n  | {\n      form?: never\n      header: string\n      query?: never\n    }\n  | {\n      form?: never\n      header?: never\n      query: string\n    }\n)"
+      },
+      {
+        "name": "MiddlewareHandler",
+        "filePath": "src/types.ts",
+        "declarationText": "export type MiddlewareHandler<\n  E extends Env = any,\n  P extends string = string,\n  I extends Input = {},\n  R extends HandlerResponse<any> = Response,\n> = (c: Context<E, P, I>, next: Next) => Promise<R | void>"
+      }
+    ],
+    "relatedTestFiles": [
+      {
+        "filePath": "src/middleware/method-override/index.test.ts",
+        "importsTargetModule": true,
+        "excerpt": "import type { Context } from '../../context'\nimport { Hono } from '../../hono'\nimport { methodOverride } from './index'\n\ndescribe('Method Override Middleware', () => {\n  describe('Form', () => {\n    const app = new Hono()\n    app.use('/posts/*', methodOverride({ app }))\n    app.use('/posts-custom/*', methodOverride({ app, form: 'custom-input-name' }))\n    app.on(['post', 'delete'], ['/posts', '/posts-custom'], async (c) => {\n      const form = await c.req.formData()\n      return c.json({\n        method: c.req.method,\n        message: form.get('message'),\n        contentType: c.req.header('content-type') ?? '',\n      })\n    })\n\n    describe('multipart/form-data', () => {\n      it('Should override POST to DELETE', async () => {\n        const form = new FormData()\n        form.append('message', 'Hello')\n        form.append('_method', 'DELETE')\n        const res = await app.request('/posts', {\n          body: form,\n          method: 'POST',\n        })\n        expect(res.status).toBe(200)\n        const data = await res.json()\n        expect(data.method).toBe('DELETE')\n        expect(data.message).toBe('Hello')\n        expect(data.contentType).toMatch(/^multipart\\/form-data;/)\n      })\n\n      it('Should override POST to DELETE - with a custom form input name', async () => {\n        const form = new FormData()\n        form.append('message', 'Hello')\n        form.append('custom-input-name', 'DELETE')\n        const res = await app.request('/posts-custom', {\n          body: form,\n          method: 'POST',\n        })\n        expect(res.status).toBe(200)\n        const data = await res.json()\n        expect(data.method).toBe('DELETE')\n        expect(data.message).toBe('Hello')\n        expect(data.contentType).toMatch(/^multipart\\/form-data;/)\n      })\n\n      it('Should override POST to PATCH - not found', async () => {\n        const form = new FormData()\n        form.append('message', 'Hello')\n        form.append('_method', 'PATCH')\n        const res = await app.request('/posts', {\n          body: form,\n          method: 'POST',\n        })\n        expect(res.status).toBe(404)\n      })\n    })\n\n    describe('application/x-www-form-urlencoded', () => {\n      it('Should override POST to DELETE', async () => {\n        const params = new URLSearchParams()\n        params.append('message', 'Hello')\n        params.append('_method', 'DELETE')\n        const res = await app.request('/posts', {\n          body: params,\n          headers: {\n            'Content-Type': 'application/x-www-form-urlencoded',\n          },\n          method: 'POST',\n        })\n        expect(res.status).toBe(200)\n        const data = await res.json()\n        expect(data.method).toBe('DELETE')\n        expect(data.message).toBe('Hello')\n        expect(data.contentType).toBe('application/x-www-form-urlencoded')\n      })\n"
+      },
+      {
+        "filePath": "adapters/aws-lambda/test/index.test.ts",
+        "importsTargetModule": false,
+        "excerpt": "import { Readable } from 'stream'\nimport { Hono } from 'hono'\nimport { basicAuth } from 'hono/basic-auth'\nimport { getCookie, setCookie } from 'hono/cookie'\nimport { streamSSE, streamText } from 'hono/streaming'\nimport {\n  ALBProcessor,\n  EventV1Processor,\n  EventV2Processor,\n  getProcessor,\n  handle,\n  streamHandle,\n} from '../src/handler'\nimport type {\n  ALBProxyEvent,\n  APIGatewayProxyEventV2,\n  LatticeProxyEventV2,\n  LambdaEvent,\n} from '../src/handler'\nimport type {\n  ApiGatewayRequestContext,\n  ApiGatewayRequestContextV2,\n  LatticeRequestContextV2,\n  LambdaContext,\n} from '../src/types'\nimport './mock'\n\ntype Bindings = {\n  event: LambdaEvent\n  lambdaContext: LambdaContext\n  requestContext: ApiGatewayRequestContext | ApiGatewayRequestContextV2\n}\n\nconst testApiGatewayRequestContextV2 = {\n  accountId: '123456789012',\n  apiId: 'urlid',\n  authentication: null,\n  authorizer: {\n    iam: {\n      accessKey: 'AKIA...',\n      accountId: '111122223333',\n      callerId: 'AIDA...',\n      cognitoIdentity: null,\n      principalOrgId: null,\n      userArn: 'arn:aws:iam::111122223333:user/example-user',\n      userId: 'AIDA...',\n    },\n  },\n  domainName: 'example.com',\n  domainPrefix: '<url-id>',\n  http: {\n    method: 'POST',\n    path: '/my/path',\n    protocol: 'HTTP/1.1',\n    sourceIp: '123.123.123.123',\n    userAgent: 'agent',\n  },\n  requestId: 'id',\n  routeKey: '$default',\n  stage: '$default',\n  time: '12/Mar/2020:19:03:58 +0000',\n  timeEpoch: 1583348638390,\n  customProperty: 'customValue',\n}\n\nconst testLatticeRequestContext: LatticeRequestContextV2 = {\n  serviceNetworkArn: 'arn:aws:vpc-lattice:us-east-1:111122223333:servicenetwork/sn-a1b2c3',\n  serviceArn: 'arn:aws:vpc-lattice:us-east-1:111122223333:service/svc-a1b2c3',\n  targetGroupArn: 'arn:aws:vpc-lattice:us-east-1:111122223333:targetgroup/tg-a1b2c3',\n  region: 'us-east-1',\n  timeEpoch: '1759915938150314',\n  identity: {\n    sourceVpcArn: 'arn:aws:ec2:us-east-1:111122223333:vpc/vpc-a1b2c3',\n  },\n}\n\ndescribe('AWS Lambda Adapter for Hono', () => {\n  const app = new Hono<{ Bindings: Bindings }>()\n\n  app.get('/', (c) => {"
+      },
+      {
+        "filePath": "adapters/bun/test/index.test.ts",
+        "importsTargetModule": true,
+        "excerpt": "import { afterAll, beforeEach, describe, expect, it, mock } from 'bun:test'\nimport fs from 'node:fs/promises'\nimport path from 'node:path'\nimport { Hono } from 'hono'\nimport type { WSMessageReceive } from 'hono/ws'\nimport { createBunWebSocket, serveStatic, toSSG } from '../src/index'\nimport type { BunWebSocketData } from '../src/index'\n\ndescribe('serveStatic', () => {\n  const app = new Hono()\n  const onNotFound = mock(() => {})\n  app.all('/favicon.ico', serveStatic({ path: './test/favicon.ico' }))\n  app.all('/favicon-notfound.ico', serveStatic({ path: './test/favicon-notfound.ico', onNotFound }))\n  app.use('/favicon-notfound.ico', async (c, next) => {\n    await next()\n    c.header('X-Custom', 'Bun')\n  })\n  app.get(\n    '/static/*',\n    serveStatic({\n      root: './test/',\n      onNotFound,\n    })\n  )\n  app.get(\n    '/dot-static/*',\n    serveStatic({\n      root: './test/',\n      rewriteRequestPath: (path) => path.replace(/^\\/dot-static/, './.static'),\n    })\n  )\n  app.all('/static-absolute-root/*', serveStatic({ root: path.dirname(__filename) }))\n\n  beforeEach(() => onNotFound.mockClear())\n\n  it('Should return static file correctly', async () => {\n    const res = await app.request(new Request('http://localhost/favicon.ico'))\n    await res.arrayBuffer()\n    expect(res.status).toBe(200)\n    expect(res.headers.get('Content-Type')).toBe('image/x-icon')\n  })\n\n  it('Should return 404 response', async () => {\n    const res = await app.request(new Request('http://localhost/favicon-notfound.ico'))\n    expect(res.status).toBe(404)\n    expect(res.headers.get('X-Custom')).toBe('Bun')\n    expect(onNotFound).toHaveBeenCalledWith(\n      process.platform === 'win32' ? 'test\\\\favicon-notfound.ico' : 'test/favicon-notfound.ico',\n      expect.anything()\n    )\n  })\n\n  it('Should return 200 response - /static/plain.txt', async () => {\n    const res = await app.request(new Request('http://localhost/static/plain.txt'))\n    expect(res.status).toBe(200)\n    expect(await res.text()).toMatch(/^Bun!(\\r?\\n)?$/)\n    expect(onNotFound).not.toHaveBeenCalled()\n  })\n\n  it('Should return 200 response - /static/download', async () => {\n    const res = await app.request(new Request('http://localhost/static/download'))\n    expect(res.status).toBe(200)\n    expect(await res.text()).toMatch(/^download(\\r?\\n)?$/)\n    expect(onNotFound).not.toHaveBeenCalled()\n  })\n\n  it('Should return 200 response - /dot-static/plain.txt', async () => {\n    const res = await app.request(new Request('http://localhost/dot-static/plain.txt'))\n    expect(res.status).toBe(200)\n    expect(await res.text()).toMatch(/^Bun!!(\\r?\\n)?$/)\n  })\n\n  it('Should return 200 response - /static/helloworld', async () => {\n    const res = await app.request('http://localhost/static/helloworld')\n    expect(res.status).toBe(200)\n    expect(await res.text()).toMatch(/Hi\\r?\\n/)\n  })\n\n  it('Should return 200 response - /static/hello.world', async () => {\n    const res = await app.request('http://localhost/static/hello.world')"
+      },
+      {
+        "filePath": "adapters/lambda-edge/test/index.test.ts",
+        "importsTargetModule": false,
+        "excerpt": "import { Hono } from 'hono'\nimport { basicAuth } from 'hono/basic-auth'\nimport type {\n  Callback,\n  CloudFrontConfig,\n  CloudFrontRequest,\n  CloudFrontResponse,\n} from '../src/handler'\nimport { handle } from '../src/handler'\n\ntype Bindings = {\n  callback: Callback\n  config: CloudFrontConfig\n  request: CloudFrontRequest\n  response: CloudFrontResponse\n}\n\ndescribe('Lambda@Edge Adapter for Hono', () => {\n  const app = new Hono<{ Bindings: Bindings }>()\n\n  app.get('/', (c) => {\n    return c.text('Hello Lambda!')\n  })\n\n  app.get('/binary', (c) => {\n    return c.body('Fake Image', 200, {\n      'Content-Type': 'image/png',\n    })\n  })\n\n  app.post('/post', async (c) => {\n    const body = (await c.req.parseBody()) as { message: string }\n    return c.text(body.message)\n  })\n\n  app.get('/callback/request', async (c, next) => {\n    await next()\n    c.env.callback(null, c.env.request)\n  })\n\n  app.get('/config/eventCheck', async (c, next) => {\n    await next()\n    if (c.env.config.eventType in ['viewer-request', 'origin-request']) {\n      c.env.callback(null, c.env.request)\n    } else {\n      c.env.callback(null, c.env.response)\n    }\n  })\n\n  app.get('/callback/response', async (c, next) => {\n    await next()\n    c.env.callback(null, c.env.response)\n  })\n\n  app.post('/post/binary', async (c) => {\n    const body = await c.req.blob()\n    return c.text(`${body.size} bytes`)\n  })\n\n  const username = 'hono-user-a'\n  const password = 'hono-password-a'\n  app.use('/auth/*', basicAuth({ username, password }))\n  app.get('/auth/abc', (c) => c.text('Good Night Lambda!'))\n\n  app.get('/header/add', async (c, next) => {\n    c.env.response.headers['Strict-Transport-Security'.toLowerCase()] = [\n      {\n        key: 'Strict-Transport-Security',\n        value: 'max-age=63072000; includeSubdomains; preload',\n      },\n    ]\n    c.env.response.headers['X-Custom'.toLowerCase()] = [\n      {\n        key: 'X-Custom',\n        value: 'Foo',\n      },\n    ]\n    await next()\n    c.env.callback(null, c.env.response)\n  })"
+      }
+    ],
+    "lockfileChanged": false
+  },
+  "candidates": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "strategy": "dodgy-diff",
+      "generatedByStrategies": [
+        "dodgy-diff"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "Header-based override to GET preserves content-type on bodyless request",
+      "targetSymbol": "methodOverride",
+      "hypothesis": "BASE forwards the original request headers (minus the override header) when creating the overridden request, so a bodyless POST with a content-type header keeps it. HEAD routes bodyless methods through withoutBodyHeaders(), which deletes content-type (and content-length), so the downstream handler observes no content-type header. BASE passes, HEAD fails.",
+      "code": "import { describe, it, expect } from 'vitest'\nimport { Hono } from '../src/index.js'\nimport { methodOverride } from '../src/middleware/method-override/index.js'\n\ndescribe('methodOverride header -> bodyless method', () => {\n  it('preserves content-type when overriding a bodyless POST to GET via header', async () => {\n    const app = new Hono()\n    app.use('/foo', methodOverride({ app, header: 'X-HTTP-Method-Override' }))\n    app.on(['get', 'post'], '/foo', (c) =>\n      c.json({\n        method: c.req.method,\n        contentType: c.req.header('content-type') ?? null,\n      })\n    )\n\n    const res = await app.request('/foo', {\n      method: 'POST',\n      headers: {\n        'content-type': 'application/json',\n        'X-HTTP-Method-Override': 'GET',\n      },\n    })\n\n    expect(res.status).toBe(200)\n    const data = (await res.json()) as { method: string; contentType: string | null }\n    expect(data.method).toBe('GET')\n    expect(data.contentType).toBe('application/json')\n  })\n})",
+      "repairAttempts": 1,
+      "generatedAt": "2026-12-01T21:59:02.841Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "strategy": "dodgy-diff",
+      "generatedByStrategies": [
+        "dodgy-diff"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "Query-based override to GET preserves content-type on bodyless request",
+      "targetSymbol": "methodOverride",
+      "hypothesis": "BASE uses c.req.raw.headers directly in the requestInit for the query override path, so an original POST carrying a content-type header keeps it after being overridden to GET. HEAD's bodyless branch wraps headers in withoutBodyHeaders(), stripping content-type, so the handler sees it as absent. BASE passes, HEAD fails.",
+      "code": "import { describe, it, expect } from 'vitest'\nimport { Hono } from '../src/index.js'\nimport { methodOverride } from '../src/middleware/method-override/index.js'\n\ndescribe('methodOverride query -> bodyless method', () => {\n  it('preserves content-type when overriding a bodyless POST to GET via query', async () => {\n    const app = new Hono()\n    app.use('/foo', methodOverride({ app, query: '_method' }))\n    app.on(['get', 'post'], '/foo', (c) =>\n      c.json({\n        method: c.req.method,\n        contentType: c.req.header('content-type') ?? null,\n      })\n    )\n\n    const res = await app.request('/foo?_method=GET', {\n      method: 'POST',\n      headers: { 'content-type': 'application/json' },\n    })\n\n    expect(res.status).toBe(200)\n    const data = (await res.json()) as { method: string; contentType: string | null }\n    expect(data.method).toBe('GET')\n    expect(data.contentType).toBe('application/json')\n  })\n})",
+      "repairAttempts": 1,
+      "generatedAt": "2026-12-01T21:59:02.841Z"
+    }
+  ],
+  "receipts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "candidateFilePath": "__ephemeral_catch__/dodgy-diff-01.test.ts",
+      "baseSha": "69b898ebb717f2e40cf69edbca1ea266f1238c03",
+      "headSha": "64a1d5a9e53bf244ab13caff7b7d64dcbfb803de",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "69b898ebb717f2e40cf69edbca1ea266f1238c03",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 4534,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "69b898ebb717f2e40cf69edbca1ea266f1238c03",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1906,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "64a1d5a9e53bf244ab13caff7b7d64dcbfb803de",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 6738,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected null to be 'application/json' // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "null",
+              "expected": "\"application/json\"",
+              "topUserFrame": {
+                "filePath": "<worktree>/__ephemeral_catch__/dodgy-diff-01-r1.test.ts",
+                "line": 27,
+                "column": 30,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected null to be 'application/json' // Object.is equality\n    at <worktree>/__ephemeral_catch__/dodgy-diff-01-r1.test.ts:27:30\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:2783:20"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "64a1d5a9e53bf244ab13caff7b7d64dcbfb803de",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1088,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected null to be 'application/json' // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "null",
+              "expected": "\"application/json\"",
+              "topUserFrame": {
+                "filePath": "<worktree>/__ephemeral_catch__/dodgy-diff-01-r2.test.ts",
+                "line": 27,
+                "column": 30,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected null to be 'application/json' // Object.is equality\n    at <worktree>/__ephemeral_catch__/dodgy-diff-01-r2.test.ts:27:30\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:2783:20"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "linked-node-modules",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:59:24.224Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "candidateFilePath": "__ephemeral_catch__/dodgy-diff-02.test.ts",
+      "baseSha": "69b898ebb717f2e40cf69edbca1ea266f1238c03",
+      "headSha": "64a1d5a9e53bf244ab13caff7b7d64dcbfb803de",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "69b898ebb717f2e40cf69edbca1ea266f1238c03",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 791,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "69b898ebb717f2e40cf69edbca1ea266f1238c03",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 643,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "64a1d5a9e53bf244ab13caff7b7d64dcbfb803de",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 711,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected null to be 'application/json' // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "null",
+              "expected": "\"application/json\"",
+              "topUserFrame": {
+                "filePath": "<worktree>/__ephemeral_catch__/dodgy-diff-02-r1.test.ts",
+                "line": 24,
+                "column": 30,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected null to be 'application/json' // Object.is equality\n    at <worktree>/__ephemeral_catch__/dodgy-diff-02-r1.test.ts:24:30\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:2783:20"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "64a1d5a9e53bf244ab13caff7b7d64dcbfb803de",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 697,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected null to be 'application/json' // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "null",
+              "expected": "\"application/json\"",
+              "topUserFrame": {
+                "filePath": "<worktree>/__ephemeral_catch__/dodgy-diff-02-r2.test.ts",
+                "line": 24,
+                "column": 30,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected null to be 'application/json' // Object.is equality\n    at <worktree>/__ephemeral_catch__/dodgy-diff-02-r2.test.ts:24:30\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:2783:20"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "linked-node-modules",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:59:30.897Z"
+    }
+  ],
+  "rubFakeVerdicts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "action": "BOOST",
+      "priorScore": 0.8,
+      "scoreDelta": 0.3,
+      "summary": "BOOST (prior=0.80, delta=+0.30): RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION, RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT.",
+      "findings": [
+        {
+          "ruleId": "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+          "severity": "BOOST",
+          "weight": 0.2,
+          "message": "Clean black-box value/contract assertion against unchanged exported symbol \"methodOverride\".",
+          "evidence": "methodOverride"
+        },
+        {
+          "ruleId": "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+          "severity": "BOOST",
+          "weight": 0.1,
+          "message": "Candidate directly imports unchanged eligible symbol(s): methodOverride.",
+          "evidence": "methodOverride"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 3,
+        "strongAssertionCount": 3,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "methodOverride"
+        ],
+        "matchedChangedFiles": [
+          "src/middleware/method-override/index.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "action": "BOOST",
+      "priorScore": 0.8,
+      "scoreDelta": 0.3,
+      "summary": "BOOST (prior=0.80, delta=+0.30): RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION, RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT.",
+      "findings": [
+        {
+          "ruleId": "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+          "severity": "BOOST",
+          "weight": 0.2,
+          "message": "Clean black-box value/contract assertion against unchanged exported symbol \"methodOverride\".",
+          "evidence": "methodOverride"
+        },
+        {
+          "ruleId": "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+          "severity": "BOOST",
+          "weight": 0.1,
+          "message": "Candidate directly imports unchanged eligible symbol(s): methodOverride.",
+          "evidence": "methodOverride"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 3,
+        "strongAssertionCount": 3,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "methodOverride"
+        ],
+        "matchedChangedFiles": [
+          "src/middleware/method-override/index.ts"
+        ]
+      }
+    }
+  ],
+  "assessments": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "decision": "SUPPRESS",
+      "finalScore": 0.275,
+      "meanJudgeProbability": 0.1,
+      "voteSpread": 0,
+      "majorityLabel": "INTENTIONAL_CHANGE",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.8,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "INTENTIONAL_CHANGE",
+          "regressionProbability": 0.1,
+          "severity": "LOW",
+          "rationale": "The PR explicitly adds withoutBodyHeaders() which deletes 'content-type' and 'content-length' and routes GET/HEAD overrides through it (diff hunks at lines 35-43, 87-99, 109-120, 132-137, 148-155). The candidate test asserts the OLD behavior (content-type preserved on POST->GET override), directly contradicting the stated intent 'drop the body when overriding to GET or HEAD'. The HEAD failure (contentType null) is exactly the intended new behavior, not an unintended regression.",
+          "citedRubFakeRules": [
+            "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 1158
+        }
+      ],
+      "assessedAt": "2026-12-01T21:59:31.187Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "decision": "SUPPRESS",
+      "finalScore": 0.215,
+      "meanJudgeProbability": 0.02,
+      "voteSpread": 0,
+      "majorityLabel": "INTENTIONAL_CHANGE",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.8,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "INTENTIONAL_CHANGE",
+          "regressionProbability": 0.02,
+          "severity": "LOW",
+          "rationale": "The PR explicitly adds `isBodylessMethod` and `withoutBodyHeaders`, which deletes `content-type` and `content-length` when overriding to GET/HEAD. The query override path now constructs `new Request(c.req.url, { headers: withoutBodyHeaders(newHeaders), method })`. The candidate test asserts the opposite: that `content-type` is preserved after POST -> GET via query. Its failure (`expected null to be 'application/json'`) is exactly the intended new behavior, not an unintended regression.",
+          "citedRubFakeRules": [
+            "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 5195
+        }
+      ],
+      "assessedAt": "2026-12-01T21:59:31.187Z"
+    }
+  ],
+  "surfacedCatches": [],
+  "telemetry": {
+    "totalDurationMs": 99532,
+    "inputTokens": 10093,
+    "outputTokens": 13481,
+    "funnel": {
+      "generated": 2,
+      "repairedOnBase": 2,
+      "verifiedWeakCatches": 2,
+      "survivedRubFake": 2,
+      "assessed": 2,
+      "surfaced": 0
+    },
+    "strategyErrors": [
+      {
+        "strategy": "intent-aware",
+        "message": "[openrouter:deepseek/deepseek-v4.1-flash-1017] Empty or missing string content in completion response (finish_reason=length)."
+      }
+    ],
+    "targetPackages": [
+      ""
+    ]
+  },
+  "completedAt": "2026-12-01T21:59:36.383Z"
+}

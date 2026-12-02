@@ -1,0 +1,970 @@
+{
+  "schemaVersion": "1.1",
+  "provenance": {
+    "toolVersion": "0.1.0",
+    "nodeVersion": "v26.13.1",
+    "platform": "win32-arm64",
+    "config": {
+      "benchmarkCaseId": "mcp-sdk-clean-07",
+      "maxCandidates": 4,
+      "confirmationRuns": 1,
+      "assessKilledCandidatesForAblation": true
+    },
+    "llm": {
+      "generator": {
+        "provider": "openrouter",
+        "model": "deepseek/deepseek-v4.1-flash-1017"
+      },
+      "judges": [
+        {
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017"
+        }
+      ],
+      "judgeIsGenerator": true
+    },
+    "replay": false
+  },
+  "repoRoot": "<capture-tmp>\\jittest-bench-repos\\mcp-sdk",
+  "baseSha": "9dd722fd0b533b3cb44cd2834409f7ea4dd32b00",
+  "headSha": "ef39308e963496b75e50553f6265d99cacb4fbb9",
+  "diffContext": {
+    "schemaVersion": "1.0",
+    "repoRoot": "<capture-tmp>\\jittest-bench-repos\\mcp-sdk",
+    "baseSha": "9dd722fd0b533b3cb44cd2834409f7ea4dd32b00",
+    "headSha": "ef39308e963496b75e50553f6265d99cacb4fbb9",
+    "extractedAt": "2026-12-01T22:27:53.697Z",
+    "changeMetadata": {
+      "commitMessages": [
+        "fix(client): follow nextCursor until it is absent; stop on a repeated page (#2886)\n\nCo-authored-by: Claude <noreply@anthropic.com>\nCo-authored-by: Felix Weinberger <3823880+felixweinberger@users.noreply.github.com>"
+      ],
+      "prTitle": "fix(client): follow nextCursor until it is absent; stop on a repeated page (#2886)",
+      "prBody": "Original upstream commit ef39308e: fix(client): follow nextCursor until it is absent; stop on a repeated page (#2886)"
+    },
+    "owningPackages": [
+      {
+        "name": "@modelcontextprotocol/client",
+        "rootDir": "<capture-tmp>\\jittest-bench-repos\\mcp-sdk\\packages\\client",
+        "relativeRootDir": "packages/client",
+        "packageManager": "pnpm",
+        "tsconfigPath": "packages/client/tsconfig.json",
+        "vitestConfigPath": "packages/client/vitest.config.js"
+      }
+    ],
+    "changedFiles": [
+      {
+        "path": ".changeset/keep-next-cursor-on-early-stop.md",
+        "status": "added",
+        "category": "other",
+        "hunks": [
+          {
+            "oldStart": 0,
+            "oldCount": 0,
+            "newStart": 1,
+            "newCount": 5,
+            "addedLines": [
+              "---",
+              "'@modelcontextprotocol/client': patch",
+              "---",
+              "",
+              "`listTools()`, `listPrompts()`, `listResources()` and `listResourceTemplates()` called without a cursor now follow `nextCursor` until the server stops sending one, instead of stopping silently with a short list when a cursor repeats; a page that has the same items and the same `nextCursor` as the page before it ends the walk and is not added twice, and `listMaxPages` still caps the walk."
+            ],
+            "removedLines": []
+          }
+        ]
+      },
+      {
+        "path": "packages/client/src/client/client.ts",
+        "status": "modified",
+        "category": "source",
+        "hunks": [
+          {
+            "oldStart": 1617,
+            "oldCount": 1,
+            "newStart": 1617,
+            "newCount": 1,
+            "addedLines": [
+              "        return this._listAllPages<ListPromptsResult>('prompts/list', params, options, r => r.prompts);"
+            ],
+            "removedLines": [
+              "        return this._listAllPages<ListPromptsResult>('prompts/list', params, options, (acc, page) => acc.prompts.push(...page.prompts));"
+            ]
+          },
+          {
+            "oldStart": 1657,
+            "oldCount": 3,
+            "newStart": 1657,
+            "newCount": 1,
+            "addedLines": [
+              "        return this._listAllPages<ListResourcesResult>('resources/list', params, options, r => r.resources);"
+            ],
+            "removedLines": [
+              "        return this._listAllPages<ListResourcesResult>('resources/list', params, options, (acc, page) =>",
+              "            acc.resources.push(...page.resources)",
+              "        );"
+            ]
+          },
+          {
+            "oldStart": 1690,
+            "oldCount": 3,
+            "newStart": 1688,
+            "newCount": 1,
+            "addedLines": [
+              "        return this._listAllPages<ListResourceTemplatesResult>('resources/templates/list', params, options, r => r.resourceTemplates);"
+            ],
+            "removedLines": [
+              "        return this._listAllPages<ListResourceTemplatesResult>('resources/templates/list', params, options, (acc, page) =>",
+              "            acc.resourceTemplates.push(...page.resourceTemplates)",
+              "        );"
+            ]
+          },
+          {
+            "oldStart": 1701,
+            "oldCount": 2,
+            "newStart": 1697,
+            "newCount": 1,
+            "addedLines": [
+              "     * A page with the same items and `nextCursor` as the previous page ends the walk;"
+            ],
+            "removedLines": [
+              "     * A `nextCursor` that repeats stops the walk (defence against a",
+              "     * non-converging server, mcp.d's `drainList` guard);"
+            ]
+          },
+          {
+            "oldStart": 1721,
+            "oldCount": 1,
+            "newStart": 1716,
+            "newCount": 1,
+            "addedLines": [
+              "        items: (result: R) => unknown[],"
+            ],
+            "removedLines": [
+              "        append: (acc: R, page: R) => void,"
+            ]
+          },
+          {
+            "oldStart": 1735,
+            "oldCount": 1,
+            "newStart": 1730,
+            "newCount": 1,
+            "addedLines": [
+              "        let previous = acc;"
+            ],
+            "removedLines": [
+              "        const seen = new Set<string>();"
+            ]
+          },
+          {
+            "oldStart": 1737,
+            "oldCount": 1,
+            "newStart": 1732,
+            "newCount": 1,
+            "addedLines": [
+              "        while (cursor !== undefined) {"
+            ],
+            "removedLines": [
+              "        while (cursor !== undefined && !seen.has(cursor)) {"
+            ]
+          },
+          {
+            "oldStart": 1745,
+            "oldCount": 1,
+            "newStart": 1739,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "            seen.add(cursor);"
+            ]
+          },
+          {
+            "oldStart": 1747,
+            "oldCount": 1,
+            "newStart": 1741,
+            "newCount": 4,
+            "addedLines": [
+              "            // Same items and same cursor as the page before: the server made no progress.",
+              "            if (page.nextCursor === cursor && JSON.stringify(items(page)) === JSON.stringify(items(previous))) break;",
+              "            items(acc).push(...items(page));",
+              "            previous = page;"
+            ],
+            "removedLines": [
+              "            append(acc, page);"
+            ]
+          },
+          {
+            "oldStart": 2539,
+            "oldCount": 1,
+            "newStart": 2536,
+            "newCount": 1,
+            "addedLines": [
+              "            r => r.tools,"
+            ],
+            "removedLines": [
+              "            (acc, page) => acc.tools.push(...page.tools),"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "packages/client/test/client/responseCache.test.ts",
+        "status": "modified",
+        "category": "test",
+        "hunks": [
+          {
+            "oldStart": 328,
+            "oldCount": 0,
+            "newStart": 329,
+            "newCount": 7,
+            "addedLines": [
+              "    /**",
+              "     * When set, every `tools/list` page but the last carries this one `nextCursor`",
+              "     * (a server that repeats a cursor). The server keeps its own position and",
+              "     * serves the scripted pages in order; each response carries a `_meta` value",
+              "     * that differs per response.",
+              "     */",
+              "    repeatCursor?: string;"
+            ],
+            "removedLines": []
+          },
+          {
+            "oldStart": 335,
+            "oldCount": 0,
+            "newStart": 343,
+            "newCount": 1,
+            "addedLines": [
+              "    let served = 0;"
+            ],
+            "removedLines": []
+          },
+          {
+            "oldStart": 355,
+            "oldCount": 2,
+            "newStart": 363,
+            "newCount": 2,
+            "addedLines": [
+              "            const idx = opts.repeatCursor !== undefined ? served++ : cursor === undefined ? 0 : Number(cursor);",
+              "            const next = idx + 1 < pages.length ? (opts.repeatCursor ?? String(idx + 1)) : undefined;"
+            ],
+            "removedLines": [
+              "            const idx = cursor === undefined ? 0 : Number(cursor);",
+              "            const next = idx + 1 < pages.length ? String(idx + 1) : undefined;"
+            ]
+          },
+          {
+            "oldStart": 364,
+            "oldCount": 0,
+            "newStart": 373,
+            "newCount": 1,
+            "addedLines": [
+              "                    ...(opts.repeatCursor !== undefined && { _meta: { 'scripted/page': idx } }),"
+            ],
+            "removedLines": []
+          },
+          {
+            "oldStart": 495,
+            "oldCount": 0,
+            "newStart": 505,
+            "newCount": 55,
+            "addedLines": [
+              "    it('follows a cursor that repeats until nextCursor is absent', async () => {",
+              "        // The server hands out the same cursor (`''`) on every page and tracks",
+              "        // its own position; the walk ends when `nextCursor` is absent (#2735).",
+              "        const { clientTx, listCount } = await scriptedModernServer([[TOOL_A], [TOOL_B], [TOOL_A, TOOL_B]], { repeatCursor: '' });",
+              "        const client = modernClient();",
+              "        await client.connect(clientTx);",
+              "",
+              "        const result = await client.listTools();",
+              "        expect(result.tools.map(t => t.name)).toEqual(['a', 'b', 'a', 'b']);",
+              "        expect(listCount()).toBe(3);",
+              "        expect(result).not.toHaveProperty('nextCursor');",
+              "    });",
+              "",
+              "    it('a page with the same items and cursor as the one before ends the walk and is not appended', async () => {",
+              "        const store = new InMemoryResponseCacheStore();",
+              "        // Every response is `[a, b]` with the same `nextCursor` (`''`); only",
+              "        // `_meta` differs. Page 2 makes no progress, so it ends the walk.",
+              "        const { clientTx, listCount } = await scriptedModernServer(",
+              "            [",
+              "                [TOOL_A, TOOL_B],",
+              "                [TOOL_A, TOOL_B],",
+              "                [TOOL_A, TOOL_B]",
+              "            ],",
+              "            {",
+              "                repeatCursor: ''",
+              "            }",
+              "        );",
+              "        const client = modernClient(store);",
+              "        await client.connect(clientTx);",
+              "",
+              "        const result = await client.listTools();",
+              "        expect(result.tools.map(t => t.name)).toEqual(['a', 'b']);",
+              "        expect(listCount()).toBe(2);",
+              "        expect(result).not.toHaveProperty('nextCursor');",
+              "",
+              "        const entry = store.get({ method: 'tools/list', partition: part() });",
+              "        expect((JSON.parse(entry!.value) as { tools: Tool[] }).tools.map(t => t.name)).toEqual(['a', 'b']);",
+              "    });",
+              "",
+              "    it('listMaxPages still ends a walk whose cursor repeats while the pages keep changing', async () => {",
+              "        const { clientTx, listCount } = await scriptedModernServer([[TOOL_A], [TOOL_B], [TOOL_A], [TOOL_B], [TOOL_A]], {",
+              "            repeatCursor: ''",
+              "        });",
+              "        const client = new Client(",
+              "            { name: 'cache-client', version: '1.0.0' },",
+              "            { versionNegotiation: { mode: { pin: MODERN } }, listMaxPages: 3 }",
+              "        );",
+              "        await client.connect(clientTx);",
+              "",
+              "        const error = await client.listTools().catch(e => e as SdkError);",
+              "        expect(error).toBeInstanceOf(SdkError);",
+              "        expect((error as SdkError).code).toBe(SdkErrorCode.ListPaginationExceeded);",
+              "        expect(listCount()).toBe(3);",
+              "    });",
+              ""
+            ],
+            "removedLines": []
+          }
+        ]
+      }
+    ],
+    "changedSymbols": [
+      {
+        "name": "_listAllPages",
+        "qualifiedName": "Client._listAllPages",
+        "kind": "method",
+        "filePath": "packages/client/src/client/client.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "<R extends { nextCursor?: string; }>(method: RequestMethod, baseParams: { readonly [key: string]: unknown; } | undefined, options: CacheableRequestOptions | undefined, append: (acc: R, page: R) => void, finalize?: (acc: R) => void) => Promise<R>",
+        "headSignature": "<R extends { nextCursor?: string; }>(method: RequestMethod, baseParams: { readonly [key: string]: unknown; } | undefined, options: CacheableRequestOptions | undefined, items: (result: R) => unknown[], finalize?: (acc: R) => void) => Promise<R>",
+        "signatureChanged": true,
+        "baseRange": {
+          "start": 1717,
+          "end": 1765
+        },
+        "headRange": {
+          "start": 1712,
+          "end": 1762
+        },
+        "baseSourceExcerpt": "private async _listAllPages<R extends { nextCursor?: string }>(\n        method: RequestMethod,\n        baseParams: { readonly [key: string]: unknown } | undefined,\n        options: CacheableRequestOptions | undefined,\n        append: (acc: R, page: R) => void,\n        finalize?: (acc: R) => void\n    ): Promise<R> {\n        // `'bypass'` is the no-touch path: the cache is neither read nor\n        // written, so the substrate is byte-untouched (the `tools/list`\n        // derived index keeps whatever it held).\n        const bypass = options?.cacheMode === 'bypass';\n        // Capture the eviction generation BEFORE page 1: a `list_changed` that\n        // lands mid-walk bumps the counter, and the terminal `write` skips\n        // when it observes the bump (the result still returns to the caller —\n        // it just is not cached).\n        const generation = this._cache.captureGeneration(method);\n        const acc = (await this.request({ method, ...(baseParams && { params: { ...baseParams } }) }, options)) as R;\n        let cursor = acc.nextCursor;\n        const seen = new Set<string>();\n        let pages = 1;\n        while (cursor !== undefined && !seen.has(cursor)) {\n            if (this._listMaxPages !== 0 && pages >= this._listMaxPages) {\n                throw new SdkError(\n                    SdkErrorCode.ListPaginationExceeded,\n                    `${method}: exceeded listMaxPages (${this._listMaxPages}); server pagination did not terminate`,\n                    { method, listMaxPages: this._listMaxPages }\n                );\n            }\n            seen.add(cursor);\n            const page = (await this.request({ method, params: { ...baseParams, cursor } }, options)) as R;\n            append(acc, page);\n            cursor = page.nextCursor;\n            pages++;\n        }\n        // delete, not `= undefined`: the cache's JSON codec drops\n        // explicit-undefined properties, so only absence keeps\n        // `'nextCursor' in result` identical between wire and cache hit.\n        delete acc.nextCursor;\n        finalize?.(acc);\n        if (bypass) return acc;\n        // The aggregate is ALWAYS written: even when the resolved TTL is ≤0\n        // the entry is stored already-stale (mcp.d's `retainForSchema`\n        // posture) so the `tools/list`-derived index keeps working regardless,\n        // while the freshness gate in `_serveFromCache` never serves it.\n        // Page-1 carries the result-level `ttlMs`/`cacheScope` (`acc` IS the\n        // mutated page-1 object).\n        await this._cache.write(method, acc, generation, this._freshness(acc));\n        return acc;\n    }",
+        "eligibleForCatchingTest": true
+      },
+      {
+        "name": "listPrompts",
+        "qualifiedName": "Client.listPrompts",
+        "kind": "method",
+        "filePath": "packages/client/src/client/client.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "(params?: ListPromptsRequest[\"params\"], options?: CacheableRequestOptions) => Promise<ListPromptsResult>",
+        "headSignature": "(params?: ListPromptsRequest[\"params\"], options?: CacheableRequestOptions) => Promise<ListPromptsResult>",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 1606,
+          "end": 1618
+        },
+        "headRange": {
+          "start": 1606,
+          "end": 1618
+        },
+        "baseSourceExcerpt": "async listPrompts(params?: ListPromptsRequest['params'], options?: CacheableRequestOptions): Promise<ListPromptsResult> {\n        if (!this._serverCapabilities?.prompts && !this._enforceStrictCapabilities) {\n            // Respect capability negotiation: server does not support prompts\n            console.debug('Client.listPrompts() called but server does not advertise prompts capability - returning empty list');\n            return { prompts: [] };\n        }\n        if (params?.cursor !== undefined) {\n            return this.request({ method: 'prompts/list', params }, options);\n        }\n        const hit = await this._serveFromCache<ListPromptsResult>('prompts/list', undefined, options);\n        if (hit !== undefined) return hit;\n        return this._listAllPages<ListPromptsResult>('prompts/list', params, options, (acc, page) => acc.prompts.push(...page.prompts));\n    }",
+        "eligibleForCatchingTest": true
+      },
+      {
+        "name": "listResourceTemplates",
+        "qualifiedName": "Client.listResourceTemplates",
+        "kind": "method",
+        "filePath": "packages/client/src/client/client.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "(params?: ListResourceTemplatesRequest[\"params\"], options?: CacheableRequestOptions) => Promise<ListResourceTemplatesResult>",
+        "headSignature": "(params?: ListResourceTemplatesRequest[\"params\"], options?: CacheableRequestOptions) => Promise<ListResourceTemplatesResult>",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 1674,
+          "end": 1693
+        },
+        "headRange": {
+          "start": 1672,
+          "end": 1689
+        },
+        "baseSourceExcerpt": "async listResourceTemplates(\n        params?: ListResourceTemplatesRequest['params'],\n        options?: CacheableRequestOptions\n    ): Promise<ListResourceTemplatesResult> {\n        if (!this._serverCapabilities?.resources && !this._enforceStrictCapabilities) {\n            // Respect capability negotiation: server does not support resources\n            console.debug(\n                'Client.listResourceTemplates() called but server does not advertise resources capability - returning empty list'\n            );\n            return { resourceTemplates: [] };\n        }\n        if (params?.cursor !== undefined) {\n            return this.request({ method: 'resources/templates/list', params }, options);\n        }\n        const hit = await this._serveFromCache<ListResourceTemplatesResult>('resources/templates/list', undefined, options);\n        if (hit !== undefined) return hit;\n        return this._listAllPages<ListResourceTemplatesResult>('resources/templates/list', params, options, (acc, page) =>\n            acc.resourceTemplates.push(...page.resourceTemplates)\n        );\n    }",
+        "eligibleForCatchingTest": true
+      },
+      {
+        "name": "listResources",
+        "qualifiedName": "Client.listResources",
+        "kind": "method",
+        "filePath": "packages/client/src/client/client.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "(params?: ListResourcesRequest[\"params\"], options?: CacheableRequestOptions) => Promise<ListResourcesResult>",
+        "headSignature": "(params?: ListResourcesRequest[\"params\"], options?: CacheableRequestOptions) => Promise<ListResourcesResult>",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 1646,
+          "end": 1660
+        },
+        "headRange": {
+          "start": 1646,
+          "end": 1658
+        },
+        "baseSourceExcerpt": "async listResources(params?: ListResourcesRequest['params'], options?: CacheableRequestOptions): Promise<ListResourcesResult> {\n        if (!this._serverCapabilities?.resources && !this._enforceStrictCapabilities) {\n            // Respect capability negotiation: server does not support resources\n            console.debug('Client.listResources() called but server does not advertise resources capability - returning empty list');\n            return { resources: [] };\n        }\n        if (params?.cursor !== undefined) {\n            return this.request({ method: 'resources/list', params }, options);\n        }\n        const hit = await this._serveFromCache<ListResourcesResult>('resources/list', undefined, options);\n        if (hit !== undefined) return hit;\n        return this._listAllPages<ListResourcesResult>('resources/list', params, options, (acc, page) =>\n            acc.resources.push(...page.resources)\n        );\n    }",
+        "eligibleForCatchingTest": true
+      },
+      {
+        "name": "listTools",
+        "qualifiedName": "Client.listTools",
+        "kind": "method",
+        "filePath": "packages/client/src/client/client.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "(params?: ListToolsRequest[\"params\"], options?: CacheableRequestOptions) => Promise<ListToolsResult>",
+        "headSignature": "(params?: ListToolsRequest[\"params\"], options?: CacheableRequestOptions) => Promise<ListToolsResult>",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 2514,
+          "end": 2542
+        },
+        "headRange": {
+          "start": 2511,
+          "end": 2539
+        },
+        "baseSourceExcerpt": "async listTools(params?: ListToolsRequest['params'], options?: CacheableRequestOptions): Promise<ListToolsResult> {\n        if (!this._serverCapabilities?.tools && !this._enforceStrictCapabilities) {\n            // Respect capability negotiation: server does not support tools\n            console.debug('Client.listTools() called but server does not advertise tools capability - returning empty list');\n            return { tools: [] };\n        }\n        if (params?.cursor !== undefined) {\n            // Per-page: single request, never written to the response cache.\n            // SEP-2243: the spec's MUST has no carve-out for paginated reads,\n            // so the per-page result is filtered (on a non-stdio modern\n            // connection) before returning — the suppressed tool is never\n            // observable.\n            const page = await this.request({ method: 'tools/list', params }, options);\n            this._excludeInvalidXMcpHeaderTools(page);\n            return page;\n        }\n        const hit = await this._serveFromCache<ListToolsResult>('tools/list', undefined, options);\n        if (hit !== undefined) return hit;\n        // Auto-aggregate: SEP-2243 invalid-`x-mcp-header` exclusion runs on\n        // the complete aggregate via the `finalize` hook before the cache\n        // write, so the cached entry never holds an unmirrorable tool.\n        return this._listAllPages<ListToolsResult>(\n            'tools/list',\n            params,\n            options,\n            (acc, page) => acc.tools.push(...page.tools),\n            acc => this._excludeInvalidXMcpHeaderTools(acc)\n        );\n    }",
+        "eligibleForCatchingTest": true
+      }
+    ],
+    "referencedTypes": [
+      {
+        "name": "RequestMethod",
+        "filePath": "packages/core-internal/src/types/types.ts",
+        "declarationText": "export type RequestMethod = Exclude<ClientRequest['method'] | ServerRequest['method'], TaskRequestMethod>;"
+      },
+      {
+        "name": "CacheableRequestOptions",
+        "filePath": "packages/client/src/client/client.ts",
+        "declarationText": "export type CacheableRequestOptions = RequestOptions & {\n    /**\n     * `'use'` (default) serves a still-fresh cached entry without a round\n     * trip; `'refresh'` always fetches and re-stores; `'bypass'` fetches\n     * without consulting or writing the cache. Applies to the no-`cursor`\n     * auto-aggregate path on the list verbs and to `readResource`; ignored\n     * elsewhere.\n     */\n    cacheMode?: CacheMode;\n};"
+      },
+      {
+        "name": "ListPromptsRequest",
+        "filePath": "packages/core-internal/src/types/types.ts",
+        "declarationText": "export type ListPromptsRequest = Infer<typeof ListPromptsRequestSchema>;"
+      },
+      {
+        "name": "ListPromptsResult",
+        "filePath": "packages/core-internal/src/types/types.ts",
+        "declarationText": "export type ListPromptsResult = StripWireOnly<Infer<typeof ListPromptsResultSchema>>;"
+      },
+      {
+        "name": "ListResourceTemplatesRequest",
+        "filePath": "packages/core-internal/src/types/types.ts",
+        "declarationText": "export type ListResourceTemplatesRequest = Infer<typeof ListResourceTemplatesRequestSchema>;"
+      },
+      {
+        "name": "ListResourceTemplatesResult",
+        "filePath": "packages/core-internal/src/types/types.ts",
+        "declarationText": "export type ListResourceTemplatesResult = StripWireOnly<Infer<typeof ListResourceTemplatesResultSchema>>;"
+      },
+      {
+        "name": "ListResourcesRequest",
+        "filePath": "packages/core-internal/src/types/types.ts",
+        "declarationText": "export type ListResourcesRequest = Infer<typeof ListResourcesRequestSchema>;"
+      },
+      {
+        "name": "ListResourcesResult",
+        "filePath": "packages/core-internal/src/types/types.ts",
+        "declarationText": "export type ListResourcesResult = StripWireOnly<Infer<typeof ListResourcesResultSchema>>;"
+      },
+      {
+        "name": "ListToolsRequest",
+        "filePath": "packages/core-internal/src/types/types.ts",
+        "declarationText": "export type ListToolsRequest = Infer<typeof ListToolsRequestSchema>;"
+      },
+      {
+        "name": "ListToolsResult",
+        "filePath": "packages/core-internal/src/types/types.ts",
+        "declarationText": "export type ListToolsResult = StripWireOnly<Infer<typeof ListToolsResultSchema>>;"
+      }
+    ],
+    "relatedTestFiles": [
+      {
+        "filePath": "test/integration/test/client/client.test.ts",
+        "importsTargetModule": true,
+        "excerpt": "import { Client, getSupportedElicitationModes } from '@modelcontextprotocol/client';\nimport type { Prompt, Resource, Tool, Transport } from '@modelcontextprotocol/core-internal';\nimport {\n    InMemoryTransport,\n    LATEST_PROTOCOL_VERSION,\n    ProtocolErrorCode,\n    SdkError,\n    SdkErrorCode,\n    setNegotiatedProtocolVersion,\n    SUPPORTED_PROTOCOL_VERSIONS\n} from '@modelcontextprotocol/core-internal';\nimport { McpServer, Server } from '@modelcontextprotocol/server';\n\n/***\n * Test: Initialize with Matching Protocol Version\n */\ntest('should initialize with matching protocol version', async () => {\n    const clientTransport: Transport = {\n        start: vi.fn().mockResolvedValue(undefined),\n        close: vi.fn().mockResolvedValue(undefined),\n        send: vi.fn().mockImplementation(message => {\n            if (message.method === 'initialize') {\n                clientTransport.onmessage?.({\n                    jsonrpc: '2.0',\n                    id: message.id,\n                    result: {\n                        protocolVersion: LATEST_PROTOCOL_VERSION,\n                        capabilities: {},\n                        serverInfo: {\n                            name: 'test',\n                            version: '1.0'\n                        },\n                        instructions: 'test instructions'\n                    }\n                });\n            }\n            return Promise.resolve();\n        })\n    };\n\n    const client = new Client(\n        {\n            name: 'test client',\n            version: '1.0'\n        },\n        {\n            capabilities: {\n                sampling: {}\n            }\n        }\n    );\n\n    await client.connect(clientTransport);\n\n    // Should have sent initialize with latest version\n    expect(clientTransport.send).toHaveBeenCalledWith(\n        expect.objectContaining({\n            method: 'initialize',\n            params: expect.objectContaining({\n                protocolVersion: LATEST_PROTOCOL_VERSION\n            })\n        }),\n        expect.objectContaining({\n            relatedRequestId: undefined\n        })\n    );\n\n    // Should have the instructions returned\n    expect(client.getInstructions()).toEqual('test instructions');\n});\n\n/***\n * Test: Initialize with Supported Older Protocol Version\n */\ntest('should initialize with supported older protocol version', async () => {\n    const OLD_VERSION = SUPPORTED_PROTOCOL_VERSIONS[1];\n    const clientTransport: Transport = {\n        start: vi.fn().mockResolvedValue(undefined),\n        close: vi.fn().mockResolvedValue(undefined),\n        send: vi.fn().mockImplementation(message => {"
+      }
+    ],
+    "lockfileChanged": false
+  },
+  "candidates": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "strategy": "dodgy-diff",
+      "generatedByStrategies": [
+        "dodgy-diff"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "listPrompts stops on repeated cursor without duplicating the repeated page",
+      "targetSymbol": "Client.listPrompts",
+      "hypothesis": "BASE tracks every seen cursor in a Set and stops the walk after appending the page whose nextCursor repeats, so the duplicate page's prompts are included in the aggregate. HEAD replaces the seen-set with a same-items/same-cursor no-progress check that breaks BEFORE appending, so the repeated page is dropped and the returned prompt list is shorter. A server that returns the same cursor and same items twice therefore yields [A,A] on BASE but [A] on HEAD.",
+      "code": "import { describe, it, expect } from 'vitest';\nimport { Client } from '../src/client/client.js';\nimport type { Transport } from '@modelcontextprotocol/core-internal';\nimport { LATEST_PROTOCOL_VERSION } from '@modelcontextprotocol/core-internal';\n\ndescribe('Client.listPrompts pagination termination', () => {\n    it('appends the repeated page before stopping on a repeated cursor', async () => {\n        const transport: Transport = {\n            start: async () => {},\n            close: async () => {},\n            send: async (message: any) => {\n                if (message.method === 'initialize') {\n                    transport.onmessage?.({\n                        jsonrpc: '2.0',\n                        id: message.id,\n                        result: {\n                            protocolVersion: LATEST_PROTOCOL_VERSION,\n                            capabilities: { prompts: {} },\n                            serverInfo: { name: 'test', version: '1.0' }\n                        }\n                    });\n                    return;\n                }\n                if (message.method === 'prompts/list') {\n                    transport.onmessage?.({\n                        jsonrpc: '2.0',\n                        id: message.id,\n                        result: { prompts: [{ name: 'A' }], nextCursor: 'c1' }\n                    });\n                }\n            }\n        };\n\n        const client = new Client({ name: 'test', version: '1.0' });\n        await client.connect(transport);\n\n        const result = await client.listPrompts();\n        expect(result.prompts).toEqual([{ name: 'A' }, { name: 'A' }]);\n    });\n});",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T22:29:20.064Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "strategy": "dodgy-diff",
+      "generatedByStrategies": [
+        "dodgy-diff"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "listResources stops on repeated cursor without duplicating the repeated page",
+      "targetSymbol": "Client.listResources",
+      "hypothesis": "BASE's seen-set walk appends the page whose nextCursor repeats before terminating, so the duplicate resource page is included. HEAD's no-progress check (same nextCursor AND same items as previous page) breaks before appending, dropping the repeated page. A server returning the same cursor and same resources twice yields [a,a] on BASE but [a] on HEAD.",
+      "code": "import { describe, it, expect } from 'vitest';\nimport { Client } from '../src/client/client.js';\nimport type { Transport } from '@modelcontextprotocol/core-internal';\nimport { LATEST_PROTOCOL_VERSION } from '@modelcontextprotocol/core-internal';\n\ndescribe('Client.listResources pagination termination', () => {\n    it('appends the repeated page before stopping on a repeated cursor', async () => {\n        const transport: Transport = {\n            start: async () => {},\n            close: async () => {},\n            send: async (message: any) => {\n                if (message.method === 'initialize') {\n                    transport.onmessage?.({\n                        jsonrpc: '2.0',\n                        id: message.id,\n                        result: {\n                            protocolVersion: LATEST_PROTOCOL_VERSION,\n                            capabilities: { resources: {} },\n                            serverInfo: { name: 'test', version: '1.0' }\n                        }\n                    });\n                    return;\n                }\n                if (message.method === 'resources/list') {\n                    transport.onmessage?.({\n                        jsonrpc: '2.0',\n                        id: message.id,\n                        result: { resources: [{ uri: 'file:///a', name: 'a' }], nextCursor: 'c1' }\n                    });\n                }\n            }\n        };\n\n        const client = new Client({ name: 'test', version: '1.0' });\n        await client.connect(transport);\n\n        const result = await client.listResources();\n        expect(result.resources).toEqual([\n            { uri: 'file:///a', name: 'a' },\n            { uri: 'file:///a', name: 'a' }\n        ]);\n    });\n});",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T22:29:20.064Z"
+    }
+  ],
+  "receipts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "candidateFilePath": "packages/client/__ephemeral_catch__/dodgy-diff-01.test.ts",
+      "baseSha": "9dd722fd0b533b3cb44cd2834409f7ea4dd32b00",
+      "headSha": "ef39308e963496b75e50553f6265d99cacb4fbb9",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "9dd722fd0b533b3cb44cd2834409f7ea4dd32b00",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1656,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "9dd722fd0b533b3cb44cd2834409f7ea4dd32b00",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1548,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "ef39308e963496b75e50553f6265d99cacb4fbb9",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1491,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected [ { name: 'A' } ] to deeply equal [ { name: 'A' }, { name: 'A' } ]",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "Array [\n  Object {\n    \"name\": \"A\",\n  },\n]",
+              "expected": "Array [\n  Object {\n    \"name\": \"A\",\n  },\n  Object {\n    \"name\": \"A\",\n  },\n]",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/client/__ephemeral_catch__/dodgy-diff-01-r1.test.ts",
+                "line": 38,
+                "column": 32,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected [ { name: 'A' } ] to deeply equal [ { name: 'A' }, { name: 'A' } ]\n    at <worktree>/packages/client/__ephemeral_catch__/dodgy-diff-01-r1.test.ts:38:32\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:1893:20"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "ef39308e963496b75e50553f6265d99cacb4fbb9",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1471,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected [ { name: 'A' } ] to deeply equal [ { name: 'A' }, { name: 'A' } ]",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "Array [\n  Object {\n    \"name\": \"A\",\n  },\n]",
+              "expected": "Array [\n  Object {\n    \"name\": \"A\",\n  },\n  Object {\n    \"name\": \"A\",\n  },\n]",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/client/__ephemeral_catch__/dodgy-diff-01-r2.test.ts",
+                "line": 38,
+                "column": 32,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected [ { name: 'A' } ] to deeply equal [ { name: 'A' }, { name: 'A' } ]\n    at <worktree>/packages/client/__ephemeral_catch__/dodgy-diff-01-r2.test.ts:38:32\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:1893:20"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "unfrozen-install",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T22:30:50.070Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "candidateFilePath": "packages/client/__ephemeral_catch__/dodgy-diff-02.test.ts",
+      "baseSha": "9dd722fd0b533b3cb44cd2834409f7ea4dd32b00",
+      "headSha": "ef39308e963496b75e50553f6265d99cacb4fbb9",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "9dd722fd0b533b3cb44cd2834409f7ea4dd32b00",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1442,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "9dd722fd0b533b3cb44cd2834409f7ea4dd32b00",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1474,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "ef39308e963496b75e50553f6265d99cacb4fbb9",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1528,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected [ { name: 'a', uri: 'file:///a' } ] to deeply equal [ …(2) ]",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "Array [\n  Object {\n    \"name\": \"a\",\n    \"uri\": \"file:///a\",\n  },\n]",
+              "expected": "Array [\n  Object {\n    \"name\": \"a\",\n    \"uri\": \"file:///a\",\n  },\n  Object {\n    \"name\": \"a\",\n    \"uri\": \"file:///a\",\n  },\n]",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/client/__ephemeral_catch__/dodgy-diff-02-r1.test.ts",
+                "line": 38,
+                "column": 34,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected [ { name: 'a', uri: 'file:///a' } ] to deeply equal [ …(2) ]\n    at <worktree>/packages/client/__ephemeral_catch__/dodgy-diff-02-r1.test.ts:38:34\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:1893:20"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "ef39308e963496b75e50553f6265d99cacb4fbb9",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1641,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected [ { name: 'a', uri: 'file:///a' } ] to deeply equal [ …(2) ]",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "Array [\n  Object {\n    \"name\": \"a\",\n    \"uri\": \"file:///a\",\n  },\n]",
+              "expected": "Array [\n  Object {\n    \"name\": \"a\",\n    \"uri\": \"file:///a\",\n  },\n  Object {\n    \"name\": \"a\",\n    \"uri\": \"file:///a\",\n  },\n]",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/client/__ephemeral_catch__/dodgy-diff-02-r2.test.ts",
+                "line": 38,
+                "column": 34,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected [ { name: 'a', uri: 'file:///a' } ] to deeply equal [ …(2) ]\n    at <worktree>/packages/client/__ephemeral_catch__/dodgy-diff-02-r2.test.ts:38:34\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:1893:20"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "unfrozen-install",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T22:30:56.174Z"
+    }
+  ],
+  "rubFakeVerdicts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "action": "PASS",
+      "priorScore": 0.45,
+      "scoreDelta": -0.05,
+      "summary": "PASS (prior=0.45, delta=-0.05): RF_DOWNRANK_SIGNATURE_CHANGED, RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION, RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT.",
+      "findings": [
+        {
+          "ruleId": "RF_DOWNRANK_SIGNATURE_CHANGED",
+          "severity": "DOWNRANK",
+          "weight": -0.35,
+          "message": "Candidate targets modified symbol \"Client._listAllPages\" whose TypeScript signature changed between base and head.",
+          "evidence": "<R extends { nextCursor?: string; }>(method: RequestMethod, baseParams: { readonly [key: string]: unknown; } | undefined, options: CacheableRequestOptions | undefined, append: (acc: R, page: R) => void, finalize?: (acc: R) => void) => Promise<R> -> <R extends { nextCursor?: string; }>(method: Reques"
+        },
+        {
+          "ruleId": "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+          "severity": "BOOST",
+          "weight": 0.2,
+          "message": "Clean black-box value/contract assertion against unchanged exported symbol \"Client.listPrompts\".",
+          "evidence": "Client.listPrompts"
+        },
+        {
+          "ruleId": "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+          "severity": "BOOST",
+          "weight": 0.1,
+          "message": "Candidate directly imports unchanged eligible symbol(s): Client.listPrompts.",
+          "evidence": "Client.listPrompts"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 1,
+        "strongAssertionCount": 1,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "Client._listAllPages",
+          "Client.listPrompts",
+          "Client.listResourceTemplates",
+          "Client.listResources",
+          "Client.listTools"
+        ],
+        "matchedChangedFiles": [
+          "packages/client/src/client/client.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "action": "PASS",
+      "priorScore": 0.45,
+      "scoreDelta": -0.05,
+      "summary": "PASS (prior=0.45, delta=-0.05): RF_DOWNRANK_SIGNATURE_CHANGED, RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION, RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT.",
+      "findings": [
+        {
+          "ruleId": "RF_DOWNRANK_SIGNATURE_CHANGED",
+          "severity": "DOWNRANK",
+          "weight": -0.35,
+          "message": "Candidate targets modified symbol \"Client._listAllPages\" whose TypeScript signature changed between base and head.",
+          "evidence": "<R extends { nextCursor?: string; }>(method: RequestMethod, baseParams: { readonly [key: string]: unknown; } | undefined, options: CacheableRequestOptions | undefined, append: (acc: R, page: R) => void, finalize?: (acc: R) => void) => Promise<R> -> <R extends { nextCursor?: string; }>(method: Reques"
+        },
+        {
+          "ruleId": "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+          "severity": "BOOST",
+          "weight": 0.2,
+          "message": "Clean black-box value/contract assertion against unchanged exported symbol \"Client.listPrompts\".",
+          "evidence": "Client.listPrompts"
+        },
+        {
+          "ruleId": "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+          "severity": "BOOST",
+          "weight": 0.1,
+          "message": "Candidate directly imports unchanged eligible symbol(s): Client.listResources.",
+          "evidence": "Client.listResources"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 1,
+        "strongAssertionCount": 1,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "Client._listAllPages",
+          "Client.listPrompts",
+          "Client.listResourceTemplates",
+          "Client.listResources",
+          "Client.listTools"
+        ],
+        "matchedChangedFiles": [
+          "packages/client/src/client/client.ts"
+        ]
+      }
+    }
+  ],
+  "assessments": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "decision": "SUPPRESS",
+      "finalScore": 0.15,
+      "meanJudgeProbability": 0.05,
+      "voteSpread": 0,
+      "majorityLabel": "INTENTIONAL_CHANGE",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "PASS",
+      "rubFakePriorScore": 0.45,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "INTENTIONAL_CHANGE",
+          "regressionProbability": 0.05,
+          "severity": "LOW",
+          "rationale": "The PR intentionally changes _listAllPages termination: HEAD breaks when page.nextCursor === cursor and JSON.stringify(items(page)) === JSON.stringify(items(previous)) before appending, so a repeated page is no longer included. The candidate test asserts the old BASE behavior ([a,a]) and fails on HEAD ([a]), which is exactly the intended fix, not an unintended regression.",
+          "citedRubFakeRules": [
+            "RF_DOWNRANK_SIGNATURE_CHANGED"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 6474
+        }
+      ],
+      "assessedAt": "2026-12-01T22:31:04.417Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "decision": "SUPPRESS",
+      "finalScore": 0.135,
+      "meanJudgeProbability": 0.03,
+      "voteSpread": 0,
+      "majorityLabel": "INTENTIONAL_CHANGE",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "PASS",
+      "rubFakePriorScore": 0.45,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "INTENTIONAL_CHANGE",
+          "regressionProbability": 0.03,
+          "severity": "LOW",
+          "rationale": "The diff in packages/client/src/client/client.ts changes _listAllPages from a seen-cursor Set to a previous-page comparison and breaks before items(acc).push when page.nextCursor === cursor and JSON.stringify(items(page)) === JSON.stringify(items(previous)). The PR title and updated comment explicitly state the walk should stop on a repeated page. The candidate asserts BASE's duplicate append ([A,A]) and fails on HEAD ([A]), which is exactly the intended new termination behavior, not an unintended regression. RubFake downranks because the modified _listAllPages signature changed.",
+          "citedRubFakeRules": [
+            "RF_DOWNRANK_SIGNATURE_CHANGED"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 4584
+        }
+      ],
+      "assessedAt": "2026-12-01T22:31:04.417Z"
+    }
+  ],
+  "surfacedCatches": [],
+  "telemetry": {
+    "totalDurationMs": 205603,
+    "inputTokens": 8072,
+    "outputTokens": 12326,
+    "funnel": {
+      "generated": 2,
+      "repairedOnBase": 0,
+      "verifiedWeakCatches": 2,
+      "survivedRubFake": 2,
+      "assessed": 2,
+      "surfaced": 0
+    },
+    "strategyErrors": [
+      {
+        "strategy": "intent-aware",
+        "message": "[openrouter:deepseek/deepseek-v4.1-flash-1017] Empty or missing string content in completion response (finish_reason=length)."
+      }
+    ],
+    "targetPackages": [
+      "packages/client"
+    ]
+  },
+  "completedAt": "2026-12-01T22:31:10.897Z"
+}

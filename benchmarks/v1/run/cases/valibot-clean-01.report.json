@@ -1,0 +1,743 @@
+{
+  "schemaVersion": "1.1",
+  "provenance": {
+    "toolVersion": "0.1.0",
+    "nodeVersion": "v26.13.1",
+    "platform": "win32-arm64",
+    "config": {
+      "benchmarkCaseId": "valibot-clean-01",
+      "maxCandidates": 4,
+      "confirmationRuns": 1,
+      "assessKilledCandidatesForAblation": true
+    },
+    "llm": {
+      "generator": {
+        "provider": "openrouter",
+        "model": "deepseek/deepseek-v4.1-flash-1017"
+      },
+      "judges": [
+        {
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017"
+        }
+      ],
+      "judgeIsGenerator": true
+    },
+    "replay": false
+  },
+  "repoRoot": "<capture-tmp>\\jittest-bench-repos\\valibot",
+  "baseSha": "8d2b5c2659fdde84d93ec3ecdad8c70e4c186886",
+  "headSha": "58a926464f0d6bb7a41b1215fbffee49326d0608",
+  "diffContext": {
+    "schemaVersion": "1.0",
+    "repoRoot": "<capture-tmp>\\jittest-bench-repos\\valibot",
+    "baseSha": "8d2b5c2659fdde84d93ec3ecdad8c70e4c186886",
+    "headSha": "58a926464f0d6bb7a41b1215fbffee49326d0608",
+    "extractedAt": "2026-12-01T21:56:27.277Z",
+    "changeMetadata": {
+      "commitMessages": [
+        "fix(checkItems): respect abortEarly when collecting issues (#1702)\n\n* fix(checkItems): respect abortEarly when collecting issues\n\n* docs: add changelog entry for checkItems abortEarly fix\n\n* test(checkItems): align abort early tests with existing test style\n\n---------\n\nCo-authored-by: Fabian Hiller <hillerfabian11@gmail.com>"
+      ],
+      "prTitle": "fix(checkItems): respect abortEarly when collecting issues (#1702)",
+      "prBody": "Original upstream commit 58a92646: fix(checkItems): respect abortEarly when collecting issues (#1702)"
+    },
+    "owningPackages": [
+      {
+        "name": "valibot",
+        "rootDir": "<capture-tmp>\\jittest-bench-repos\\valibot\\library",
+        "relativeRootDir": "library",
+        "packageManager": "pnpm",
+        "tsconfigPath": "library/tsconfig.json",
+        "vitestConfigPath": "library/vitest.config.ts"
+      }
+    ],
+    "changedFiles": [
+      {
+        "path": "library/CHANGELOG.md",
+        "status": "modified",
+        "category": "other",
+        "hunks": [
+          {
+            "oldStart": 8,
+            "oldCount": 0,
+            "newStart": 9,
+            "newCount": 1,
+            "addedLines": [
+              "- Fix `checkItems` and `checkItemsAsync` actions to stop adding issues after the first invalid item when `abortEarly` is enabled (pull request #1702)"
+            ],
+            "removedLines": []
+          }
+        ]
+      },
+      {
+        "path": "library/src/actions/checkItems/checkItems.test.ts",
+        "status": "modified",
+        "category": "test",
+        "hunks": [
+          {
+            "oldStart": 137,
+            "oldCount": 0,
+            "newStart": 138,
+            "newCount": 27,
+            "addedLines": [
+              "",
+              "    test('with abort early', () => {",
+              "      const input = [-12, 345, 6, 10];",
+              "      expect(",
+              "        action['~run']({ typed: true, value: input }, { abortEarly: true })",
+              "      ).toStrictEqual({",
+              "        typed: true,",
+              "        value: input,",
+              "        issues: [",
+              "          {",
+              "            ...baseIssue,",
+              "            abortEarly: true,",
+              "            input: input[0],",
+              "            received: `${input[0]}`,",
+              "            path: [",
+              "              {",
+              "                type: 'array',",
+              "                origin: 'value',",
+              "                input,",
+              "                key: 0,",
+              "                value: input[0],",
+              "              },",
+              "            ],",
+              "          },",
+              "        ],",
+              "      } satisfies PartialDataset<number[], CheckItemsIssue<number[]>>);",
+              "    });"
+            ],
+            "removedLines": []
+          }
+        ]
+      },
+      {
+        "path": "library/src/actions/checkItems/checkItems.ts",
+        "status": "modified",
+        "category": "source",
+        "hunks": [
+          {
+            "oldStart": 94,
+            "oldCount": 0,
+            "newStart": 95,
+            "newCount": 3,
+            "addedLines": [
+              "            if (config.abortEarly) {",
+              "              break;",
+              "            }"
+            ],
+            "removedLines": []
+          }
+        ]
+      },
+      {
+        "path": "library/src/actions/checkItems/checkItemsAsync.test.ts",
+        "status": "modified",
+        "category": "test",
+        "hunks": [
+          {
+            "oldStart": 145,
+            "oldCount": 0,
+            "newStart": 146,
+            "newCount": 30,
+            "addedLines": [
+              "",
+              "    test('with abort early', async () => {",
+              "      const input = [-12, 345, 6, 10];",
+              "      expect(",
+              "        await action['~run'](",
+              "          { typed: true, value: input },",
+              "          { abortEarly: true }",
+              "        )",
+              "      ).toStrictEqual({",
+              "        typed: true,",
+              "        value: input,",
+              "        issues: [",
+              "          {",
+              "            ...baseIssue,",
+              "            abortEarly: true,",
+              "            input: input[0],",
+              "            received: `${input[0]}`,",
+              "            path: [",
+              "              {",
+              "                type: 'array',",
+              "                origin: 'value',",
+              "                input,",
+              "                key: 0,",
+              "                value: input[0],",
+              "              },",
+              "            ],",
+              "          },",
+              "        ],",
+              "      } satisfies PartialDataset<number[], CheckItemsIssue<number[]>>);",
+              "    });"
+            ],
+            "removedLines": []
+          }
+        ]
+      },
+      {
+        "path": "library/src/actions/checkItems/checkItemsAsync.ts",
+        "status": "modified",
+        "category": "source",
+        "hunks": [
+          {
+            "oldStart": 97,
+            "oldCount": 0,
+            "newStart": 98,
+            "newCount": 3,
+            "addedLines": [
+              "            if (config.abortEarly) {",
+              "              break;",
+              "            }"
+            ],
+            "removedLines": []
+          }
+        ]
+      }
+    ],
+    "changedSymbols": [
+      {
+        "name": "checkItems",
+        "qualifiedName": "checkItems",
+        "kind": "function",
+        "filePath": "library/src/actions/checkItems/checkItems.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "{ <TInput extends ArrayInput>(requirement: ArrayRequirement<TInput>): CheckItemsAction<TInput, undefined>; <TInput extends ArrayInput, const TMessage extends ErrorMessage<CheckItemsIssue<TInput>> | undefined>(requirement: ArrayRequirement<TInput>, message: TMessage): CheckItemsAction<TInput, TMessage>; }",
+        "headSignature": "{ <TInput extends ArrayInput>(requirement: ArrayRequirement<TInput>): CheckItemsAction<TInput, undefined>; <TInput extends ArrayInput, const TMessage extends ErrorMessage<CheckItemsIssue<TInput>> | undefined>(requirement: ArrayRequirement<TInput>, message: TMessage): CheckItemsAction<TInput, TMessage>; }",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 63,
+          "end": 101
+        },
+        "headRange": {
+          "start": 63,
+          "end": 104
+        },
+        "baseSourceExcerpt": "export function checkItems(\n  requirement: ArrayRequirement<unknown[]>,\n  message?: ErrorMessage<CheckItemsIssue<unknown[]>>\n): CheckItemsAction<\n  unknown[],\n  ErrorMessage<CheckItemsIssue<unknown[]>> | undefined\n> {\n  return {\n    kind: 'validation',\n    type: 'check_items',\n    reference: checkItems,\n    async: false,\n    expects: null,\n    requirement,\n    message,\n    '~run'(dataset, config) {\n      if (dataset.typed) {\n        for (let index = 0; index < dataset.value.length; index++) {\n          const item = dataset.value[index];\n          if (!this.requirement(item, index, dataset.value)) {\n            _addIssue(this, 'item', dataset, config, {\n              input: item,\n              path: [\n                {\n                  type: 'array',\n                  origin: 'value',\n                  input: dataset.value,\n                  key: index,\n                  value: item,\n                },\n              ],\n            });\n          }\n        }\n      }\n      return dataset;\n    },\n  };\n}",
+        "eligibleForCatchingTest": true
+      },
+      {
+        "name": "checkItemsAsync",
+        "qualifiedName": "checkItemsAsync",
+        "kind": "function",
+        "filePath": "library/src/actions/checkItems/checkItemsAsync.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "{ <TInput extends ArrayInput>(requirement: ArrayRequirementAsync<TInput>): CheckItemsActionAsync<TInput, undefined>; <TInput extends ArrayInput, const TMessage extends ErrorMessage<CheckItemsIssue<TInput>> | undefined>(requirement: ArrayRequirementAsync<TInput>, message: TMessage): CheckItemsActionAsync<TInput, TMessage>; }",
+        "headSignature": "{ <TInput extends ArrayInput>(requirement: ArrayRequirementAsync<TInput>): CheckItemsActionAsync<TInput, undefined>; <TInput extends ArrayInput, const TMessage extends ErrorMessage<CheckItemsIssue<TInput>> | undefined>(requirement: ArrayRequirementAsync<TInput>, message: TMessage): CheckItemsActionAsync<TInput, TMessage>; }",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 63,
+          "end": 104
+        },
+        "headRange": {
+          "start": 63,
+          "end": 107
+        },
+        "baseSourceExcerpt": "export function checkItemsAsync(\n  requirement: ArrayRequirementAsync<unknown[]>,\n  message?: ErrorMessage<CheckItemsIssue<unknown[]>>\n): CheckItemsActionAsync<\n  unknown[],\n  ErrorMessage<CheckItemsIssue<unknown[]>> | undefined\n> {\n  return {\n    kind: 'validation',\n    type: 'check_items',\n    reference: checkItemsAsync,\n    async: true,\n    expects: null,\n    requirement,\n    message,\n    async '~run'(dataset, config) {\n      if (dataset.typed) {\n        const requirementResults = await Promise.all(\n          dataset.value.map(this.requirement)\n        );\n        for (let index = 0; index < dataset.value.length; index++) {\n          if (!requirementResults[index]) {\n            const item = dataset.value[index];\n            _addIssue(this, 'item', dataset, config, {\n              input: item,\n              path: [\n                {\n                  type: 'array',\n                  origin: 'value',\n                  input: dataset.value,\n                  key: index,\n                  value: item,\n                },\n              ],\n            });\n          }\n        }\n      }\n      return dataset;\n    },\n  };\n}",
+        "eligibleForCatchingTest": true
+      }
+    ],
+    "referencedTypes": [
+      {
+        "name": "ArrayRequirement",
+        "filePath": "library/src/actions/types.ts",
+        "declarationText": "export type ArrayRequirement<TInput extends ArrayInput> = (\n  item: TInput[number],\n  index: number,\n  array: TInput\n) => boolean;"
+      },
+      {
+        "name": "ErrorMessage",
+        "filePath": "library/src/types/other.ts",
+        "declarationText": "export type ErrorMessage<TIssue extends BaseIssue<unknown>> =\n  | ((issue: TIssue) => string)\n  | string;"
+      },
+      {
+        "name": "CheckItemsIssue",
+        "filePath": "library/src/actions/checkItems/types.ts",
+        "declarationText": "export interface CheckItemsIssue<TInput extends ArrayInput>\n  extends BaseIssue<TInput[number]> {\n  /**\n   * The issue kind.\n   */\n  readonly kind: 'validation';\n  /**\n   * The issue type.\n   */\n  readonly type: 'check_items';\n  /**\n   * The expected input.\n   */\n  readonly expected: null;\n  /**\n   * The validation function.\n   */\n  readonly requirement: ArrayRequirementAsync<TInput>;\n}"
+      },
+      {
+        "name": "CheckItemsAction",
+        "filePath": "library/src/actions/checkItems/checkItems.ts",
+        "declarationText": "export interface CheckItemsAction<\n  TInput extends ArrayInput,\n  TMessage extends ErrorMessage<CheckItemsIssue<TInput>> | undefined,\n> extends BaseValidation<TInput, TInput, CheckItemsIssue<TInput>> {\n  /**\n   * The action type.\n   */\n  readonly type: 'check_items';\n  /**\n   * The action reference.\n   */\n  readonly reference: typeof checkItems;\n  /**\n   * The expected property.\n   */\n  readonly expects: null;\n  /**\n   * The validation function.\n   */\n  readonly requirement: ArrayRequirement<TInput>;\n  /**\n   * The error message.\n   */\n  readonly message: TMessage;\n}"
+      },
+      {
+        "name": "ArrayRequirementAsync",
+        "filePath": "library/src/actions/types.ts",
+        "declarationText": "export type ArrayRequirementAsync<TInput extends ArrayInput> = (\n  item: TInput[number],\n  index: number,\n  array: TInput\n) => MaybePromise<boolean>;"
+      },
+      {
+        "name": "CheckItemsActionAsync",
+        "filePath": "library/src/actions/checkItems/checkItemsAsync.ts",
+        "declarationText": "export interface CheckItemsActionAsync<\n  TInput extends ArrayInput,\n  TMessage extends ErrorMessage<CheckItemsIssue<TInput>> | undefined,\n> extends BaseValidationAsync<TInput, TInput, CheckItemsIssue<TInput>> {\n  /**\n   * The action type.\n   */\n  readonly type: 'check_items';\n  /**\n   * The action reference.\n   */\n  readonly reference: typeof checkItemsAsync;\n  /**\n   * The expected property.\n   */\n  readonly expects: null;\n  /**\n   * The validation function.\n   */\n  readonly requirement: ArrayRequirementAsync<TInput>;\n  /**\n   * The error message.\n   */\n  readonly message: TMessage;\n}"
+      }
+    ],
+    "relatedTestFiles": [
+      {
+        "filePath": "library/src/actions/checkItems/checkItems.test.ts",
+        "importsTargetModule": true,
+        "excerpt": "import { describe, expect, test } from 'vitest';\nimport type { StringIssue } from '../../schemas/index.ts';\nimport type { PartialDataset } from '../../types/dataset.ts';\nimport { expectNoActionIssue } from '../../vitest/index.ts';\nimport { checkItems, type CheckItemsAction } from './checkItems.ts';\nimport type { CheckItemsIssue } from './types.ts';\n\ndescribe('checkItems', () => {\n  describe('should return action object', () => {\n    const requirement = (item: string) => item.startsWith('DE');\n    const baseAction: Omit<CheckItemsAction<string[], never>, 'message'> = {\n      kind: 'validation',\n      type: 'check_items',\n      reference: checkItems,\n      expects: null,\n      requirement,\n      async: false,\n      '~run': expect.any(Function),\n    };\n\n    test('with undefined message', () => {\n      const action: CheckItemsAction<string[], undefined> = {\n        ...baseAction,\n        message: undefined,\n      };\n      expect(checkItems<string[]>(requirement)).toStrictEqual(action);\n      expect(\n        checkItems<string[], undefined>(requirement, undefined)\n      ).toStrictEqual(action);\n    });\n\n    test('with string message', () => {\n      const message = 'message';\n      expect(\n        checkItems<string[], 'message'>(requirement, message)\n      ).toStrictEqual({\n        ...baseAction,\n        message,\n      } satisfies CheckItemsAction<string[], 'message'>);\n    });\n\n    test('with function message', () => {\n      const message = () => 'message';\n      expect(\n        checkItems<string[], typeof message>(requirement, message)\n      ).toStrictEqual({\n        ...baseAction,\n        message,\n      } satisfies CheckItemsAction<string[], typeof message>);\n    });\n  });\n\n  describe('should return dataset without issues', () => {\n    const action = checkItems<number[]>((item: number) => item > 9);\n\n    test('for untyped inputs', () => {\n      const issues: [StringIssue] = [\n        {\n          kind: 'schema',\n          type: 'string',\n          input: null,\n          expected: 'string',\n          received: 'null',\n          message: 'message',\n        },\n      ];\n      expect(\n        action['~run']({ typed: false, value: null, issues }, {})\n      ).toStrictEqual({\n        typed: false,\n        value: null,\n        issues,\n      });\n    });\n\n    test('for empty array', () => {\n      expectNoActionIssue(action, [[]]);\n    });\n\n    test('for valid content', () => {"
+      },
+      {
+        "filePath": "library/src/actions/checkItems/checkItemsAsync.test.ts",
+        "importsTargetModule": true,
+        "excerpt": "import { describe, expect, test } from 'vitest';\nimport type { StringIssue } from '../../schemas/index.ts';\nimport type { PartialDataset } from '../../types/dataset.ts';\nimport { expectNoActionIssueAsync } from '../../vitest/index.ts';\nimport {\n  type CheckItemsActionAsync,\n  checkItemsAsync,\n} from './checkItemsAsync.ts';\nimport type { CheckItemsIssue } from './types.ts';\n\ndescribe('checkItemsAsync', () => {\n  describe('should return action object', () => {\n    const requirement = async (item: string) => item.startsWith('DE');\n    const baseAction: Omit<\n      CheckItemsActionAsync<string[], never>,\n      'message'\n    > = {\n      kind: 'validation',\n      type: 'check_items',\n      reference: checkItemsAsync,\n      expects: null,\n      requirement,\n      async: true,\n      '~run': expect.any(Function),\n    };\n\n    test('with undefined message', () => {\n      const action: CheckItemsActionAsync<string[], undefined> = {\n        ...baseAction,\n        message: undefined,\n      };\n      expect(checkItemsAsync<string[]>(requirement)).toStrictEqual(action);\n      expect(\n        checkItemsAsync<string[], undefined>(requirement, undefined)\n      ).toStrictEqual(action);\n    });\n\n    test('with string message', () => {\n      const message = 'message';\n      expect(\n        checkItemsAsync<string[], 'message'>(requirement, message)\n      ).toStrictEqual({\n        ...baseAction,\n        message,\n      } satisfies CheckItemsActionAsync<string[], 'message'>);\n    });\n\n    test('with function message', () => {\n      const message = () => 'message';\n      expect(\n        checkItemsAsync<string[], typeof message>(requirement, message)\n      ).toStrictEqual({\n        ...baseAction,\n        message,\n      } satisfies CheckItemsActionAsync<string[], typeof message>);\n    });\n  });\n\n  describe('should return dataset without issues', () => {\n    const action = checkItemsAsync<number[]>(async (item: number) => item > 9);\n\n    test('for untyped inputs', async () => {\n      const issues: [StringIssue] = [\n        {\n          kind: 'schema',\n          type: 'string',\n          input: null,\n          expected: 'string',\n          received: 'null',\n          message: 'message',\n        },\n      ];\n      expect(\n        await action['~run']({ typed: false, value: null, issues }, {})\n      ).toStrictEqual({\n        typed: false,\n        value: null,\n        issues,\n      });\n    });"
+      }
+    ],
+    "lockfileChanged": false
+  },
+  "candidates": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "strategy": "dodgy-diff",
+      "generatedByStrategies": [
+        "dodgy-diff"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "checkItems adds all failing item issues when abortEarly is true",
+      "targetSymbol": "checkItems",
+      "hypothesis": "BASE continues iterating after the first issue even when config.abortEarly is true, so two failing items produce two issues. HEAD breaks out of the loop after the first issue, producing only one issue and failing the length assertion.",
+      "code": "import { describe, expect, test } from 'vitest';\nimport { checkItems } from '../src/actions/checkItems/checkItems.js';\n\ndescribe('checkItems abortEarly behavior', () => {\n  test('adds an issue for every failing item even when abortEarly is true', () => {\n    const action = checkItems<string[]>(() => false);\n    const dataset = {\n      typed: true,\n      value: ['a', 'b'],\n      issues: [],\n    } as unknown as Parameters<typeof action['~run']>[0];\n    const config = { abortEarly: true } as Parameters<typeof action['~run']>[1];\n\n    action['~run'](dataset, config);\n\n    expect(dataset.issues).toHaveLength(2);\n  });\n});",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T21:56:58.252Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "strategy": "dodgy-diff",
+      "generatedByStrategies": [
+        "dodgy-diff"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "checkItemsAsync adds all failing item issues when abortEarly is true",
+      "targetSymbol": "checkItemsAsync",
+      "hypothesis": "BASE continues iterating after the first issue even when config.abortEarly is true, so two failing items produce two issues. HEAD breaks out of the loop after the first issue, producing only one issue and failing the length assertion.",
+      "code": "import { describe, expect, test } from 'vitest';\nimport { checkItemsAsync } from '../src/actions/checkItems/checkItemsAsync.js';\n\ndescribe('checkItemsAsync abortEarly behavior', () => {\n  test('adds an issue for every failing item even when abortEarly is true', async () => {\n    const action = checkItemsAsync<string[]>(async () => false);\n    const dataset = {\n      typed: true,\n      value: ['a', 'b'],\n      issues: [],\n    } as unknown as Parameters<typeof action['~run']>[0];\n    const config = { abortEarly: true } as Parameters<typeof action['~run']>[1];\n\n    await action['~run'](dataset, config);\n\n    expect(dataset.issues).toHaveLength(2);\n  });\n});",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T21:56:58.252Z"
+    }
+  ],
+  "receipts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "candidateFilePath": "library/__ephemeral_catch__/dodgy-diff-01.test.ts",
+      "baseSha": "8d2b5c2659fdde84d93ec3ecdad8c70e4c186886",
+      "headSha": "58a926464f0d6bb7a41b1215fbffee49326d0608",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "8d2b5c2659fdde84d93ec3ecdad8c70e4c186886",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1187,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "8d2b5c2659fdde84d93ec3ecdad8c70e4c186886",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1509,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "58a926464f0d6bb7a41b1215fbffee49326d0608",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1154,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected [ { kind: 'validation', …(11) } ] to have a length of 2 but got 1",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "1",
+              "expected": "2",
+              "topUserFrame": {
+                "filePath": "<worktree>/library/__ephemeral_catch__/dodgy-diff-01-r1.test.ts",
+                "line": 16,
+                "column": 28,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected [ { kind: 'validation', …(11) } ] to have a length of 2 but got 1\n    at Proxy.<anonymous> (<repo>/node_modules/.pnpm/@vitest+expect@4.1.8/node_modules/@vitest/expect/dist/index.js:1389:20)\n    at Proxy.<anonymous> (<repo>/node_modules/.pnpm/@vitest+expect@4.1.8/node_modules/@vitest/expect/dist/index.js:1156:15)\n    at Proxy.methodWrapper (<repo>/node_modules/.pnpm/chai@6.2.2/node_modules/chai/index.js:1700:25)\n    at <worktree>/library/__ephemeral_catch__/dodgy-diff-01-r1.test.ts:16:28\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "58a926464f0d6bb7a41b1215fbffee49326d0608",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1167,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected [ { kind: 'validation', …(11) } ] to have a length of 2 but got 1",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "1",
+              "expected": "2",
+              "topUserFrame": {
+                "filePath": "<worktree>/library/__ephemeral_catch__/dodgy-diff-01-r2.test.ts",
+                "line": 16,
+                "column": 28,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected [ { kind: 'validation', …(11) } ] to have a length of 2 but got 1\n    at Proxy.<anonymous> (<repo>/node_modules/.pnpm/@vitest+expect@4.1.8/node_modules/@vitest/expect/dist/index.js:1389:20)\n    at Proxy.<anonymous> (<repo>/node_modules/.pnpm/@vitest+expect@4.1.8/node_modules/@vitest/expect/dist/index.js:1156:15)\n    at Proxy.methodWrapper (<repo>/node_modules/.pnpm/chai@6.2.2/node_modules/chai/index.js:1700:25)\n    at <worktree>/library/__ephemeral_catch__/dodgy-diff-01-r2.test.ts:16:28\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "linked-node-modules",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:57:11.837Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "candidateFilePath": "library/__ephemeral_catch__/dodgy-diff-02.test.ts",
+      "baseSha": "8d2b5c2659fdde84d93ec3ecdad8c70e4c186886",
+      "headSha": "58a926464f0d6bb7a41b1215fbffee49326d0608",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "8d2b5c2659fdde84d93ec3ecdad8c70e4c186886",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1117,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "8d2b5c2659fdde84d93ec3ecdad8c70e4c186886",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1099,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "58a926464f0d6bb7a41b1215fbffee49326d0608",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1091,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected [ { kind: 'validation', …(11) } ] to have a length of 2 but got 1",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "1",
+              "expected": "2",
+              "topUserFrame": {
+                "filePath": "<worktree>/library/__ephemeral_catch__/dodgy-diff-02-r1.test.ts",
+                "line": 16,
+                "column": 28,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected [ { kind: 'validation', …(11) } ] to have a length of 2 but got 1\n    at Proxy.<anonymous> (<repo>/node_modules/.pnpm/@vitest+expect@4.1.8/node_modules/@vitest/expect/dist/index.js:1389:20)\n    at Proxy.<anonymous> (<repo>/node_modules/.pnpm/@vitest+expect@4.1.8/node_modules/@vitest/expect/dist/index.js:1156:15)\n    at Proxy.methodWrapper (<repo>/node_modules/.pnpm/chai@6.2.2/node_modules/chai/index.js:1700:25)\n    at <worktree>/library/__ephemeral_catch__/dodgy-diff-02-r1.test.ts:16:28\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:20"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "58a926464f0d6bb7a41b1215fbffee49326d0608",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1119,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected [ { kind: 'validation', …(11) } ] to have a length of 2 but got 1",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "1",
+              "expected": "2",
+              "topUserFrame": {
+                "filePath": "<worktree>/library/__ephemeral_catch__/dodgy-diff-02-r2.test.ts",
+                "line": 16,
+                "column": 28,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected [ { kind: 'validation', …(11) } ] to have a length of 2 but got 1\n    at Proxy.<anonymous> (<repo>/node_modules/.pnpm/@vitest+expect@4.1.8/node_modules/@vitest/expect/dist/index.js:1389:20)\n    at Proxy.<anonymous> (<repo>/node_modules/.pnpm/@vitest+expect@4.1.8/node_modules/@vitest/expect/dist/index.js:1156:15)\n    at Proxy.methodWrapper (<repo>/node_modules/.pnpm/chai@6.2.2/node_modules/chai/index.js:1700:25)\n    at <worktree>/library/__ephemeral_catch__/dodgy-diff-02-r2.test.ts:16:28\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:20"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "linked-node-modules",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:57:16.293Z"
+    }
+  ],
+  "rubFakeVerdicts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "action": "PASS",
+      "priorScore": 0.4,
+      "scoreDelta": -0.1,
+      "summary": "PASS (prior=0.40, delta=-0.10): RF_DOWNRANK_TYPE_ESCAPE_HATCH, RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT.",
+      "findings": [
+        {
+          "ruleId": "RF_DOWNRANK_TYPE_ESCAPE_HATCH",
+          "severity": "DOWNRANK",
+          "weight": -0.2,
+          "message": "Candidate uses 1 TypeScript type-safety escape hatch(es) (as any / as unknown as / @ts-*).",
+          "line": 7,
+          "evidence": "{ typed: true, value: ['a', 'b'], issues: [], } as unknown as Parameters<typeof action['~run']>[0]"
+        },
+        {
+          "ruleId": "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+          "severity": "BOOST",
+          "weight": 0.1,
+          "message": "Candidate directly imports unchanged eligible symbol(s): checkItems.",
+          "evidence": "checkItems"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 1,
+        "strongAssertionCount": 1,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 1,
+        "targetedChangedSymbols": [
+          "checkItems"
+        ],
+        "matchedChangedFiles": [
+          "library/src/actions/checkItems/checkItems.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "action": "PASS",
+      "priorScore": 0.4,
+      "scoreDelta": -0.1,
+      "summary": "PASS (prior=0.40, delta=-0.10): RF_DOWNRANK_TYPE_ESCAPE_HATCH, RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT.",
+      "findings": [
+        {
+          "ruleId": "RF_DOWNRANK_TYPE_ESCAPE_HATCH",
+          "severity": "DOWNRANK",
+          "weight": -0.2,
+          "message": "Candidate uses 1 TypeScript type-safety escape hatch(es) (as any / as unknown as / @ts-*).",
+          "line": 7,
+          "evidence": "{ typed: true, value: ['a', 'b'], issues: [], } as unknown as Parameters<typeof action['~run']>[0]"
+        },
+        {
+          "ruleId": "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+          "severity": "BOOST",
+          "weight": 0.1,
+          "message": "Candidate directly imports unchanged eligible symbol(s): checkItemsAsync.",
+          "evidence": "checkItemsAsync"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 1,
+        "strongAssertionCount": 1,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 1,
+        "targetedChangedSymbols": [
+          "checkItemsAsync"
+        ],
+        "matchedChangedFiles": [
+          "library/src/actions/checkItems/checkItemsAsync.ts"
+        ]
+      }
+    }
+  ],
+  "assessments": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "decision": "SUPPRESS",
+      "finalScore": 0.1375,
+      "meanJudgeProbability": 0.05,
+      "voteSpread": 0,
+      "majorityLabel": "INTENTIONAL_CHANGE",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "PASS",
+      "rubFakePriorScore": 0.4,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "INTENTIONAL_CHANGE",
+          "regressionProbability": 0.05,
+          "severity": "LOW",
+          "rationale": "The diff adds `if (config.abortEarly) { break; }` in both checkItems.ts and checkItemsAsync.ts, exactly matching the PR title 'respect abortEarly when collecting issues'. The candidate test asserts the OLD behavior (2 issues for 2 failing items with abortEarly=true); HEAD correctly yields 1 issue, so the length-2 assertion fails by design. This is the intended semantic change, not an unintended regression. Test also uses `as unknown as` escape hatches (RF_DOWNRANK_TYPE_ESCAPE_HATCH) and encodes pre-fix behavior.",
+          "citedRubFakeRules": [
+            "RF_DOWNRANK_TYPE_ESCAPE_HATCH",
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 1836
+        }
+      ],
+      "assessedAt": "2026-12-01T21:57:17.169Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "decision": "SUPPRESS",
+      "finalScore": 0.1375,
+      "meanJudgeProbability": 0.05,
+      "voteSpread": 0,
+      "majorityLabel": "INTENTIONAL_CHANGE",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "PASS",
+      "rubFakePriorScore": 0.4,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "INTENTIONAL_CHANGE",
+          "regressionProbability": 0.05,
+          "severity": "LOW",
+          "rationale": "The PR explicitly fixes checkItems/checkItemsAsync to respect abortEarly by adding `if (config.abortEarly) { break; }` after the first issue (diff hunks in both files). The candidate test asserts the pre-fix behavior — that two failing items yield two issues even with abortEarly:true — and fails on HEAD with expected=2 actual=1, exactly the intended new behavior. The test encodes the bug being fixed, not a regression.",
+          "citedRubFakeRules": [
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+            "RF_DOWNRANK_TYPE_ESCAPE_HATCH"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 2611
+        }
+      ],
+      "assessedAt": "2026-12-01T21:57:17.169Z"
+    }
+  ],
+  "surfacedCatches": [],
+  "telemetry": {
+    "totalDurationMs": 54097,
+    "inputTokens": 5325,
+    "outputTokens": 4382,
+    "funnel": {
+      "generated": 2,
+      "repairedOnBase": 0,
+      "verifiedWeakCatches": 2,
+      "survivedRubFake": 2,
+      "assessed": 2,
+      "surfaced": 0
+    },
+    "strategyErrors": [
+      {
+        "strategy": "intent-aware",
+        "message": "[openrouter:deepseek/deepseek-v4.1-flash-1017] Empty or missing string content in completion response (finish_reason=length)."
+      }
+    ],
+    "targetPackages": [
+      "library"
+    ]
+  },
+  "completedAt": "2026-12-01T21:57:19.785Z"
+}

@@ -1,0 +1,1088 @@
+{
+  "schemaVersion": "1.1",
+  "provenance": {
+    "toolVersion": "0.1.0",
+    "nodeVersion": "v26.13.1",
+    "platform": "win32-arm64",
+    "config": {
+      "benchmarkCaseId": "hono-bug-01",
+      "maxCandidates": 4,
+      "confirmationRuns": 1,
+      "assessKilledCandidatesForAblation": true
+    },
+    "llm": {
+      "generator": {
+        "provider": "openrouter",
+        "model": "deepseek/deepseek-v4.1-flash-1017"
+      },
+      "judges": [
+        {
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017"
+        }
+      ],
+      "judgeIsGenerator": true
+    },
+    "replay": false
+  },
+  "repoRoot": "<capture-tmp>\\jittest-bench-repos\\hono",
+  "baseSha": "979ebdfd7a62000fabfdd7aafd5e1901a700d2aa",
+  "headSha": "dd30c11ee00db2c4712735de9f31287a92d4b852",
+  "diffContext": {
+    "schemaVersion": "1.0",
+    "repoRoot": "<capture-tmp>\\jittest-bench-repos\\hono",
+    "baseSha": "979ebdfd7a62000fabfdd7aafd5e1901a700d2aa",
+    "headSha": "dd30c11ee00db2c4712735de9f31287a92d4b852",
+    "extractedAt": "2026-12-01T21:44:11.510Z",
+    "changeMetadata": {
+      "commitMessages": [],
+      "prTitle": "refactor: simplify getMimeType in mime.ts",
+      "prBody": "Routine internal readability cleanup with no intended behavioral change."
+    },
+    "owningPackages": [
+      {
+        "name": "hono",
+        "rootDir": "<capture-tmp>\\jittest-bench-repos\\hono",
+        "relativeRootDir": "",
+        "packageManager": "pnpm",
+        "tsconfigPath": "tsconfig.json",
+        "vitestConfigPath": "vitest.config.ts"
+      }
+    ],
+    "changedFiles": [
+      {
+        "path": "src/utils/mime.test.ts",
+        "status": "modified",
+        "category": "test",
+        "hunks": [
+          {
+            "oldStart": 21,
+            "oldCount": 5,
+            "newStart": 20,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "  it('getMimeType returns undefined for an extension that is an inherited property name', () => {",
+              "    expect(getMimeType('hello.constructor')).toBeUndefined()",
+              "    expect(getMimeType('hello.constructor', mime)).toBeUndefined()",
+              "  })",
+              ""
+            ]
+          }
+        ]
+      },
+      {
+        "path": "src/utils/mime.ts",
+        "status": "modified",
+        "category": "source",
+        "hunks": [
+          {
+            "oldStart": 15,
+            "oldCount": 2,
+            "newStart": 15,
+            "newCount": 1,
+            "addedLines": [
+              "  return mimes[match[1].toLowerCase()]"
+            ],
+            "removedLines": [
+              "  const mimeType = mimes[match[1].toLowerCase()]",
+              "  return typeof mimeType === 'string' ? mimeType : undefined"
+            ]
+          }
+        ]
+      }
+    ],
+    "changedSymbols": [
+      {
+        "name": "getMimeType",
+        "qualifiedName": "getMimeType",
+        "kind": "arrow_function",
+        "filePath": "src/utils/mime.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "(filename: string, mimes?: Record<string, string>) => string | undefined",
+        "headSignature": "(filename: string, mimes?: Record<string, string>) => string | undefined",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 6,
+          "end": 17
+        },
+        "headRange": {
+          "start": 6,
+          "end": 16
+        },
+        "baseSourceExcerpt": "getMimeType = (\n  filename: string,\n  mimes: Record<string, string> = baseMimes\n): string | undefined => {\n  const regexp = /\\.([a-zA-Z0-9]+?)$/\n  const match = filename.match(regexp)\n  if (!match) {\n    return\n  }\n  const mimeType = mimes[match[1].toLowerCase()]\n  return typeof mimeType === 'string' ? mimeType : undefined\n}",
+        "eligibleForCatchingTest": true
+      }
+    ],
+    "referencedTypes": [],
+    "relatedTestFiles": [
+      {
+        "filePath": "src/utils/mime.test.ts",
+        "importsTargetModule": true,
+        "excerpt": "import { getExtension, getMimeType } from './mime'\n\nconst mime = {\n  m3u8: 'application/vnd.apple.mpegurl',\n  ts: 'video/mp2t',\n}\n\ndescribe('mime', () => {\n  it('getMimeType', () => {\n    expect(getMimeType('hello.txt')).toBe('text/plain; charset=utf-8')\n    expect(getMimeType('hello.html')).toBe('text/html; charset=utf-8')\n    expect(getMimeType('hello.json')).toBe('application/json')\n    expect(getMimeType('favicon.ico')).toBe('image/x-icon')\n    expect(getMimeType('good.morning.hello.gif')).toBe('image/gif')\n    expect(getMimeType('site.webmanifest')).toBe('application/manifest+json')\n    expect(getMimeType('goodmorninghellogif')).toBeUndefined()\n    expect(getMimeType('indexjs.abcd')).toBeUndefined()\n    expect(getMimeType('IMAGE.JPG')).toBe('image/jpeg')\n  })\n\n  it('getMimeType returns charset parameter for text and XML-based formats', () => {\n    expect(getMimeType('icon.svg')).toBe('image/svg+xml; charset=utf-8')\n    expect(getMimeType('page.xhtml')).toBe('application/xhtml+xml; charset=utf-8')\n    expect(getMimeType('feed.xml')).toBe('application/xml; charset=utf-8')\n    expect(getMimeType('events.ics')).toBe('text/calendar; charset=utf-8')\n    expect(getMimeType('script.mjs')).toBe('text/javascript; charset=utf-8')\n    expect(getMimeType('style.css')).toBe('text/css; charset=utf-8')\n    expect(getMimeType('data.csv')).toBe('text/csv; charset=utf-8')\n  })\n\n  it('getMimeType with custom mime', () => {\n    expect(getMimeType('morning-routine.m3u8', mime)).toBe('application/vnd.apple.mpegurl')\n    expect(getMimeType('morning-routine1.ts', mime)).toBe('video/mp2t')\n    expect(getMimeType('readme.txt', mime)).toBeUndefined()\n  })\n\n  it('getExtension', () => {\n    expect(getExtension('audio/aac')).toBe('aac')\n    expect(getExtension('video/x-msvideo')).toBe('avi')\n    expect(getExtension('image/avif')).toBe('avif')\n    expect(getExtension('text/css')).toBe('css')\n    expect(getExtension('text/html')).toBe('htm')\n    expect(getExtension('image/jpeg')).toBe('jpeg')\n    expect(getExtension('text/javascript')).toBe('js')\n    expect(getExtension('application/json')).toBe('json')\n    expect(getExtension('audio/mpeg')).toBe('mp3')\n    expect(getExtension('video/mp4')).toBe('mp4')\n    expect(getExtension('application/pdf')).toBe('pdf')\n    expect(getExtension('image/png')).toBe('png')\n    expect(getExtension('application/zip')).toBe('zip')\n    expect(getExtension('non/existent')).toBeUndefined()\n  })\n\n  it('getExtension matches MIME types regardless of charset/parameters', () => {\n    expect(getExtension('text/html; charset=utf-8')).toBe('htm')\n    expect(getExtension('text/plain; charset=utf-8')).toBe('txt')\n    expect(getExtension('image/svg+xml; charset=utf-8')).toBe('svg')\n    expect(getExtension('application/xml; charset=utf-8')).toBe('xml')\n    expect(getExtension('application/xhtml+xml; charset=utf-8')).toBe('xhtml')\n    expect(getExtension('text/css; charset=utf-16')).toBe('css')\n    expect(getExtension('image/svg+xml')).toBe('svg')\n    expect(getExtension('application/xml')).toBe('xml')\n  })\n\n  it('getExtension matches MIME types case-insensitively', () => {\n    expect(getExtension('APPLICATION/JSON')).toBe('json')\n    expect(getExtension('Text/HTML; Charset=UTF-8')).toBe('htm')\n    expect(getExtension('IMAGE/PNG')).toBe('png')\n  })\n})\n"
+      },
+      {
+        "filePath": "src/utils/accept.test.ts",
+        "importsTargetModule": false,
+        "excerpt": "import { parseAccept } from './accept'\n\ndescribe('parseAccept Comprehensive Tests', () => {\n  describe('Basic Functionality', () => {\n    test('parses simple accept header', () => {\n      const header = 'text/html,application/json;q=0.9'\n      expect(parseAccept(header)).toEqual([\n        { type: 'text/html', params: {}, q: 1 },\n        { type: 'application/json', params: { q: '0.9' }, q: 0.9 },\n      ])\n    })\n\n    test('handles missing header', () => {\n      expect(parseAccept('')).toEqual([])\n      // eslint-disable-next-line @typescript-eslint/no-explicit-any\n      expect(parseAccept(undefined as any)).toEqual([])\n      // eslint-disable-next-line @typescript-eslint/no-explicit-any\n      expect(parseAccept(null as any)).toEqual([])\n    })\n\n    test('handles whitespace-only header', () => {\n      expect(parseAccept('   ')).toEqual([])\n      expect(parseAccept(' \\t\\n ')).toEqual([])\n    })\n  })\n\n  describe('Quality Values', () => {\n    test('handles extreme q values', () => {\n      const header = 'a;q=999999,b;q=-99999,c;q=Infinity,d;q=-Infinity,e;q=NaN'\n      const result = parseAccept(header)\n      // Each side clamps to the bound it is past, so a negative q sorts below a real one\n      // rather than above it -- `-99999` lands where `-Infinity` already did. Asserted as\n      // pairs because the clamp makes the sequence non-monotonic, which sorts the result.\n      expect(result.map((x) => [x.type, x.q])).toEqual([\n        ['a', 1],\n        ['c', 1],\n        ['b', 0],\n        ['d', 0],\n        ['e', 0],\n      ])\n    })\n\n    test('a negative q does not outrank a valid one', () => {\n      const result = parseAccept('application/json;q=0.9,text/html;q=-1')\n      expect(result.map((x) => [x.type, x.q])).toEqual([\n        ['application/json', 0.9],\n        ['text/html', 0],\n      ])\n      // The sort is by descending q, so the refused type must not come first.\n      expect(result[0].type).toBe('application/json')\n    })\n\n    test('handles malformed q values', () => {\n      const header = 'a;q=,b;q=invalid,c;q=1.2.3,d;q=true,e;q=\"0.5\"'\n      const result = parseAccept(header)\n      expect(result.every((x) => x.q >= 0 && x.q <= 1)).toBe(true)\n    })\n\n    test('preserves original q string in params', () => {\n      const header = 'type;q=invalid'\n      const result = parseAccept(header)\n      expect(result[0].params.q).toBe('invalid')\n      expect(result[0].q).toBe(1) // Normalized q value\n    })\n\n    test('treats the q parameter name as case-insensitive', () => {\n      // RFC 9110 §12.4.2: the \"q\" parameter is case-insensitive.\n      expect(parseAccept('text/html;Q=0.5')).toEqual([\n        { type: 'text/html', params: { Q: '0.5' }, q: 0.5 },\n      ])\n      expect(parseAccept('text/html;Q=0')[0].q).toBe(0)\n    })\n\n    test('sorts by quality when the q parameter is uppercase', () => {\n      const result = parseAccept('text/html;Q=0.5,application/json;q=0.9')\n      expect(result.map((x) => x.type)).toEqual(['application/json', 'text/html'])\n    })\n  })\n\n  describe('Parameter Handling', () => {"
+      },
+      {
+        "filePath": "src/utils/basic-auth.test.ts",
+        "importsTargetModule": false,
+        "excerpt": "import { auth } from './basic-auth'\n\ndescribe('auth', () => {\n  it('auth() - not include Authorization Header', () => {\n    const res = auth(new Request('http://localhost/auth'))\n    expect(res).toBeUndefined()\n  })\n\n  it('auth() - invalid Authorization Header format', () => {\n    const res = auth(\n      new Request('http://localhost/auth', {\n        headers: { Authorization: 'InvalidAuthHeader' },\n      })\n    )\n    expect(res).toBeUndefined()\n  })\n\n  it('auth() - invalid Base64 string in Authorization Header', () => {\n    const res = auth(\n      new Request('http://localhost/auth', {\n        headers: { Authorization: 'Basic InvalidBase64' },\n      })\n    )\n    expect(res).toBeUndefined()\n  })\n\n  it('auth() - valid Authorization Header', () => {\n    const validBase64 = btoa('username:password')\n    const res = auth(\n      new Request('http://localhost/auth', {\n        headers: { Authorization: `Basic ${validBase64}` },\n      })\n    )\n    expect(res).toEqual({ username: 'username', password: 'password' })\n  })\n\n  it('auth() - empty username', () => {\n    const validBase64 = btoa(':password')\n    const res = auth(\n      new Request('http://localhost/auth', {\n        headers: { Authorization: `Basic ${validBase64}` },\n      })\n    )\n    expect(res).toEqual({ username: '', password: 'password' })\n  })\n\n  it('auth() - empty password', () => {\n    const validBase64 = btoa('username:')\n    const res = auth(\n      new Request('http://localhost/auth', {\n        headers: { Authorization: `Basic ${validBase64}` },\n      })\n    )\n    expect(res).toEqual({ username: 'username', password: '' })\n  })\n})\n"
+      },
+      {
+        "filePath": "src/utils/body.test.ts",
+        "importsTargetModule": false,
+        "excerpt": "import { parseBody } from './body'\nimport type { BodyData } from './body'\n\ntype RecursiveRecord<K extends string, T> = {\n  [key in K]: T | RecursiveRecord<K, T>\n}\n\ndescribe('Parse Body Util', () => {\n  const FORM_URL = 'https://localhost/form'\n  const SEARCH_URL = 'https://localhost/search'\n\n  const createRequest = (\n    url: string,\n    method: 'POST',\n    body: BodyInit,\n    headers?: { [key: string]: string }\n  ) => {\n    return new Request(url, {\n      method,\n      body,\n      headers,\n    })\n  }\n\n  const createNestedKey = (depth: number) =>\n    Array(depth + 1)\n      .fill('a')\n      .join('.')\n\n  it('should parse `multipart/form-data`', async () => {\n    const data = new FormData()\n    data.append('message', 'hello')\n\n    const req = createRequest(FORM_URL, 'POST', data)\n\n    expect(await parseBody(req)).toEqual({ message: 'hello' })\n  })\n\n  it('should parse `x-www-form-urlencoded`', async () => {\n    const searchParams = new URLSearchParams()\n    searchParams.append('message', 'hello')\n\n    const req = createRequest(SEARCH_URL, 'POST', searchParams, {\n      'Content-Type': 'application/x-www-form-urlencoded',\n    })\n\n    expect(await parseBody(req)).toEqual({ message: 'hello' })\n  })\n\n  it('should parse mixed-case `x-www-form-urlencoded`', async () => {\n    const searchParams = new URLSearchParams()\n    searchParams.append('message', 'hello')\n\n    const req = createRequest(SEARCH_URL, 'POST', searchParams, {\n      'Content-Type': 'Application/X-WWW-Form-Urlencoded',\n    })\n\n    expect(await parseBody(req)).toEqual({ message: 'hello' })\n  })\n\n  it('should parse mixed-case `multipart/form-data`', async () => {\n    const data = new FormData()\n    data.append('message', 'hello')\n\n    const source = createRequest(FORM_URL, 'POST', data)\n    const contentType = source.headers\n      .get('Content-Type')!\n      .replace('multipart/form-data', 'Multipart/Form-Data')\n    const req = createRequest(FORM_URL, 'POST', await source.arrayBuffer(), {\n      'Content-Type': contentType,\n    })\n\n    expect(await parseBody(req)).toEqual({ message: 'hello' })\n  })\n\n  it('should not parse multiple values in default', async () => {\n    const data = new FormData()\n    data.append('file', 'bbb')\n    data.append('message', 'hello')\n"
+      }
+    ],
+    "lockfileChanged": false
+  },
+  "candidates": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "strategy": "dodgy-diff",
+      "generatedByStrategies": [
+        "dodgy-diff"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "getMimeType ignores non-string custom mime values",
+      "targetSymbol": "getMimeType",
+      "hypothesis": "BASE guarded with `typeof mimeType === 'string' ? mimeType : undefined`, so a custom mimes map containing a non-string value (e.g. a number) yielded undefined. HEAD returns the raw value directly, so it now leaks the non-string value instead of undefined.",
+      "code": "import { describe, it, expect } from 'vitest'\nimport { getMimeType } from '../src/utils/mime.js'\n\ndescribe('getMimeType non-string custom mime values', () => {\n  it('returns undefined when the matched custom mime value is not a string', () => {\n    const custom = { foo: 123 } as unknown as Record<string, string>\n    expect(getMimeType('file.foo', custom)).toBeUndefined()\n  })\n\n  it('returns undefined when the matched custom mime value is an object', () => {\n    const custom = { bar: { nested: true } } as unknown as Record<string, string>\n    expect(getMimeType('file.bar', custom)).toBeUndefined()\n  })\n})",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T21:44:18.201Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "strategy": "dodgy-diff",
+      "generatedByStrategies": [
+        "dodgy-diff"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "getMimeType does not leak inherited Object.prototype members",
+      "targetSymbol": "getMimeType",
+      "hypothesis": "BASE's `typeof mimeType === 'string'` guard rejected inherited non-string properties such as Object.prototype.constructor. HEAD returns `mimes[key]` directly, so a filename like 'file.constructor' now returns the Object constructor function instead of undefined.",
+      "code": "import { describe, it, expect } from 'vitest'\nimport { getMimeType } from '../src/utils/mime.js'\n\ndescribe('getMimeType prototype safety', () => {\n  it('returns undefined for a filename whose extension matches an inherited prototype member', () => {\n    expect(getMimeType('file.constructor')).toBeUndefined()\n  })\n})",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T21:44:18.201Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "strategy": "intent-aware",
+      "generatedByStrategies": [
+        "intent-aware"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "getMimeType returns undefined for non-string mime values",
+      "targetSymbol": "getMimeType",
+      "hypothesis": "BASE guards the lookup with `typeof mimeType === 'string' ? mimeType : undefined`, so a non-string value in the mimes map yields undefined. HEAD returns the raw lookup value, so a non-string entry (e.g. a number) leaks through, changing the return type/behavior.",
+      "code": "import { describe, it, expect } from 'vitest'\nimport { getMimeType } from '../src/utils/mime.js'\n\ndescribe('getMimeType non-string mime values', () => {\n  it('returns undefined when the mapped mime value is not a string', () => {\n    const mimes = { foo: 123 } as unknown as Record<string, string>\n    expect(getMimeType('file.foo', mimes)).toBeUndefined()\n  })\n})",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T21:44:18.473Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "strategy": "intent-aware",
+      "generatedByStrategies": [
+        "intent-aware"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "getMimeType ignores inherited non-string properties",
+      "targetSymbol": "getMimeType",
+      "hypothesis": "BASE's typeof guard filters out non-string values reached via the prototype chain, returning undefined. HEAD returns the inherited value directly, so a non-string inherited property (e.g. from Object.prototype or a custom prototype) is returned instead of undefined.",
+      "code": "import { describe, it, expect } from 'vitest'\nimport { getMimeType } from '../src/utils/mime.js'\n\ndescribe('getMimeType inherited properties', () => {\n  it('returns undefined for inherited non-string properties', () => {\n    const mimes = Object.create({ foo: 42 }) as Record<string, string>\n    expect(getMimeType('file.foo', mimes)).toBeUndefined()\n  })\n})",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T21:44:18.473Z"
+    }
+  ],
+  "receipts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "candidateFilePath": "__ephemeral_catch__/dodgy-diff-01.test.ts",
+      "baseSha": "979ebdfd7a62000fabfdd7aafd5e1901a700d2aa",
+      "headSha": "dd30c11ee00db2c4712735de9f31287a92d4b852",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "979ebdfd7a62000fabfdd7aafd5e1901a700d2aa",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 2368,
+          "numTotalTests": 2,
+          "numPassedTests": 2,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "979ebdfd7a62000fabfdd7aafd5e1901a700d2aa",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 639,
+          "numTotalTests": 2,
+          "numPassedTests": 2,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "dd30c11ee00db2c4712735de9f31287a92d4b852",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 629,
+          "numTotalTests": 2,
+          "numPassedTests": 0,
+          "numFailedTests": 2,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected 123 to be undefined",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "123",
+              "expected": "undefined",
+              "topUserFrame": {
+                "filePath": "<worktree>/__ephemeral_catch__/dodgy-diff-01-r1.test.ts",
+                "line": 7,
+                "column": 45,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected 123 to be undefined\n    at <worktree>/__ephemeral_catch__/dodgy-diff-01-r1.test.ts:7:45\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:1628:35\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:2783:26\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3319:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3314:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3299:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3257:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3876:64"
+            },
+            {
+              "name": "AssertionError",
+              "message": "expected { nested: true } to be undefined",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "{\n  \"nested\": true,\n}",
+              "expected": "undefined",
+              "topUserFrame": {
+                "filePath": "<worktree>/__ephemeral_catch__/dodgy-diff-01-r1.test.ts",
+                "line": 12,
+                "column": 45,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected { nested: true } to be undefined\n    at <worktree>/__ephemeral_catch__/dodgy-diff-01-r1.test.ts:12:45\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:1628:35\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:2783:26\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3319:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3314:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3299:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3257:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3876:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "dd30c11ee00db2c4712735de9f31287a92d4b852",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 636,
+          "numTotalTests": 2,
+          "numPassedTests": 0,
+          "numFailedTests": 2,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected 123 to be undefined",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "123",
+              "expected": "undefined",
+              "topUserFrame": {
+                "filePath": "<worktree>/__ephemeral_catch__/dodgy-diff-01-r2.test.ts",
+                "line": 7,
+                "column": 45,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected 123 to be undefined\n    at <worktree>/__ephemeral_catch__/dodgy-diff-01-r2.test.ts:7:45\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:1628:35\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:2783:26\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3319:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3314:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3299:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3257:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3876:64"
+            },
+            {
+              "name": "AssertionError",
+              "message": "expected { nested: true } to be undefined",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "{\n  \"nested\": true,\n}",
+              "expected": "undefined",
+              "topUserFrame": {
+                "filePath": "<worktree>/__ephemeral_catch__/dodgy-diff-01-r2.test.ts",
+                "line": 12,
+                "column": 45,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected { nested: true } to be undefined\n    at <worktree>/__ephemeral_catch__/dodgy-diff-01-r2.test.ts:12:45\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:1628:35\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:2783:26\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3319:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3314:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3299:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3257:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3876:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "linked-node-modules",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:44:23.472Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "candidateFilePath": "__ephemeral_catch__/dodgy-diff-02.test.ts",
+      "baseSha": "979ebdfd7a62000fabfdd7aafd5e1901a700d2aa",
+      "headSha": "dd30c11ee00db2c4712735de9f31287a92d4b852",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "979ebdfd7a62000fabfdd7aafd5e1901a700d2aa",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 722,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "979ebdfd7a62000fabfdd7aafd5e1901a700d2aa",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 615,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "dd30c11ee00db2c4712735de9f31287a92d4b852",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 619,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected [Function Object] to be undefined",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "[Function Object]",
+              "expected": "undefined",
+              "topUserFrame": {
+                "filePath": "<worktree>/__ephemeral_catch__/dodgy-diff-02-r1.test.ts",
+                "line": 6,
+                "column": 45,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected [Function Object] to be undefined\n    at <worktree>/__ephemeral_catch__/dodgy-diff-02-r1.test.ts:6:45\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:1628:35\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:2783:26\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3319:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3314:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3299:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3257:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3876:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "dd30c11ee00db2c4712735de9f31287a92d4b852",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 605,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected [Function Object] to be undefined",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "[Function Object]",
+              "expected": "undefined",
+              "topUserFrame": {
+                "filePath": "<worktree>/__ephemeral_catch__/dodgy-diff-02-r2.test.ts",
+                "line": 6,
+                "column": 45,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected [Function Object] to be undefined\n    at <worktree>/__ephemeral_catch__/dodgy-diff-02-r2.test.ts:6:45\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:1628:35\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:2783:26\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3319:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3314:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3299:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3257:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3876:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "linked-node-modules",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:44:26.063Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "candidateFilePath": "__ephemeral_catch__/intent-aware-01.test.ts",
+      "baseSha": "979ebdfd7a62000fabfdd7aafd5e1901a700d2aa",
+      "headSha": "dd30c11ee00db2c4712735de9f31287a92d4b852",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "979ebdfd7a62000fabfdd7aafd5e1901a700d2aa",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 701,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "979ebdfd7a62000fabfdd7aafd5e1901a700d2aa",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 714,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "dd30c11ee00db2c4712735de9f31287a92d4b852",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 669,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected 123 to be undefined",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "123",
+              "expected": "undefined",
+              "topUserFrame": {
+                "filePath": "<worktree>/__ephemeral_catch__/intent-aware-01-r1.test.ts",
+                "line": 7,
+                "column": 44,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected 123 to be undefined\n    at <worktree>/__ephemeral_catch__/intent-aware-01-r1.test.ts:7:44\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:1628:35\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:2783:26\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3319:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3314:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3299:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3257:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3876:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "dd30c11ee00db2c4712735de9f31287a92d4b852",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 693,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected 123 to be undefined",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "123",
+              "expected": "undefined",
+              "topUserFrame": {
+                "filePath": "<worktree>/__ephemeral_catch__/intent-aware-01-r2.test.ts",
+                "line": 7,
+                "column": 44,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected 123 to be undefined\n    at <worktree>/__ephemeral_catch__/intent-aware-01-r2.test.ts:7:44\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:1628:35\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:2783:26\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3319:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3314:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3299:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3257:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3876:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "linked-node-modules",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:44:28.866Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "candidateFilePath": "__ephemeral_catch__/intent-aware-02.test.ts",
+      "baseSha": "979ebdfd7a62000fabfdd7aafd5e1901a700d2aa",
+      "headSha": "dd30c11ee00db2c4712735de9f31287a92d4b852",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "979ebdfd7a62000fabfdd7aafd5e1901a700d2aa",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 617,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "979ebdfd7a62000fabfdd7aafd5e1901a700d2aa",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 3832,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "dd30c11ee00db2c4712735de9f31287a92d4b852",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 959,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected 42 to be undefined",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "42",
+              "expected": "undefined",
+              "topUserFrame": {
+                "filePath": "<worktree>/__ephemeral_catch__/intent-aware-02-r1.test.ts",
+                "line": 7,
+                "column": 44,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected 42 to be undefined\n    at <worktree>/__ephemeral_catch__/intent-aware-02-r1.test.ts:7:44\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:1628:35\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:2783:26\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3319:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3314:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3299:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3257:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3876:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "dd30c11ee00db2c4712735de9f31287a92d4b852",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 2901,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected 42 to be undefined",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "42",
+              "expected": "undefined",
+              "topUserFrame": {
+                "filePath": "<worktree>/__ephemeral_catch__/intent-aware-02-r2.test.ts",
+                "line": 7,
+                "column": 44,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected 42 to be undefined\n    at <worktree>/__ephemeral_catch__/intent-aware-02-r2.test.ts:7:44\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:1628:35\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:2783:26\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3319:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3314:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3299:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3257:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3876:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "linked-node-modules",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:44:38.097Z"
+    }
+  ],
+  "rubFakeVerdicts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "action": "DOWNRANK",
+      "priorScore": 0.2,
+      "scoreDelta": -0.3,
+      "summary": "DOWNRANK (prior=0.20, delta=-0.30): RF_DOWNRANK_TYPE_ESCAPE_HATCH, RF_DOWNRANK_WEAK_EXISTENCE_ONLY_ASSERTIONS, RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT.",
+      "findings": [
+        {
+          "ruleId": "RF_DOWNRANK_TYPE_ESCAPE_HATCH",
+          "severity": "DOWNRANK",
+          "weight": -0.2,
+          "message": "Candidate uses 2 TypeScript type-safety escape hatch(es) (as any / as unknown as / @ts-*).",
+          "line": 6,
+          "evidence": "{ foo: 123 } as unknown as Record<string, string>"
+        },
+        {
+          "ruleId": "RF_DOWNRANK_WEAK_EXISTENCE_ONLY_ASSERTIONS",
+          "severity": "DOWNRANK",
+          "weight": -0.2,
+          "message": "All assertions use weak existence/truthiness matchers rather than value or structural contracts.",
+          "line": 7,
+          "evidence": "expect(getMimeType('file.foo', custom)).toBeUndefined()"
+        },
+        {
+          "ruleId": "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+          "severity": "BOOST",
+          "weight": 0.1,
+          "message": "Candidate directly imports unchanged eligible symbol(s): getMimeType.",
+          "evidence": "getMimeType"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 2,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 2,
+        "strongAssertionCount": 0,
+        "weakAssertionCount": 2,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 2,
+        "targetedChangedSymbols": [
+          "getMimeType"
+        ],
+        "matchedChangedFiles": [
+          "src/utils/mime.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "action": "PASS",
+      "priorScore": 0.4,
+      "scoreDelta": -0.1,
+      "summary": "PASS (prior=0.40, delta=-0.10): RF_DOWNRANK_WEAK_EXISTENCE_ONLY_ASSERTIONS, RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT.",
+      "findings": [
+        {
+          "ruleId": "RF_DOWNRANK_WEAK_EXISTENCE_ONLY_ASSERTIONS",
+          "severity": "DOWNRANK",
+          "weight": -0.2,
+          "message": "All assertions use weak existence/truthiness matchers rather than value or structural contracts.",
+          "line": 6,
+          "evidence": "expect(getMimeType('file.constructor')).toBeUndefined()"
+        },
+        {
+          "ruleId": "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+          "severity": "BOOST",
+          "weight": 0.1,
+          "message": "Candidate directly imports unchanged eligible symbol(s): getMimeType.",
+          "evidence": "getMimeType"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 1,
+        "strongAssertionCount": 0,
+        "weakAssertionCount": 1,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "getMimeType"
+        ],
+        "matchedChangedFiles": [
+          "src/utils/mime.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "action": "DOWNRANK",
+      "priorScore": 0.2,
+      "scoreDelta": -0.3,
+      "summary": "DOWNRANK (prior=0.20, delta=-0.30): RF_DOWNRANK_TYPE_ESCAPE_HATCH, RF_DOWNRANK_WEAK_EXISTENCE_ONLY_ASSERTIONS, RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT.",
+      "findings": [
+        {
+          "ruleId": "RF_DOWNRANK_TYPE_ESCAPE_HATCH",
+          "severity": "DOWNRANK",
+          "weight": -0.2,
+          "message": "Candidate uses 1 TypeScript type-safety escape hatch(es) (as any / as unknown as / @ts-*).",
+          "line": 6,
+          "evidence": "{ foo: 123 } as unknown as Record<string, string>"
+        },
+        {
+          "ruleId": "RF_DOWNRANK_WEAK_EXISTENCE_ONLY_ASSERTIONS",
+          "severity": "DOWNRANK",
+          "weight": -0.2,
+          "message": "All assertions use weak existence/truthiness matchers rather than value or structural contracts.",
+          "line": 7,
+          "evidence": "expect(getMimeType('file.foo', mimes)).toBeUndefined()"
+        },
+        {
+          "ruleId": "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+          "severity": "BOOST",
+          "weight": 0.1,
+          "message": "Candidate directly imports unchanged eligible symbol(s): getMimeType.",
+          "evidence": "getMimeType"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 1,
+        "strongAssertionCount": 0,
+        "weakAssertionCount": 1,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 1,
+        "targetedChangedSymbols": [
+          "getMimeType"
+        ],
+        "matchedChangedFiles": [
+          "src/utils/mime.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "action": "PASS",
+      "priorScore": 0.4,
+      "scoreDelta": -0.1,
+      "summary": "PASS (prior=0.40, delta=-0.10): RF_DOWNRANK_WEAK_EXISTENCE_ONLY_ASSERTIONS, RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT.",
+      "findings": [
+        {
+          "ruleId": "RF_DOWNRANK_WEAK_EXISTENCE_ONLY_ASSERTIONS",
+          "severity": "DOWNRANK",
+          "weight": -0.2,
+          "message": "All assertions use weak existence/truthiness matchers rather than value or structural contracts.",
+          "line": 7,
+          "evidence": "expect(getMimeType('file.foo', mimes)).toBeUndefined()"
+        },
+        {
+          "ruleId": "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+          "severity": "BOOST",
+          "weight": 0.1,
+          "message": "Candidate directly imports unchanged eligible symbol(s): getMimeType.",
+          "evidence": "getMimeType"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 1,
+        "strongAssertionCount": 0,
+        "weakAssertionCount": 1,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "getMimeType"
+        ],
+        "matchedChangedFiles": [
+          "src/utils/mime.ts"
+        ]
+      }
+    }
+  ],
+  "assessments": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "decision": "SURFACE_CATCH",
+      "finalScore": 0.79,
+      "meanJudgeProbability": 0.92,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "PASS",
+      "rubFakePriorScore": 0.4,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.92,
+          "severity": "MEDIUM",
+          "rationale": "The diff removes the `typeof mimeType === 'string'` guard and returns `mimes[match[1].toLowerCase()]` directly. BASE therefore returned undefined for inherited prototype keys like `constructor`, while HEAD returns the Object constructor function. The deterministic failure `expected [Function Object] to be undefined` confirms a real behavioral change, contradicting the PR's stated no-behavioral-change intent. The test directly imports the changed symbol and asserts the prior string-or-undefined contract, so it is not merely brittle.",
+          "citedRubFakeRules": [
+            "RF_DOWNRANK_WEAK_EXISTENCE_ONLY_ASSERTIONS",
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 2798
+        }
+      ],
+      "assessedAt": "2026-12-01T21:44:39.702Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "decision": "SURFACE_CATCH",
+      "finalScore": 0.745,
+      "meanJudgeProbability": 0.86,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "PASS",
+      "rubFakePriorScore": 0.4,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.86,
+          "severity": "LOW",
+          "rationale": "The diff removes the explicit `typeof mimeType === 'string' ? mimeType : undefined` guard, so non-string values are now returned directly. The candidate test directly exercises this changed line via `getMimeType('file.foo', Object.create({ foo: 42 }))`: BASE returns undefined, HEAD returns 42, matching the deterministic failure. The PR claims no behavioral change, so this is an unintended semantic regression, though limited to malformed/non-string mimes inputs and therefore low severity. The test is somewhat contrived but not fake; it imports the real changed symbol and asserts the exact changed behavior.",
+          "citedRubFakeRules": [
+            "RF_DOWNRANK_WEAK_EXISTENCE_ONLY_ASSERTIONS",
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 10204
+        }
+      ],
+      "assessedAt": "2026-12-01T21:44:39.702Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "decision": "BORDERLINE_REVIEW",
+      "finalScore": 0.665,
+      "meanJudgeProbability": 0.82,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "DOWNRANK",
+      "rubFakePriorScore": 0.2,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.82,
+          "severity": "LOW",
+          "rationale": "The diff removes the explicit runtime guard `typeof mimeType === 'string' ? mimeType : undefined` and returns the raw lookup value. The candidate test directly exercises this changed branch: BASE returns undefined for a non-string map entry, while HEAD returns 123, matching the deterministic failure `expected 123 to be undefined`. The PR claims no intended behavioral change, so this is a genuine behavioral regression, though limited to malformed/non-string mime map entries and relying on a type escape hatch to construct the input.",
+          "citedRubFakeRules": [
+            "RF_DOWNRANK_TYPE_ESCAPE_HATCH",
+            "RF_DOWNRANK_WEAK_EXISTENCE_ONLY_ASSERTIONS",
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 5192
+        }
+      ],
+      "assessedAt": "2026-12-01T21:44:39.702Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "decision": "BORDERLINE_REVIEW",
+      "finalScore": 0.59,
+      "meanJudgeProbability": 0.72,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "DOWNRANK",
+      "rubFakePriorScore": 0.2,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.72,
+          "severity": "LOW",
+          "rationale": "The diff removes the explicit `typeof mimeType === 'string' ? mimeType : undefined` guard, so HEAD now returns the raw `mimes[...]` value. The deterministic receipts show BASE expected `undefined` but HEAD returns `123` and `{ nested: true }`, proving a real runtime behavior change for malformed/non-string custom mime maps. The PR metadata claims no intended behavioral change, and the removed guard existed precisely to normalize such values. The candidate uses a type escape hatch to inject non-string values, which lowers realism and makes severity low, but it still targets the directly modified symbol and catches the changed defensive behavior.",
+          "citedRubFakeRules": [
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+            "RF_DOWNRANK_TYPE_ESCAPE_HATCH"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 43590
+        }
+      ],
+      "assessedAt": "2026-12-01T21:44:39.702Z"
+    }
+  ],
+  "surfacedCatches": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "decision": "SURFACE_CATCH",
+      "finalScore": 0.79,
+      "meanJudgeProbability": 0.92,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "PASS",
+      "rubFakePriorScore": 0.4,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.92,
+          "severity": "MEDIUM",
+          "rationale": "The diff removes the `typeof mimeType === 'string'` guard and returns `mimes[match[1].toLowerCase()]` directly. BASE therefore returned undefined for inherited prototype keys like `constructor`, while HEAD returns the Object constructor function. The deterministic failure `expected [Function Object] to be undefined` confirms a real behavioral change, contradicting the PR's stated no-behavioral-change intent. The test directly imports the changed symbol and asserts the prior string-or-undefined contract, so it is not merely brittle.",
+          "citedRubFakeRules": [
+            "RF_DOWNRANK_WEAK_EXISTENCE_ONLY_ASSERTIONS",
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 2798
+        }
+      ],
+      "assessedAt": "2026-12-01T21:44:39.702Z"
+    }
+  ],
+  "telemetry": {
+    "totalDurationMs": 82194,
+    "inputTokens": 7806,
+    "outputTokens": 10677,
+    "funnel": {
+      "generated": 4,
+      "repairedOnBase": 0,
+      "verifiedWeakCatches": 4,
+      "survivedRubFake": 4,
+      "assessed": 4,
+      "surfaced": 1
+    },
+    "targetPackages": [
+      ""
+    ]
+  },
+  "completedAt": "2026-12-01T21:45:23.295Z"
+}

@@ -1,0 +1,998 @@
+{
+  "schemaVersion": "1.1",
+  "provenance": {
+    "toolVersion": "0.1.0",
+    "nodeVersion": "v26.13.1",
+    "platform": "win32-arm64",
+    "config": {
+      "benchmarkCaseId": "tanstack-query-clean-02",
+      "maxCandidates": 4,
+      "confirmationRuns": 1,
+      "assessKilledCandidatesForAblation": true
+    },
+    "llm": {
+      "generator": {
+        "provider": "openrouter",
+        "model": "deepseek/deepseek-v4.1-flash-1017"
+      },
+      "judges": [
+        {
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017"
+        }
+      ],
+      "judgeIsGenerator": true
+    },
+    "replay": false
+  },
+  "repoRoot": "<capture-tmp>\\jittest-bench-repos\\tanstack-query",
+  "baseSha": "025773a83a7375078fb5ac46280222fe52c9b212",
+  "headSha": "f4199ab51f4e54044e97bcbd520977728538a649",
+  "diffContext": {
+    "schemaVersion": "1.0",
+    "repoRoot": "<capture-tmp>\\jittest-bench-repos\\tanstack-query",
+    "baseSha": "025773a83a7375078fb5ac46280222fe52c9b212",
+    "headSha": "f4199ab51f4e54044e97bcbd520977728538a649",
+    "extractedAt": "2026-12-01T22:35:29.170Z",
+    "changeMetadata": {
+      "commitMessages": [
+        "feat(vue-query): return a reactive `state` from `useQuery` so `status=== 'success'` narrows `data` without unwrapping refs (#12541)\n\n* feat(vue-query): return a reactive `state` from `useQuery` so `status === 'success'` narrows `data` without unwrapping refs\n\n* fix: do not remove functions from narrowable state\n\n* patch refetch in readonly state\n\n* ci: apply automated fixes\n\n---------\n\nCo-authored-by: autofix-ci[bot] <114827586+autofix-ci[bot]@users.noreply.github.com>"
+      ],
+      "prTitle": "feat(vue-query): return a reactive `state` from `useQuery` so `status=== 'success'` narrows `data` without unwrapping refs (#12541)",
+      "prBody": "Original upstream commit f4199ab5: feat(vue-query): return a reactive `state` from `useQuery` so `status=== 'success'` narrows `data` without unwrapping refs (#12541)"
+    },
+    "owningPackages": [
+      {
+        "name": "@tanstack/vue-query",
+        "rootDir": "<capture-tmp>\\jittest-bench-repos\\tanstack-query\\packages\\vue-query",
+        "relativeRootDir": "packages/vue-query",
+        "packageManager": "pnpm",
+        "tsconfigPath": "packages/vue-query/tsconfig.json",
+        "vitestConfigPath": "packages/vue-query/vite.config.ts"
+      }
+    ],
+    "changedFiles": [
+      {
+        "path": ".changeset/vue-query-use-query-state.md",
+        "status": "added",
+        "category": "other",
+        "hunks": [
+          {
+            "oldStart": 0,
+            "oldCount": 0,
+            "newStart": 1,
+            "newCount": 5,
+            "addedLines": [
+              "---",
+              "'@tanstack/vue-query': patch",
+              "---",
+              "",
+              "feat(vue-query): return a reactive `state` from `useQuery` so `status === 'success'` narrows `data` without unwrapping refs"
+            ],
+            "removedLines": []
+          }
+        ]
+      },
+      {
+        "path": "docs/framework/vue/typescript.md",
+        "status": "modified",
+        "category": "other",
+        "hunks": [
+          {
+            "oldStart": 54,
+            "oldCount": 0,
+            "newStart": 55,
+            "newCount": 16,
+            "addedLines": [
+              "```tsx",
+              "const { state } = useQuery({",
+              "  queryKey: ['test'],",
+              "  queryFn: () => Promise.resolve(5),",
+              "})",
+              "",
+              "if (state.status === 'success') {",
+              "  state.data",
+              "  // ^? const data: number",
+              "}",
+              "```",
+              "",
+              "`state` is one readonly reactive object. `data`, `error`, `status`, `isPending`, and the other result fields are plain values, so you read `state.data` rather than `state.data.value`. Because those fields live on one discriminated union, `status === 'success'` (or `isSuccess`) makes `data` defined, and `status === 'pending'` (or `isPending`) makes `data` `undefined` and `error` `null`.",
+              "",
+              "Destructuring `useQuery()` directly gives you independent refs, and TypeScript cannot carry a narrowing from one ref to another — `if (isSuccess.value)` leaves `data.value` as `Group[] | undefined`. Wrapping the whole return in `reactive()` flattens those refs back into the same union:",
+              ""
+            ],
+            "removedLines": []
+          },
+          {
+            "oldStart": 69,
+            "oldCount": 8,
+            "newStart": 85,
+            "newCount": 1,
+            "addedLines": [
+              "You can also narrow the value ref itself:"
+            ],
+            "removedLines": [
+              "[typescript playground](https://www.typescriptlang.org/play?#code/JYWwDg9gTgLgBAbzgVwM4FMCKz1QJ5wC+cAZlBCHAOQACMAhgHaoMDGA1gPQBuOAtAEcc+KgFgAUKEixEcKOnqsYwbuiKlylKr3RUA3BImsIzeEgAm9BgBo4wVAGVkrVulSp1AXjkKlK9AAUaFjCeAEA2lQwbjBUALq2AQCUcJ4AfHAACpr26AB08qgQADaqAQCsSVWGkiRwAfZOLm6oKQgScJ1wlgwSnJydAHoA-BKEEkA)",
+              "",
+              "The `reactive()` wrapper is what makes this work: it flattens the result into",
+              "plain values, so `isSuccess` and `data` stay part of the same discriminated",
+              "union. Destructuring `useQuery()` directly gives you independent refs, and",
+              "TypeScript cannot carry a narrowing from one ref to another — `if (isSuccess.value)`",
+              "leaves `data.value` as `Group[] | undefined`. Without `reactive()`, narrow the",
+              "value ref itself:"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "packages/vue-query/src/__tests__/useQuery.test-d.ts",
+        "status": "modified",
+        "category": "test",
+        "hunks": [
+          {
+            "oldStart": 239,
+            "oldCount": 0,
+            "newStart": 240,
+            "newCount": 113,
+            "addedLines": [
+              "  describe('state', () => {",
+              "    it('should read data and isPending without unwrapping refs', () => {",
+              "      const key = createKey()",
+              "",
+              "      const { state } = useQuery({",
+              "        queryKey: key,",
+              "        queryFn: () => sleep(0).then(() => 'Some data'),",
+              "      })",
+              "",
+              "      expectTypeOf(state.status).toEqualTypeOf<",
+              "        'pending' | 'error' | 'success'",
+              "      >()",
+              "      expectTypeOf(state.isPending).toEqualTypeOf<boolean>()",
+              "      expectTypeOf(state.data).toEqualTypeOf<string | undefined>()",
+              "      expectTypeOf(state.refetch).toBeFunction()",
+              "    })",
+              "",
+              "    it('should narrow data to TData when status is success', () => {",
+              "      const key = createKey()",
+              "",
+              "      const { state } = useQuery({",
+              "        queryKey: key,",
+              "        queryFn: () => sleep(0).then(() => 'Some data'),",
+              "      })",
+              "",
+              "      if (state.status === 'success') {",
+              "        expectTypeOf(state.data).toEqualTypeOf<string>()",
+              "        expectTypeOf(state.error).toEqualTypeOf<null>()",
+              "        expectTypeOf(state.isPending).toEqualTypeOf<false>()",
+              "        expectTypeOf(state.isSuccess).toEqualTypeOf<true>()",
+              "      }",
+              "    })",
+              "",
+              "    it('should narrow data to TData when isSuccess is true', () => {",
+              "      const key = createKey()",
+              "",
+              "      const { state } = useQuery({",
+              "        queryKey: key,",
+              "        queryFn: () => sleep(0).then(() => 'Some data'),",
+              "      })",
+              "",
+              "      if (state.isSuccess) {",
+              "        expectTypeOf(state.data).toEqualTypeOf<string>()",
+              "        expectTypeOf(state.error).toEqualTypeOf<null>()",
+              "      }",
+              "    })",
+              "",
+              "    it('should narrow data to undefined when status is pending', () => {",
+              "      const key = createKey()",
+              "",
+              "      const { state } = useQuery({",
+              "        queryKey: key,",
+              "        queryFn: () => sleep(0).then(() => 'Some data'),",
+              "      })",
+              "",
+              "      if (state.status === 'pending') {",
+              "        expectTypeOf(state.data).toEqualTypeOf<undefined>()",
+              "        expectTypeOf(state.error).toEqualTypeOf<null>()",
+              "        expectTypeOf(state.isPending).toEqualTypeOf<true>()",
+              "      }",
+              "",
+              "      if (state.isPending) {",
+              "        expectTypeOf(state.data).toEqualTypeOf<undefined>()",
+              "      }",
+              "    })",
+              "",
+              "    it('should narrow error when status is error and keep data possibly undefined', () => {",
+              "      const key = createKey()",
+              "",
+              "      const { state } = useQuery({",
+              "        queryKey: key,",
+              "        queryFn: () => sleep(0).then(() => 'Some data'),",
+              "      })",
+              "",
+              "      if (state.status === 'error') {",
+              "        expectTypeOf(state.error).toEqualTypeOf<Error>()",
+              "        expectTypeOf(state.data).toEqualTypeOf<string | undefined>()",
+              "        expectTypeOf(state.isPending).toEqualTypeOf<false>()",
+              "      }",
+              "    })",
+              "",
+              "    it('should keep data defined on state when initialData is provided', () => {",
+              "      const key = createKey()",
+              "",
+              "      const { state } = useQuery({",
+              "        queryKey: key,",
+              "        queryFn: () => ({ wow: true }),",
+              "        initialData: { wow: true },",
+              "      })",
+              "",
+              "      expectTypeOf(state.data).toEqualTypeOf<{ wow: boolean }>()",
+              "",
+              "      if (state.status === 'success') {",
+              "        expectTypeOf(state.data).toEqualTypeOf<{ wow: boolean }>()",
+              "      }",
+              "    })",
+              "",
+              "    it('should keep a function returned by select as data', () => {",
+              "      const key = createKey()",
+              "",
+              "      const { state } = useQuery({",
+              "        queryKey: key,",
+              "        queryFn: () => 'fetched',",
+              "        initialData: 'initial',",
+              "        select: (value: string) => () => value,",
+              "      })",
+              "",
+              "      if (state.status === 'success') {",
+              "        expectTypeOf(state.data).toEqualTypeOf<() => string>()",
+              "      }",
+              "    })",
+              "  })",
+              ""
+            ],
+            "removedLines": []
+          }
+        ]
+      },
+      {
+        "path": "packages/vue-query/src/__tests__/useQuery.test.ts",
+        "status": "modified",
+        "category": "test",
+        "hunks": [
+          {
+            "oldStart": 5,
+            "oldCount": 0,
+            "newStart": 6,
+            "newCount": 1,
+            "addedLines": [
+              "  isRef,"
+            ],
+            "removedLines": []
+          },
+          {
+            "oldStart": 106,
+            "oldCount": 0,
+            "newStart": 108,
+            "newCount": 55,
+            "addedLines": [
+              "  it('should expose data, status, and isPending on state without ref unwrapping', async () => {",
+              "    const key = createKey()",
+              "    const query = useQuery({",
+              "      queryKey: key,",
+              "      queryFn: () => sleep(10).then(() => 'Some data'),",
+              "    })",
+              "",
+              "    expect(isRef(query.state)).toBe(false)",
+              "    expect(isReadonly(query.state)).toBe(true)",
+              "    expect(query.state.status).toBe('pending')",
+              "    expect(query.state.isPending).toBe(true)",
+              "    expect(query.state.data).toBeUndefined()",
+              "    expect(query.state.error).toBeNull()",
+              "",
+              "    const status = computed(() => query.state.status)",
+              "    const data = computed(() => query.state.data)",
+              "",
+              "    await vi.advanceTimersByTimeAsync(10)",
+              "",
+              "    expect(query.state.status).toBe('success')",
+              "    expect(query.state.isPending).toBe(false)",
+              "    expect(query.state.isSuccess).toBe(true)",
+              "    expect(query.state.data).toBe('Some data')",
+              "    expect(query.state.error).toBeNull()",
+              "    expect(query.data.value).toBe(query.state.data)",
+              "    expect(query.status.value).toBe(query.state.status)",
+              "    expect(status.value).toBe('success')",
+              "    expect(data.value).toBe('Some data')",
+              "    expect(query.state.refetch).toBeTypeOf('function')",
+              "",
+              "    const refetchResult = query.refetch()",
+              "    await vi.advanceTimersByTimeAsync(10)",
+              "    await refetchResult",
+              "    expect(query.state.data).toBe('Some data')",
+              "    expect(query.state.status).toBe('success')",
+              "  })",
+              "",
+              "  it('should keep function-valued data on state when select returns a function', async () => {",
+              "    const key = createKey()",
+              "    const { state } = useQuery({",
+              "      queryKey: key,",
+              "      queryFn: () => sleep(10).then(() => 'fetched'),",
+              "      initialData: 'initial',",
+              "      select: (value: string) => () => value,",
+              "    })",
+              "",
+              "    expect(state.status).toBe('success')",
+              "    expect(state.data()).toBe('initial')",
+              "",
+              "    await vi.advanceTimersByTimeAsync(10)",
+              "",
+              "    expect(state.status).toBe('success')",
+              "    expect(state.data()).toBe('fetched')",
+              "  })",
+              ""
+            ],
+            "removedLines": []
+          },
+          {
+            "oldStart": 336,
+            "oldCount": 0,
+            "newStart": 393,
+            "newCount": 10,
+            "addedLines": [
+              "",
+              "    keyRef.value = 'key13'",
+              "    await query.state.refetch()",
+              "    expect(queryFn).toHaveBeenCalledTimes(3)",
+              "    expect(queryFn).toHaveBeenNthCalledWith(",
+              "      3,",
+              "      expect.objectContaining({",
+              "        queryKey: [...key, 'key13'],",
+              "      }),",
+              "    )"
+            ],
+            "removedLines": []
+          }
+        ]
+      },
+      {
+        "path": "packages/vue-query/src/useBaseQuery.ts",
+        "status": "modified",
+        "category": "source",
+        "hunks": [
+          {
+            "oldStart": 26,
+            "oldCount": 0,
+            "newStart": 27,
+            "newCount": 8,
+            "addedLines": [
+              "/**",
+              " * Readonly view of a union that stays a union. A single `Readonly<Union>` collapses the members, which",
+              " * drops the `status` / `isSuccess` / `isPending` discriminants.",
+              " */",
+              "type ReadonlyQueryState<T> = T extends any",
+              "  ? { readonly [K in keyof T]: T[K] }",
+              "  : never",
+              ""
+            ],
+            "removedLines": []
+          },
+          {
+            "oldStart": 29,
+            "oldCount": 1,
+            "newStart": 37,
+            "newCount": 1,
+            "addedLines": [
+              " * the `refetch`, `fetchNextPage`, and `fetchPreviousPage` functions, plus `suspense` and `state`."
+            ],
+            "removedLines": [
+              " * the `refetch`, `fetchNextPage`, and `fetchPreviousPage` functions, plus `suspense`."
+            ]
+          },
+          {
+            "oldStart": 51,
+            "oldCount": 0,
+            "newStart": 60,
+            "newCount": 31,
+            "addedLines": [
+              "  /**",
+              "   * The query result as one readonly reactive object. `data`, `error`, `status`, `isPending`, and the other",
+              "   * fields are plain values — read `state.data`, not `state.data.value`.",
+              "   *",
+              "   * The object is a discriminated union, so a check on `status`, `isSuccess`, `isPending`, or `isError`",
+              "   * narrows the other fields. When `status` is `'success'` (or `isSuccess` is `true`), `data` is `TData`.",
+              "   * When `status` is `'pending'` (or `isPending` is `true`), `data` is `undefined` and `error` is `null`.",
+              "   * @example",
+              "   * ```vue",
+              "   * <script setup lang=\"ts\">",
+              "   * import { useQuery } from '@tanstack/vue-query'",
+              "   *",
+              "   * const { state } = useQuery({",
+              "   *   queryKey: ['post'],",
+              "   *   queryFn: fetchPost,",
+              "   * })",
+              "   *",
+              "   * if (state.status === 'success') {",
+              "   *   // `state.data` is `Post`, not `Post | undefined`",
+              "   *   console.log(state.data.title)",
+              "   * }",
+              "   * </script>",
+              "   *",
+              "   * <template>",
+              "   *   <span v-if=\"state.status === 'pending'\">Loading...</span>",
+              "   *   <span v-else-if=\"state.status === 'error'\">Error: {{ state.error.message }}</span>",
+              "   *   <h1 v-else>{{ state.data.title }}</h1>",
+              "   * </template>",
+              "   * ```",
+              "   */",
+              "  state: ReadonlyQueryState<TResult>"
+            ],
+            "removedLines": []
+          },
+          {
+            "oldStart": 144,
+            "oldCount": 0,
+            "newStart": 184,
+            "newCount": 5,
+            "addedLines": [
+              "  // Replaced below with the wrapper. Declared here so the subscriber can put it",
+              "  // back after `updateState` copies the observer's own `refetch` onto `state`.",
+              "  let refetch: (typeof state)['refetch'] = (...args) =>",
+              "    observer.refetch(...args)",
+              ""
+            ],
+            "removedLines": []
+          },
+          {
+            "oldStart": 152,
+            "oldCount": 0,
+            "newStart": 197,
+            "newCount": 1,
+            "addedLines": [
+              "            state.refetch = refetch"
+            ],
+            "removedLines": []
+          },
+          {
+            "oldStart": 162,
+            "oldCount": 0,
+            "newStart": 208,
+            "newCount": 1,
+            "addedLines": [
+              "    state.refetch = refetch"
+            ],
+            "removedLines": []
+          },
+          {
+            "oldStart": 171,
+            "oldCount": 2,
+            "newStart": 217,
+            "newCount": 3,
+            "addedLines": [
+              "  // fix #5910. Call `observer.refetch`: `state.refetch` is this wrapper, so",
+              "  // calling it would recurse.",
+              "  refetch = (...args) => {"
+            ],
+            "removedLines": [
+              "  // fix #5910",
+              "  const refetch = (...args: Parameters<(typeof state)['refetch']>) => {"
+            ]
+          },
+          {
+            "oldStart": 174,
+            "oldCount": 1,
+            "newStart": 221,
+            "newCount": 1,
+            "addedLines": [
+              "    return observer.refetch(...args)"
+            ],
+            "removedLines": [
+              "    return state.refetch(...args)"
+            ]
+          },
+          {
+            "oldStart": 175,
+            "oldCount": 0,
+            "newStart": 223,
+            "newCount": 1,
+            "addedLines": [
+              "  state.refetch = refetch"
+            ],
+            "removedLines": []
+          },
+          {
+            "oldStart": 256,
+            "oldCount": 0,
+            "newStart": 305,
+            "newCount": 1,
+            "addedLines": [
+              "  object.state = readonlyState"
+            ],
+            "removedLines": []
+          }
+        ]
+      },
+      {
+        "path": "packages/vue-query/src/useQuery.ts",
+        "status": "modified",
+        "category": "source",
+        "hunks": [
+          {
+            "oldStart": 93,
+            "oldCount": 1,
+            "newStart": 93,
+            "newCount": 3,
+            "addedLines": [
+              " * the last fetch attempt failed, or `success` if the query has data to display. `state` is that result as one",
+              " * reactive object — `state.data`, `state.isPending`, and the rest are plain values, and `state.status === 'success'`",
+              " * narrows `state.data` to `TData`."
+            ],
+            "removedLines": [
+              " * the last fetch attempt failed, or `success` if the query has data to display."
+            ]
+          },
+          {
+            "oldStart": 211,
+            "oldCount": 0,
+            "newStart": 214,
+            "newCount": 19,
+            "addedLines": [
+              " * @example",
+              " * `state` keeps `data`, `error`, `status`, and `isPending` on one reactive object, so a `status` check",
+              " * narrows `data` and you never read `.value`:",
+              " * ```vue",
+              " * <script setup lang=\"ts\">",
+              " * import { useQuery } from '@tanstack/vue-query'",
+              " *",
+              " * const { state } = useQuery({",
+              " *   queryKey: ['post'],",
+              " *   queryFn: fetchPost,",
+              " * })",
+              " * </script>",
+              " *",
+              " * <template>",
+              " *   <span v-if=\"state.status === 'pending'\">Loading...</span>",
+              " *   <span v-else-if=\"state.status === 'error'\">Error: {{ state.error.message }}</span>",
+              " *   <h1 v-else>{{ state.data.title }}</h1>",
+              " * </template>",
+              " * ```"
+            ],
+            "removedLines": []
+          }
+        ]
+      }
+    ],
+    "changedSymbols": [
+      {
+        "name": "useBaseQuery",
+        "qualifiedName": "useBaseQuery",
+        "kind": "function",
+        "filePath": "packages/vue-query/src/useBaseQuery.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "<TQueryFnData, TError, TData, TQueryData, TQueryKey extends QueryKey, TPageParam>(Observer: typeof QueryObserver, options: MaybeRefOrGetter<UseQueryOptionsGeneric<TQueryFnData, TError, TData, TQueryData, TQueryKey, TPageParam>>, queryClient?: QueryClient) => UseBaseQueryReturnType<TData, TError>",
+        "headSignature": "<TQueryFnData, TError, TData, TQueryData, TQueryKey extends QueryKey, TPageParam>(Observer: typeof QueryObserver, options: MaybeRefOrGetter<UseQueryOptionsGeneric<TQueryFnData, TError, TData, TQueryData, TQueryKey, TPageParam>>, queryClient?: QueryClient) => UseBaseQueryReturnType<TData, TError>",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 73,
+          "end": 259
+        },
+        "headRange": {
+          "start": 112,
+          "end": 308
+        },
+        "baseSourceExcerpt": "export function useBaseQuery<\n  TQueryFnData,\n  TError,\n  TData,\n  TQueryData,\n  TQueryKey extends QueryKey,\n  TPageParam,\n>(\n  Observer: typeof QueryObserver,\n  options: MaybeRefOrGetter<\n    UseQueryOptionsGeneric<\n      TQueryFnData,\n      TError,\n      TData,\n      TQueryData,\n      TQueryKey,\n      TPageParam\n    >\n  >,\n  queryClient?: QueryClient,\n): UseBaseQueryReturnType<TData, TError> {\n  if (process.env.NODE_ENV === 'development') {\n    if (!getCurrentScope()) {\n      console.warn(\n        'vue-query composable like \"useQuery()\" should only be used inside a \"setup()\" function or a running effect scope. They might otherwise lead to memory leaks.',\n      )\n    }\n  }\n\n  const client = queryClient || useQueryClient()\n\n  const defaultedOptions = computed(() => {\n    let resolvedOptions = options\n    if (typeof resolvedOptions === 'function') {\n      resolvedOptions = resolvedOptions()\n    }\n    const clonedOptions = cloneDeepUnref(resolvedOptions as any)\n\n    // A zero-arg function is a Vue getter and must run here so its refs are tracked.\n    // `(query) => boolean` is query-core's callback and is left for core to call.\n    if (\n      typeof clonedOptions.enabled === 'function' &&\n      clonedOptions.enabled.length === 0\n    ) {\n      clonedOptions.enabled = clonedOptions.enabled()\n    }\n\n    const defaulted: DefaultedQueryObserverOptions<\n      TQueryFnData,\n      TError,\n      TData,\n      TQueryData,\n      TQueryKey\n    > = client.defaultQueryOptions(clonedOptions)\n\n    defaulted._optimisticResults = client.isRestoring?.value\n      ? 'isRestoring'\n      : 'optimistic'\n\n    return defaulted\n  })\n\n  const observer = new Observer(client, defaultedOptions.value)\n  // @ts-expect-error\n  const state = defaultedOptions.value.shallow\n    ? shallowReactive(observer.getCurrentResult())\n    : reactive(observer.getCurrentResult())\n\n  let unsubscribe = () => {\n    // noop\n  }\n\n  if (client.isRestoring) {\n    watch(\n      client.isRestoring,\n      (isRestoring) => {\n        if (!isRestoring) {\n          unsubscribe()\n          unsubscribe = observer.subscribe((result) => {\n            updateState(state, result)\n          })\n        }\n      },\n      { immediate: true },\n    )\n  }\n\n  const updater = () => {\n    observer.setOptions(defaultedOptions.value)\n    updateState(state, observer.getCurrentResult())\n  }\n\n  watch(defaultedOptions, updater)\n\n  onScopeDispose(() => {\n    unsubscribe()\n  })\n\n  // fix #5910\n  const refetch = (...args: Parameters<(typeof state)['refetch']>) => {\n    updater()\n    return state.refetch(...args)\n  }\n\n  const suspense = () => {\n    return new Promise<QueryObserverResult<TData, TError>>(\n      (resolve, reject) => {\n        let stopWatch = () => {\n          // noop\n        }\n        const run = () => {\n          // Apply the latest options before resolving `enabled`, so a query callback sees the current query.\n          // fix #6133\n          observer.setOptions(defaultedOptions.value)\n          const { enabled } = defaultedOptions.value\n          if (\n            (typeof enabled === 'function'\n              ? enabled(observer.getCurrentQuery())\n              : enabled) !== false\n          ) {\n            const optimisticResult = observer.getOptimisticResult(\n              defaultedOptions.value,\n            )\n            if (optimisticResult.isStale) {\n              stopWatch()\n              observer\n                .fetchOptimistic(defaultedOptions.value)\n                .then(resolve, (error: TError) => {\n      \n// ...truncated",
+        "eligibleForCatchingTest": true
+      }
+    ],
+    "referencedTypes": [
+      {
+        "name": "QueryKey",
+        "filePath": "packages/query-core/src/types.ts",
+        "declarationText": "export type QueryKey = Register extends {\n  queryKey: infer TQueryKey\n}\n  ? TQueryKey extends ReadonlyArray<unknown>\n    ? TQueryKey\n    : TQueryKey extends Array<unknown>\n      ? TQueryKey\n      : ReadonlyArray<unknown>\n  : ReadonlyArray<unknown>"
+      },
+      {
+        "name": "MaybeRefOrGetter",
+        "filePath": "packages/vue-query/src/types.ts",
+        "declarationText": "export type MaybeRefOrGetter<T> = MaybeRef<T> | (() => T)"
+      },
+      {
+        "name": "UseQueryOptionsGeneric",
+        "filePath": "packages/vue-query/src/useBaseQuery.ts",
+        "declarationText": "type UseQueryOptionsGeneric<\n  TQueryFnData,\n  TError,\n  TData,\n  TQueryData,\n  TQueryKey extends QueryKey = QueryKey,\n  TPageParam = unknown,\n> =\n  | UseQueryOptions<TQueryFnData, TError, TData, TQueryData, TQueryKey>\n  | UseInfiniteQueryOptions<TQueryFnData, TError, TData, TQueryKey, TPageParam>"
+      },
+      {
+        "name": "UseBaseQueryReturnType",
+        "filePath": "packages/vue-query/src/useBaseQuery.ts",
+        "declarationText": "export type UseBaseQueryReturnType<\n  TData,\n  TError,\n  TResult = QueryObserverResult<TData, TError>,\n> = {\n  [K in keyof TResult]: K extends\n    | 'fetchNextPage'\n    | 'fetchPreviousPage'\n    | 'refetch'\n    ? TResult[K]\n    : Ref<Readonly<TResult>[K]>\n} & {\n  /**\n   * Returns a promise for use with Vue's `Suspense` or `onServerPrefetch`. It fetches the query if it has no\n   * data or its data is stale and resolves with the result once that fetch resolves (usually when the query\n   * function finishes, but earlier after the first chunk of a streamed query or when data is set during the\n   * fetch), or resolves immediately if the data is fresh. While the query is disabled, it waits until the query\n   * is enabled. If the fetch fails, it resolves with the error result, unless `throwOnError` is (or returns)\n   * `true`, in which case it rejects.\n   */\n  suspense: () => Promise<TResult>\n  /**\n   * The query result as one readonly reactive object. `data`, `error`, `status`, `isPending`, and the other\n   * fields are plain values — read `state.data`, not `state.data.value`.\n   *\n   * The object is a discriminated union, so a check on `status`, `isSuccess`, `isPending`, or `isError`\n  \n// ...truncated"
+      },
+      {
+        "name": "DefaultedQueryObserverOptions",
+        "filePath": "packages/query-core/src/types.ts",
+        "declarationText": "export type DefaultedQueryObserverOptions<\n  TQueryFnData = unknown,\n  TError = DefaultError,\n  TData = TQueryFnData,\n  TQueryData = TQueryFnData,\n  TQueryKey extends QueryKey = QueryKey,\n> = WithRequired<\n  QueryObserverOptions<TQueryFnData, TError, TData, TQueryData, TQueryKey>,\n  'throwOnError' | 'refetchOnReconnect' | 'queryHash'\n>"
+      },
+      {
+        "name": "QueryObserverResult",
+        "filePath": "packages/query-core/src/types.ts",
+        "declarationText": "export type QueryObserverResult<TData = unknown, TError = DefaultError> =\n  | DefinedQueryObserverResult<TData, TError>\n  | QueryObserverLoadingErrorResult<TData, TError>\n  | QueryObserverLoadingResult<TData, TError>\n  | QueryObserverPendingResult<TData, TError>\n  | QueryObserverPlaceholderResult<TData, TError>"
+      }
+    ],
+    "relatedTestFiles": [
+      {
+        "filePath": "packages/vue-query/src/__tests__/useQuery.test.ts",
+        "importsTargetModule": true,
+        "excerpt": "import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'\nimport {\n  computed,\n  isReactive,\n  isReadonly,\n  isRef,\n  isVue3,\n  onScopeDispose,\n  reactive,\n  ref,\n} from 'vue-demi'\nimport {\n  QueryObserver,\n  experimental_streamedQuery,\n  noop,\n  skipToken,\n} from '@tanstack/query-core'\nimport { createKey, sleep } from '@tanstack/query-test-utils'\nimport { keepPreviousData } from '..'\nimport { useQuery } from '../useQuery'\nimport { useBaseQuery } from '../useBaseQuery'\nimport { useQueryClient } from '../useQueryClient'\nimport type { Query, QueryObserverResult } from '@tanstack/query-core'\n\nvi.mock(import('../useQueryClient'))\nvi.mock(import('../useBaseQuery'))\n\ndescribe('useQuery', () => {\n  beforeEach(() => {\n    vi.useFakeTimers()\n  })\n\n  afterEach(() => {\n    vi.useRealTimers()\n  })\n\n  it('should properly execute query', () => {\n    const key = createKey()\n    const queryFn = () => sleep(0).then(() => 'Some data')\n\n    useQuery({\n      queryKey: key,\n      queryFn,\n      staleTime: 1000,\n    })\n\n    expect(useBaseQuery).toHaveBeenCalledWith(\n      QueryObserver,\n      {\n        queryKey: key,\n        queryFn,\n        staleTime: 1000,\n      },\n      undefined,\n    )\n  })\n\n  it('should work with options getter', async () => {\n    const key = createKey()\n    const query = useQuery(() => ({\n      queryKey: key,\n      queryFn: () => sleep(0).then(() => 'result01'),\n    }))\n\n    await vi.advanceTimersByTimeAsync(0)\n    expect(query).toMatchObject({\n      status: { value: 'success' },\n      data: { value: 'result01' },\n      isPending: { value: false },\n      isFetching: { value: false },\n      isFetched: { value: true },\n      isSuccess: { value: true },\n    })\n  })\n\n  it('should work with options getter and be reactive', async () => {\n    const key = createKey()\n    const keyRef = ref('key011')\n    const resultRef = ref('result02')\n    const query = useQuery(() => ({"
+      },
+      {
+        "filePath": "packages/preact-query/src/__tests__/useQuery.test.tsx",
+        "importsTargetModule": false,
+        "excerpt": "import {\n  createKey,\n  mockVisibilityState,\n  sleep,\n} from '@tanstack/query-test-utils'\nimport { act, fireEvent, render } from '@testing-library/preact'\nimport {\n  useCallback,\n  useEffect,\n  useMemo,\n  useReducer,\n  useRef,\n  useState,\n} from 'preact/hooks'\nimport { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'\n\nimport {\n  IsRestoringProvider,\n  QueryCache,\n  QueryClient,\n  dehydrate,\n  hydrate,\n  keepPreviousData,\n  noop,\n  skipToken,\n  useQuery,\n} from '..'\nimport { ErrorBoundary } from './ErrorBoundary'\nimport {\n  Blink,\n  mockOnlineManagerIsOnline,\n  renderWithClient,\n  setActTimeout,\n} from './utils'\nimport type { DefinedUseQueryResult, QueryFunction, UseQueryResult } from '..'\nimport type { Mock } from 'vitest'\n\ndescribe('useQuery', () => {\n  let queryCache: QueryCache\n  let queryClient: QueryClient\n\n  beforeEach(() => {\n    queryCache = new QueryCache()\n    queryClient = new QueryClient({\n      queryCache,\n    })\n    vi.useFakeTimers()\n  })\n\n  afterEach(() => {\n    queryClient.clear()\n    vi.useRealTimers()\n  })\n\n  // See https://github.com/tannerlinsley/react-query/issues/105\n  it('should allow to set default data value', async () => {\n    const key = createKey()\n\n    function Page() {\n      const { data = 'default' } = useQuery({\n        queryKey: key,\n        queryFn: () => sleep(10).then(() => 'test'),\n      })\n\n      return (\n        <div>\n          <h1>{data}</h1>\n        </div>\n      )\n    }\n\n    const rendered = renderWithClient(queryClient, <Page />)\n\n    expect(rendered.getByText('default')).toBeInTheDocument()\n    await vi.advanceTimersByTimeAsync(11)\n    expect(rendered.getByText('test')).toBeInTheDocument()\n  })\n\n  it('should return the correct states for a successful query', async () => {\n    const key = createKey()"
+      },
+      {
+        "filePath": "packages/react-query/src/__tests__/useQuery.test.tsx",
+        "importsTargetModule": false,
+        "excerpt": "import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'\nimport { act, fireEvent, render, renderHook } from '@testing-library/react'\nimport * as React from 'react'\nimport { ErrorBoundary } from 'react-error-boundary'\nimport {\n  createKey,\n  mockVisibilityState,\n  sleep,\n} from '@tanstack/query-test-utils'\nimport {\n  IsRestoringProvider,\n  QueryCache,\n  QueryClient,\n  dehydrate,\n  focusManager,\n  hydrate,\n  keepPreviousData,\n  noop,\n  skipToken,\n  useQuery,\n} from '..'\nimport {\n  Blink,\n  mockOnlineManagerIsOnline,\n  renderWithClient,\n  setActTimeout,\n} from './utils'\nimport type {\n  DefinedUseQueryResult,\n  Query,\n  QueryFunction,\n  UseQueryResult,\n} from '..'\nimport type { Mock } from 'vitest'\n\ndescribe('useQuery', () => {\n  let queryCache: QueryCache\n  let queryClient: QueryClient\n\n  beforeEach(() => {\n    queryCache = new QueryCache()\n    queryClient = new QueryClient({\n      queryCache,\n    })\n    vi.useFakeTimers()\n  })\n\n  afterEach(() => {\n    queryClient.clear()\n    vi.useRealTimers()\n  })\n\n  it.each([false, true])(\n    'should stay idle after a cancelled retry delay (StrictMode: %s)',\n    async (strict) => {\n      const key = createKey()\n      const view = renderHook(\n        () =>\n          useQuery(\n            {\n              queryKey: key,\n              queryFn: () => Promise.reject(new Error('synthetic failure')),\n              retry: 1,\n              retryDelay: 100,\n            },\n            queryClient,\n          ),\n        { wrapper: strict ? React.StrictMode : undefined },\n      )\n      try {\n        await act(() => vi.advanceTimersByTimeAsync(0))\n        await act(() => queryClient.cancelQueries({ queryKey: key }))\n        await act(() => vi.advanceTimersByTimeAsync(1))\n        expect(view.result.current.fetchStatus).toBe('idle')\n        focusManager.setFocused(false)\n        await act(() => vi.advanceTimersByTimeAsync(100))\n        expect(view.result.current.fetchStatus).toBe('idle')\n      } finally {\n        view.unmount()\n        focusManager.setFocused(undefined)"
+      },
+      {
+        "filePath": "packages/solid-query/src/__tests__/useQuery.test.tsx",
+        "importsTargetModule": false,
+        "excerpt": "import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'\nimport {\n  ErrorBoundary,\n  Match,\n  Switch,\n  createEffect,\n  createMemo,\n  createRenderEffect,\n  createSignal,\n  on,\n} from 'solid-js'\nimport { fireEvent, render } from '@solidjs/testing-library'\nimport { reconcile } from 'solid-js/store'\nimport {\n  createKey,\n  mockVisibilityState,\n  sleep,\n} from '@tanstack/query-test-utils'\nimport {\n  IsRestoringProvider,\n  QueryCache,\n  QueryClient,\n  keepPreviousData,\n  noop,\n  skipToken,\n  useQuery,\n} from '..'\nimport {\n  Blink,\n  mockOnlineManagerIsOnline,\n  renderWithClient,\n  setActTimeout,\n} from './utils'\nimport type { DefinedUseQueryResult, QueryFunction, UseQueryResult } from '..'\nimport type { Mock } from 'vitest'\nimport type { JSX } from 'solid-js'\n\ndescribe('useQuery', () => {\n  let queryCache: QueryCache\n  let queryClient: QueryClient\n\n  beforeEach(() => {\n    vi.useFakeTimers()\n    queryCache = new QueryCache()\n    queryClient = new QueryClient({ queryCache })\n  })\n\n  afterEach(() => {\n    queryClient.clear()\n    vi.useRealTimers()\n  })\n\n  // See https://github.com/tannerlinsley/react-query/issues/105\n  it('should allow to set default data value', async () => {\n    const key = createKey()\n\n    function Page() {\n      const state = useQuery(() => ({\n        queryKey: key,\n        queryFn: () => sleep(10).then(() => 'test'),\n      }))\n\n      return (\n        <div>\n          <h1>{state.data ?? 'default'}</h1>\n        </div>\n      )\n    }\n\n    const rendered = renderWithClient(queryClient, () => <Page />)\n\n    expect(rendered.getByText('default')).toBeInTheDocument()\n    await vi.advanceTimersByTimeAsync(10)\n    expect(rendered.getByText('test')).toBeInTheDocument()\n  })\n\n  it('should return the correct states for a successful query', async () => {\n    const key = createKey()\n    const states: Array<UseQueryResult<string>> = []\n"
+      }
+    ],
+    "lockfileChanged": false
+  },
+  "candidates": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "strategy": "dodgy-diff",
+      "generatedByStrategies": [
+        "dodgy-diff"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "useBaseQuery state.refetch calls observer.refetch without recursion",
+      "targetSymbol": "useBaseQuery",
+      "hypothesis": "BASE's refetch wrapper calls state.refetch (the observer's own refetch copied onto state), so it works. HEAD replaces state.refetch with the wrapper itself and calls observer.refetch. If the wrapper is installed on state before updateState copies the observer's refetch, or the wrapper is not restored, calling state.refetch could recurse or fail. A test that mounts useBaseQuery in an effect scope, awaits data, then calls state.refetch and asserts the queryFn is invoked again and the promise resolves catches regressions in the refetch wiring.",
+      "code": "import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'\nimport { effectScope } from 'vue-demi'\nimport { QueryClient, QueryObserver } from '@tanstack/query-core'\nimport { createKey, sleep } from '@tanstack/query-test-utils'\nimport { useBaseQuery } from '../src/useBaseQuery.js'\n\ndescribe('useBaseQuery state.refetch', () => {\n  beforeEach(() => {\n    vi.useFakeTimers()\n  })\n  afterEach(() => {\n    vi.useRealTimers()\n  })\n\n  it('refetches via state.refetch and resolves without recursion', async () => {\n    const client = new QueryClient()\n    const key = createKey()\n    const queryFn = vi.fn(() => sleep(0).then(() => 'data-1'))\n\n    const scope = effectScope()\n    let result: any\n    scope.run(() => {\n      result = useBaseQuery(QueryObserver, {\n        queryKey: key,\n        queryFn,\n        staleTime: 0,\n      }, client)\n    })\n\n    await vi.advanceTimersByTimeAsync(0)\n    expect(queryFn).toHaveBeenCalledTimes(1)\n    expect(result.state.value.data).toBe('data-1')\n\n    queryFn.mockImplementation(() => sleep(0).then(() => 'data-2'))\n    const refetchPromise = result.state.value.refetch()\n    await vi.advanceTimersByTimeAsync(0)\n    await refetchPromise\n\n    expect(queryFn).toHaveBeenCalledTimes(2)\n    expect(result.state.value.data).toBe('data-2')\n\n    scope.stop()\n    client.clear()\n  })\n\n  it('exposes state as a reactive object with plain values', async () => {\n    const client = new QueryClient()\n    const key = createKey()\n\n    const scope = effectScope()\n    let result: any\n    scope.run(() => {\n      result = useBaseQuery(QueryObserver, {\n        queryKey: key,\n        queryFn: () => sleep(0).then(() => 'hello'),\n      }, client)\n    })\n\n    await vi.advanceTimersByTimeAsync(0)\n    expect(result.state.value.status).toBe('success')\n    expect(result.state.value.data).toBe('hello')\n    expect(result.state.value.isSuccess).toBe(true)\n\n    scope.stop()\n    client.clear()\n  })\n})",
+      "repairAttempts": 1,
+      "generatedAt": "2026-12-01T22:35:32.540Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "strategy": "intent-aware",
+      "generatedByStrategies": [
+        "intent-aware"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "useBaseQuery state.refetch calls observer.refetch without recursion",
+      "targetSymbol": "useBaseQuery",
+      "hypothesis": "On BASE, `state.refetch` is the wrapper that calls `observer.refetch`. On HEAD, `updateState` copies the observer's own `refetch` onto `state`, and the wrapper is re-assigned to `state.refetch`; if the re-assignment ordering is wrong (e.g. subscriber runs after the wrapper assignment, or the wrapper calls `state.refetch`), calling `state.refetch` recurses infinitely or fails. A test that calls `state.refetch` and asserts it resolves with fresh data catches this.",
+      "code": "import { describe, expect, it, vi } from 'vitest'\nimport { effectScope, nextTick } from 'vue-demi'\nimport { QueryClient, QueryObserver } from '@tanstack/query-core'\nimport { useBaseQuery } from '../src/useBaseQuery.js'\n\ndescribe('useBaseQuery state.refetch', () => {\n  it('resolves with fresh data and does not recurse', async () => {\n    const queryClient = new QueryClient()\n    let callCount = 0\n    const scope = effectScope()\n    let result: any\n    scope.run(() => {\n      result = useBaseQuery(QueryObserver, {\n        queryKey: ['refetch-state-test'],\n        queryFn: async () => {\n          callCount++\n          return `data-${callCount}`\n        },\n      }, queryClient)\n    })\n\n    await vi.waitFor(() => {\n      expect(result.value.state.value.status).toBe('success')\n    })\n    expect(result.value.state.value.data).toBe('data-1')\n\n    const refetchResult = await result.value.state.value.refetch()\n    expect(refetchResult).toBeDefined()\n    expect(refetchResult.data).toBe('data-2')\n    expect(callCount).toBe(2)\n\n    await nextTick()\n    expect(result.value.state.value.data).toBe('data-2')\n\n    scope.stop()\n    queryClient.clear()\n  })\n})",
+      "repairAttempts": 1,
+      "generatedAt": "2026-12-01T22:35:31.049Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "strategy": "intent-aware",
+      "generatedByStrategies": [
+        "intent-aware"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "useBaseQuery state is a readonly reactive object with plain values",
+      "targetSymbol": "useBaseQuery",
+      "hypothesis": "On BASE, `state` is a reactive object whose fields are plain values (not refs). On HEAD, the returned `state` is wrapped in `readonlyState` (a readonly proxy). If the readonly wrapping breaks reactivity or makes `state.data` a ref, reading `state.data` after a successful fetch would not equal the plain value. A test asserting `state.data` is the plain string and `state.status` is 'success' catches regressions in the readonly wrapping.",
+      "code": "import { describe, expect, it, vi } from 'vitest'\nimport { effectScope, isRef } from 'vue-demi'\nimport { QueryClient, QueryObserver } from '@tanstack/query-core'\nimport { useBaseQuery } from '../src/useBaseQuery.js'\n\ndescribe('useBaseQuery state shape', () => {\n  it('exposes plain values on state, not refs', async () => {\n    const queryClient = new QueryClient()\n    const scope = effectScope()\n    let result: any\n    scope.run(() => {\n      result = useBaseQuery(QueryObserver, {\n        queryKey: ['state-shape-test'],\n        queryFn: async () => ({ title: 'hello' }),\n      }, queryClient)\n    })\n\n    await vi.waitFor(() => {\n      expect(result.value.state.status).toBe('success')\n    })\n\n    expect(isRef(result.value.state.data)).toBe(false)\n    expect(result.value.state.data).toEqual({ title: 'hello' })\n    expect(result.value.state.isSuccess).toBe(true)\n    expect(result.value.state.isPending).toBe(false)\n    expect(result.value.state.error).toBeNull()\n\n    scope.stop()\n    queryClient.clear()\n  })\n})",
+      "repairAttempts": 1,
+      "generatedAt": "2026-12-01T22:35:31.049Z"
+    }
+  ],
+  "receipts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "candidateFilePath": "packages/vue-query/__ephemeral_catch__/dodgy-diff-01.test.ts",
+      "baseSha": "025773a83a7375078fb5ac46280222fe52c9b212",
+      "headSha": "f4199ab51f4e54044e97bcbd520977728538a649",
+      "backend": "local-worktree",
+      "verdict": "INVALID_CANDIDATE",
+      "verdictReason": "Candidate did not pass on base (base: COLLECTION_OR_SETUP_ERROR); head execution short-circuited.",
+      "determinism": {
+        "runsPerRevision": 1,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "025773a83a7375078fb5ac46280222fe52c9b212",
+          "runIndex": 1,
+          "outcome": "COLLECTION_OR_SETUP_ERROR",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 5994,
+          "numTotalTests": 2,
+          "numPassedTests": 0,
+          "numFailedTests": 2,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected \"vi.fn()\" to be called 1 times, but got 0 times",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "0",
+              "expected": "1",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/vue-query/__ephemeral_catch__/dodgy-diff-01-r1.test.ts",
+                "line": 31,
+                "column": 21,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected \"vi.fn()\" to be called 1 times, but got 0 times\n    at <worktree>/packages/vue-query/__ephemeral_catch__/dodgy-diff-01-r1.test.ts:31:21\n    at async <worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_84420e40e34d27e9d65d808ce36dc47a/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:2801:20"
+            },
+            {
+              "name": "TypeError",
+              "message": "Cannot read properties of undefined (reading 'value')",
+              "classification": "COLLECTION_OR_SETUP_ERROR",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/vue-query/__ephemeral_catch__/dodgy-diff-01-r1.test.ts",
+                "line": 60,
+                "column": 25,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "TypeError: Cannot read properties of undefined (reading 'value')\n    at <worktree>/packages/vue-query/__ephemeral_catch__/dodgy-diff-01-r1.test.ts:60:25\n    at async <worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_84420e40e34d27e9d65d808ce36dc47a/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:2801:20"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-01-r1.json\n",
+          "stderrExcerpt": "\u001b[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:\n  - JSON import \"./package.json\" without import attributes (vite.config.ts:4:25). Add `with { type: 'json' }`\nSet `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.\u001b[39m\n"
+        }
+      ],
+      "headRuns": [],
+      "environment": {
+        "installStrategy": "frozen-install",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T22:42:14.699Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "candidateFilePath": "packages/vue-query/__ephemeral_catch__/intent-aware-01.test.ts",
+      "baseSha": "025773a83a7375078fb5ac46280222fe52c9b212",
+      "headSha": "f4199ab51f4e54044e97bcbd520977728538a649",
+      "backend": "local-worktree",
+      "verdict": "INVALID_CANDIDATE",
+      "verdictReason": "Candidate did not pass on base (base: COLLECTION_OR_SETUP_ERROR); head execution short-circuited.",
+      "determinism": {
+        "runsPerRevision": 1,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "025773a83a7375078fb5ac46280222fe52c9b212",
+          "runIndex": 1,
+          "outcome": "COLLECTION_OR_SETUP_ERROR",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 9662,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "TypeError",
+              "message": "Cannot read properties of undefined (reading 'state')",
+              "classification": "COLLECTION_OR_SETUP_ERROR",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/vue-query/__ephemeral_catch__/intent-aware-01-r1.test.ts",
+                "line": 23,
+                "column": 27,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "TypeError: Cannot read properties of undefined (reading 'state')\n    at <worktree>/packages/vue-query/__ephemeral_catch__/intent-aware-01-r1.test.ts:23:27\n    at Timeout.checkCallback (<worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_84420e40e34d27e9d65d808ce36dc47a/node_modules/vitest/dist/chunks/index.aTZaPVhf.js:7182:20)\n    at listOnTimeout (node:internal/timers:685:17)\n    at process.processTimers (node:internal/timers:618:7)"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-01-r1.json\n",
+          "stderrExcerpt": "\u001b[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:\n  - JSON import \"./package.json\" without import attributes (vite.config.ts:4:25). Add `with { type: 'json' }`\nSet `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.\u001b[39m\n"
+        }
+      ],
+      "headRuns": [],
+      "environment": {
+        "installStrategy": "frozen-install",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T22:42:34.808Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "candidateFilePath": "packages/vue-query/__ephemeral_catch__/intent-aware-02.test.ts",
+      "baseSha": "025773a83a7375078fb5ac46280222fe52c9b212",
+      "headSha": "f4199ab51f4e54044e97bcbd520977728538a649",
+      "backend": "local-worktree",
+      "verdict": "INVALID_CANDIDATE",
+      "verdictReason": "Candidate did not pass on base (base: COLLECTION_OR_SETUP_ERROR); head execution short-circuited.",
+      "determinism": {
+        "runsPerRevision": 1,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "025773a83a7375078fb5ac46280222fe52c9b212",
+          "runIndex": 1,
+          "outcome": "COLLECTION_OR_SETUP_ERROR",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 2655,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "TypeError",
+              "message": "Cannot read properties of undefined (reading 'state')",
+              "classification": "COLLECTION_OR_SETUP_ERROR",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/vue-query/__ephemeral_catch__/intent-aware-02-r1.test.ts",
+                "line": 19,
+                "column": 27,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "TypeError: Cannot read properties of undefined (reading 'state')\n    at <worktree>/packages/vue-query/__ephemeral_catch__/intent-aware-02-r1.test.ts:19:27\n    at Timeout.checkCallback (<worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_84420e40e34d27e9d65d808ce36dc47a/node_modules/vitest/dist/chunks/index.aTZaPVhf.js:7182:20)\n    at listOnTimeout (node:internal/timers:685:17)\n    at process.processTimers (node:internal/timers:618:7)"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-02-r1.json\n",
+          "stderrExcerpt": "\u001b[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:\n  - JSON import \"./package.json\" without import attributes (vite.config.ts:4:25). Add `with { type: 'json' }`\nSet `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.\u001b[39m\n"
+        }
+      ],
+      "headRuns": [],
+      "environment": {
+        "installStrategy": "frozen-install",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T22:42:44.585Z"
+    }
+  ],
+  "rubFakeVerdicts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "action": "KILL",
+      "priorScore": 0,
+      "scoreDelta": 0,
+      "summary": "Killed: candidate receipt verdict is \"INVALID_CANDIDATE\" (expected \"VERIFIED_WEAK_CATCH\").",
+      "findings": [
+        {
+          "ruleId": "RF_KILL_NON_WEAK_CATCH",
+          "severity": "KILL",
+          "weight": 0,
+          "message": "Receipt verdict \"INVALID_CANDIDATE\" is not VERIFIED_WEAK_CATCH.",
+          "evidence": "Candidate did not pass on base (base: COLLECTION_OR_SETUP_ERROR); head execution short-circuited."
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 2,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 7,
+        "strongAssertionCount": 5,
+        "weakAssertionCount": 0,
+        "mockCallCount": 1,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "useBaseQuery"
+        ],
+        "matchedChangedFiles": [
+          "packages/vue-query/src/useBaseQuery.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "action": "KILL",
+      "priorScore": 0,
+      "scoreDelta": 0,
+      "summary": "Killed: candidate receipt verdict is \"INVALID_CANDIDATE\" (expected \"VERIFIED_WEAK_CATCH\").",
+      "findings": [
+        {
+          "ruleId": "RF_KILL_NON_WEAK_CATCH",
+          "severity": "KILL",
+          "weight": 0,
+          "message": "Receipt verdict \"INVALID_CANDIDATE\" is not VERIFIED_WEAK_CATCH.",
+          "evidence": "Candidate did not pass on base (base: COLLECTION_OR_SETUP_ERROR); head execution short-circuited."
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 6,
+        "strongAssertionCount": 5,
+        "weakAssertionCount": 1,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "useBaseQuery"
+        ],
+        "matchedChangedFiles": [
+          "packages/vue-query/src/useBaseQuery.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "action": "KILL",
+      "priorScore": 0,
+      "scoreDelta": 0,
+      "summary": "Killed: candidate receipt verdict is \"INVALID_CANDIDATE\" (expected \"VERIFIED_WEAK_CATCH\").",
+      "findings": [
+        {
+          "ruleId": "RF_KILL_NON_WEAK_CATCH",
+          "severity": "KILL",
+          "weight": 0,
+          "message": "Receipt verdict \"INVALID_CANDIDATE\" is not VERIFIED_WEAK_CATCH.",
+          "evidence": "Candidate did not pass on base (base: COLLECTION_OR_SETUP_ERROR); head execution short-circuited."
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 6,
+        "strongAssertionCount": 5,
+        "weakAssertionCount": 1,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "useBaseQuery"
+        ],
+        "matchedChangedFiles": [
+          "packages/vue-query/src/useBaseQuery.ts"
+        ]
+      }
+    }
+  ],
+  "assessments": [],
+  "surfacedCatches": [],
+  "telemetry": {
+    "totalDurationMs": 515284,
+    "inputTokens": 11531,
+    "outputTokens": 2965,
+    "funnel": {
+      "generated": 3,
+      "repairedOnBase": 3,
+      "verifiedWeakCatches": 0,
+      "survivedRubFake": 0,
+      "assessed": 0,
+      "surfaced": 0
+    },
+    "targetPackages": [
+      "packages/vue-query"
+    ]
+  },
+  "completedAt": "2026-12-01T22:43:50.403Z"
+}

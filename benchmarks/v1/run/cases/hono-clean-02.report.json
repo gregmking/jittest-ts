@@ -1,0 +1,1128 @@
+{
+  "schemaVersion": "1.1",
+  "provenance": {
+    "toolVersion": "0.1.0",
+    "nodeVersion": "v26.13.1",
+    "platform": "win32-arm64",
+    "config": {
+      "benchmarkCaseId": "hono-clean-02",
+      "maxCandidates": 4,
+      "confirmationRuns": 1,
+      "assessKilledCandidatesForAblation": true
+    },
+    "llm": {
+      "generator": {
+        "provider": "openrouter",
+        "model": "deepseek/deepseek-v4.1-flash-1017"
+      },
+      "judges": [
+        {
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017"
+        }
+      ],
+      "judgeIsGenerator": true
+    },
+    "replay": false
+  },
+  "repoRoot": "<capture-tmp>\\jittest-bench-repos\\hono",
+  "baseSha": "0e24cf650659915629e8b3c401a4799dc89604b3",
+  "headSha": "9995a384d90bc5aa42b70d7a761469e278ee5076",
+  "diffContext": {
+    "schemaVersion": "1.0",
+    "repoRoot": "<capture-tmp>\\jittest-bench-repos\\hono",
+    "baseSha": "0e24cf650659915629e8b3c401a4799dc89604b3",
+    "headSha": "9995a384d90bc5aa42b70d7a761469e278ee5076",
+    "extractedAt": "2026-12-01T21:56:57.048Z",
+    "changeMetadata": {
+      "commitMessages": [
+        "feat(jwt): add a typ option to verify the token header (#5639)\n\nCo-authored-by: hono-kun[bot] <322447950+hono-kun[bot]@users.noreply.github.com>"
+      ],
+      "prTitle": "feat(jwt): add a typ option to verify the token header (#5639)",
+      "prBody": "Original upstream commit 9995a384: feat(jwt): add a typ option to verify the token header (#5639)"
+    },
+    "owningPackages": [
+      {
+        "name": "hono",
+        "rootDir": "<capture-tmp>\\jittest-bench-repos\\hono",
+        "relativeRootDir": "",
+        "packageManager": "pnpm",
+        "tsconfigPath": "tsconfig.json",
+        "vitestConfigPath": "vitest.config.ts"
+      }
+    ],
+    "changedFiles": [
+      {
+        "path": "src/middleware/jwt/index.test.ts",
+        "status": "modified",
+        "category": "test",
+        "hunks": [
+          {
+            "oldStart": 5,
+            "oldCount": 0,
+            "newStart": 6,
+            "newCount": 4,
+            "addedLines": [
+              "import { encodeBase64Url } from '../../utils/encode'",
+              "import { AlgorithmTypes } from '../../utils/jwt/jwa'",
+              "import { signing } from '../../utils/jwt/jws'",
+              "import { utf8Encoder } from '../../utils/jwt/utf8'"
+            ],
+            "removedLines": []
+          },
+          {
+            "oldStart": 814,
+            "oldCount": 0,
+            "newStart": 819,
+            "newCount": 30,
+            "addedLines": [
+              "",
+              "  describe('typ of the token', () => {",
+              "    const secret = 'a-secret'",
+              "    const makeToken = async (typ: string) => {",
+              "      const encode = (s: string) => encodeBase64Url(utf8Encoder.encode(s).buffer).replace(/=/g, '')",
+              "      const signingInput = `${encode(JSON.stringify({ alg: 'HS256', typ }))}.${encode('{\"sub\":\"alice\"}')}`",
+              "      const signature = await signing(",
+              "        secret,",
+              "        AlgorithmTypes.HS256,",
+              "        utf8Encoder.encode(signingInput)",
+              "      )",
+              "      return `${signingInput}.${encodeBase64Url(signature).replace(/=/g, '')}`",
+              "    }",
+              "    const status = async (app: Hono, token: string) =>",
+              "      (await app.request('/', { headers: { Authorization: `Bearer ${token}` } })).status",
+              "",
+              "    it('rejects an access token by default and accepts it when its typ is expected', async () => {",
+              "      const token = await makeToken('at+jwt')",
+              "      const byDefault = new Hono()",
+              "      byDefault.use(jwt({ secret, alg: 'HS256' }))",
+              "      byDefault.get('/', (c) => c.text('ok'))",
+              "      const expected = new Hono()",
+              "      expected.use(jwt({ secret, alg: 'HS256', verification: { typ: 'at+jwt' } }))",
+              "      expected.get('/', (c) => c.text('ok'))",
+              "",
+              "      expect(await status(byDefault, token)).toBe(401)",
+              "      expect(await status(expected, token)).toBe(200)",
+              "      expect(await status(expected, await makeToken('JWT'))).toBe(401)",
+              "    })",
+              "  })"
+            ],
+            "removedLines": []
+          }
+        ]
+      },
+      {
+        "path": "src/utils/jwt/jwt.test.ts",
+        "status": "modified",
+        "category": "test",
+        "hunks": [
+          {
+            "oldStart": 61,
+            "oldCount": 0,
+            "newStart": 62,
+            "newCount": 29,
+            "addedLines": [
+              "",
+              "  it('accepts JWT in any case, with or without the application/ prefix, by default', () => {",
+              "    for (const typ of ['JWT', 'jwt', 'application/jwt', 'Application/JWT']) {",
+              "      expect(JWT.isTokenHeader({ alg: AlgorithmTypes.HS256, typ })).toBe(true)",
+              "    }",
+              "  })",
+              "",
+              "  it('rejects another typ by default', () => {",
+              "    for (const typ of ['at+jwt', 'application/at+jwt', 'JWT ', 1, null]) {",
+              "      expect(JWT.isTokenHeader({ alg: AlgorithmTypes.HS256, typ })).toBe(false)",
+              "    }",
+              "  })",
+              "",
+              "  it('accepts only the expected typ when one is given', () => {",
+              "    for (const typ of ['at+jwt', 'AT+JWT', 'application/at+jwt']) {",
+              "      expect(JWT.isTokenHeader({ alg: AlgorithmTypes.HS256, typ }, 'at+jwt')).toBe(true)",
+              "    }",
+              "    expect(JWT.isTokenHeader({ alg: AlgorithmTypes.HS256, typ: 'JWT' }, 'at+jwt')).toBe(false)",
+              "    expect(JWT.isTokenHeader({ alg: AlgorithmTypes.HS256 }, 'at+jwt')).toBe(false)",
+              "  })",
+              "",
+              "  it('accepts any of several expected typ values', () => {",
+              "    const expected = ['JWT', 'at+jwt']",
+              "    expect(JWT.isTokenHeader({ alg: AlgorithmTypes.HS256, typ: 'at+jwt' }, expected)).toBe(true)",
+              "    expect(JWT.isTokenHeader({ alg: AlgorithmTypes.HS256, typ: 'JWT' }, expected)).toBe(true)",
+              "    expect(JWT.isTokenHeader({ alg: AlgorithmTypes.HS256, typ: 'secevent+jwt' }, expected)).toBe(",
+              "      false",
+              "    )",
+              "  })"
+            ],
+            "removedLines": []
+          },
+          {
+            "oldStart": 127,
+            "oldCount": 0,
+            "newStart": 157,
+            "newCount": 32,
+            "addedLines": [
+              "  describe('typ', () => {",
+              "    const secret = 'a-secret'",
+              "    const makeToken = async (typ: string) => {",
+              "      const encode = (s: string) => encodeBase64Url(utf8Encoder.encode(s).buffer).replace(/=/g, '')",
+              "      const signingInput = `${encode(JSON.stringify({ alg: 'HS256', typ }))}.${encode('{\"message\":\"hello\"}')}`",
+              "      const signature = await signing(",
+              "        secret,",
+              "        AlgorithmTypes.HS256,",
+              "        utf8Encoder.encode(signingInput)",
+              "      )",
+              "      return `${signingInput}.${encodeBase64Url(signature).replace(/=/g, '')}`",
+              "    }",
+              "",
+              "    it('JwtHeaderInvalid for an access token unless its typ is expected', async () => {",
+              "      const tok = await makeToken('at+jwt')",
+              "      const err = await JWT.verify(tok, secret, AlgorithmTypes.HS256).catch((e: unknown) => e)",
+              "      expect(err).toBeInstanceOf(JwtHeaderInvalid)",
+              "      expect(await JWT.verify(tok, secret, { alg: AlgorithmTypes.HS256, typ: 'at+jwt' })).toEqual({",
+              "        message: 'hello',",
+              "      })",
+              "    })",
+              "",
+              "    it('JwtHeaderInvalid for a plain JWT when at+jwt is expected', async () => {",
+              "      const tok = await makeToken('JWT')",
+              "      const err = await JWT.verify(tok, secret, {",
+              "        alg: AlgorithmTypes.HS256,",
+              "        typ: 'at+jwt',",
+              "      }).catch((e: unknown) => e)",
+              "      expect(err).toBeInstanceOf(JwtHeaderInvalid)",
+              "    })",
+              "  })",
+              ""
+            ],
+            "removedLines": []
+          }
+        ]
+      },
+      {
+        "path": "src/utils/jwt/jwt.ts",
+        "status": "modified",
+        "category": "source",
+        "hunks": [
+          {
+            "oldStart": 40,
+            "oldCount": 1,
+            "newStart": 40,
+            "newCount": 1,
+            "addedLines": [
+              "  typ?: string"
+            ],
+            "removedLines": [
+              "  typ?: 'JWT'"
+            ]
+          },
+          {
+            "oldStart": 44,
+            "oldCount": 1,
+            "newStart": 44,
+            "newCount": 8,
+            "addedLines": [
+              "// `typ` is a media type, so it is case-insensitive and `application/` may be omitted (RFC 7515 4.1.9)",
+              "const normalizeTyp = (typ: string): string => typ.toLowerCase().replace(/^application\\//, '')",
+              "",
+              "const isTyp = (value: unknown, expected: string | string[]): boolean =>",
+              "  typeof value === 'string' &&",
+              "  [expected].flat().some((typ) => normalizeTyp(typ) === normalizeTyp(value))",
+              "",
+              "export function isTokenHeader(obj: unknown, typ?: string | string[]): obj is TokenHeader {"
+            ],
+            "removedLines": [
+              "export function isTokenHeader(obj: unknown): obj is TokenHeader {"
+            ]
+          },
+          {
+            "oldStart": 50,
+            "oldCount": 1,
+            "newStart": 57,
+            "newCount": 3,
+            "addedLines": [
+              "      (typ === undefined",
+              "        ? !('typ' in objWithAlg) || isTyp(objWithAlg.typ, 'JWT')",
+              "        : isTyp(objWithAlg.typ, typ)) &&"
+            ],
+            "removedLines": [
+              "      (!('typ' in objWithAlg) || objWithAlg.typ === 'JWT') &&"
+            ]
+          },
+          {
+            "oldStart": 90,
+            "oldCount": 0,
+            "newStart": 100,
+            "newCount": 2,
+            "addedLines": [
+              "  /** The expected `typ` header, for example `at+jwt` for OAuth 2.0 access tokens. When set, the token must have it (default: `JWT`, or no `typ`) */",
+              "  typ?: string | string[]"
+            ],
+            "removedLines": []
+          },
+          {
+            "oldStart": 113,
+            "oldCount": 0,
+            "newStart": 125,
+            "newCount": 1,
+            "addedLines": [
+              "    typ,"
+            ],
+            "removedLines": []
+          },
+          {
+            "oldStart": 126,
+            "oldCount": 1,
+            "newStart": 138,
+            "newCount": 1,
+            "addedLines": [
+              "  if (!isTokenHeader(header, typ)) {"
+            ],
+            "removedLines": [
+              "  if (!isTokenHeader(header)) {"
+            ]
+          },
+          {
+            "oldStart": 218,
+            "oldCount": 1,
+            "newStart": 230,
+            "newCount": 1,
+            "addedLines": [
+              "  if (!isTokenHeader(header, verifyOpts.typ)) {"
+            ],
+            "removedLines": [
+              "  if (!isTokenHeader(header)) {"
+            ]
+          }
+        ]
+      }
+    ],
+    "changedSymbols": [
+      {
+        "name": "isTokenHeader",
+        "qualifiedName": "isTokenHeader",
+        "kind": "function",
+        "filePath": "src/utils/jwt/jwt.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "(obj: unknown) => obj is TokenHeader",
+        "headSignature": "(obj: unknown, typ?: string | string[]) => obj is TokenHeader",
+        "signatureChanged": true,
+        "baseRange": {
+          "start": 44,
+          "end": 56
+        },
+        "headRange": {
+          "start": 51,
+          "end": 65
+        },
+        "baseSourceExcerpt": "export function isTokenHeader(obj: unknown): obj is TokenHeader {\n  if (typeof obj === 'object' && obj !== null) {\n    const objWithAlg = obj as { [key: string]: unknown }\n    return (\n      'alg' in objWithAlg &&\n      Object.values(AlgorithmTypes).includes(objWithAlg.alg as AlgorithmTypes) &&\n      (!('typ' in objWithAlg) || objWithAlg.typ === 'JWT') &&\n      // no extension is implemented, so any `crit` must be rejected (RFC 7515 4.1.11)\n      !('crit' in objWithAlg)\n    )\n  }\n  return false\n}",
+        "eligibleForCatchingTest": true
+      },
+      {
+        "name": "isTyp",
+        "qualifiedName": "isTyp",
+        "kind": "arrow_function",
+        "filePath": "src/utils/jwt/jwt.ts",
+        "exported": false,
+        "status": "added",
+        "headSignature": "(value: unknown, expected: string | string[]) => boolean",
+        "signatureChanged": true,
+        "headRange": {
+          "start": 47,
+          "end": 49
+        },
+        "eligibleForCatchingTest": false
+      },
+      {
+        "name": "normalizeTyp",
+        "qualifiedName": "normalizeTyp",
+        "kind": "arrow_function",
+        "filePath": "src/utils/jwt/jwt.ts",
+        "exported": false,
+        "status": "added",
+        "headSignature": "(typ: string) => string",
+        "signatureChanged": true,
+        "headRange": {
+          "start": 45,
+          "end": 45
+        },
+        "eligibleForCatchingTest": false
+      },
+      {
+        "name": "verify",
+        "qualifiedName": "verify",
+        "kind": "arrow_function",
+        "filePath": "src/utils/jwt/jwt.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "(token: string, publicKey: SignatureKey, algOrOptions: SignatureAlgorithm | VerifyOptionsWithAlg) => Promise<JWTPayload>",
+        "headSignature": "(token: string, publicKey: SignatureKey, algOrOptions: SignatureAlgorithm | VerifyOptionsWithAlg) => Promise<JWTPayload>",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 98,
+          "end": 195
+        },
+        "headRange": {
+          "start": 109,
+          "end": 207
+        },
+        "baseSourceExcerpt": "verify = async (\n  token: string,\n  publicKey: SignatureKey,\n  algOrOptions: SignatureAlgorithm | VerifyOptionsWithAlg\n): Promise<JWTPayload> => {\n  if (!algOrOptions) {\n    throw new JwtAlgorithmRequired()\n  }\n\n  const {\n    alg,\n    iss,\n    nbf = true,\n    exp = true,\n    iat = true,\n    aud,\n  } = typeof algOrOptions === 'string' ? { alg: algOrOptions } : algOrOptions\n\n  if (!alg) {\n    throw new JwtAlgorithmRequired()\n  }\n\n  const tokenParts = token.split('.')\n  if (tokenParts.length !== 3) {\n    throw new JwtTokenInvalid(token)\n  }\n\n  const { header, payload } = decode(token)\n  if (!isTokenHeader(header)) {\n    throw new JwtHeaderInvalid(header)\n  }\n  if (header.alg !== alg) {\n    throw new JwtAlgorithmMismatch(alg, header.alg)\n  }\n  const now = Math.floor(Date.now() / 1000)\n  if (nbf && payload.nbf !== undefined) {\n    if (typeof payload.nbf !== 'number' || !Number.isFinite(payload.nbf) || payload.nbf > now) {\n      throw new JwtTokenNotBefore(token)\n    }\n  }\n  if (exp && payload.exp !== undefined) {\n    if (typeof payload.exp !== 'number' || !Number.isFinite(payload.exp) || payload.exp <= now) {\n      throw new JwtTokenExpired(token)\n    }\n  }\n  if (iat && payload.iat !== undefined) {\n    if (typeof payload.iat !== 'number' || !Number.isFinite(payload.iat) || now < payload.iat) {\n      throw new JwtTokenIssuedAt(now, payload.iat)\n    }\n  }\n  if (iss) {\n    if (!payload.iss) {\n      throw new JwtTokenIssuer(iss, null)\n    }\n    if (typeof iss === 'string' && payload.iss !== iss) {\n      throw new JwtTokenIssuer(iss, payload.iss)\n    }\n    if (iss instanceof RegExp && !iss.test(payload.iss)) {\n      throw new JwtTokenIssuer(iss, payload.iss)\n    }\n  }\n\n  if (aud) {\n    if (!payload.aud) {\n      throw new JwtPayloadRequiresAud(payload)\n    }\n\n    const audiences = Array.isArray(payload.aud) ? payload.aud : [payload.aud]\n    const matched = audiences.some((payloadAud): boolean =>\n      aud instanceof RegExp\n        ? aud.test(payloadAud)\n        : typeof aud === 'string'\n          ? payloadAud === aud\n          : Array.isArray(aud) && aud.includes(payloadAud)\n    )\n    if (!matched) {\n      throw new JwtTokenAudience(aud, payload.aud)\n    }\n  }\n\n  const headerPayload = token.substring(0, token.lastIndexOf('.'))\n  // the decoder ignores whitespace, so check the alphabet first to keep one signature per token string\n  if (!/^[A-Za-z0-9_-]*={0,2}$/.test(tokenParts[2])) {\n    throw new JwtTokenInvalid(token)\n  }\n  let signature: Uint8Array<ArrayBuffer>\n  try {\n    signature = decodeBase64Url(tokenParts[2])\n  } catch {\n    throw new JwtTokenInvalid(token)\n  }\n  const verified = await verifying(publicKey, alg, signature, utf8Encoder.encode(headerPayload))\n  if (!verified) {\n    throw new JwtTokenSignatureMismatched(token)\n  }\n\n  return payload\n}",
+        "eligibleForCatchingTest": true
+      },
+      {
+        "name": "verifyWithJwks",
+        "qualifiedName": "verifyWithJwks",
+        "kind": "arrow_function",
+        "filePath": "src/utils/jwt/jwt.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "(token: string, options: { keys?: HonoJsonWebKey[]; jwks_uri?: string; verification?: VerifyOptions; allowedAlgorithms: readonly AsymmetricAlgorithm[]; }, init?: RequestInit) => Promise<JWTPayload>",
+        "headSignature": "(token: string, options: { keys?: HonoJsonWebKey[]; jwks_uri?: string; verification?: VerifyOptions; allowedAlgorithms: readonly AsymmetricAlgorithm[]; }, init?: RequestInit) => Promise<JWTPayload>",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 204,
+          "end": 269
+        },
+        "headRange": {
+          "start": 216,
+          "end": 281
+        },
+        "baseSourceExcerpt": "verifyWithJwks = async (\n  token: string,\n  options: {\n    keys?: HonoJsonWebKey[]\n    jwks_uri?: string\n    verification?: VerifyOptions\n    allowedAlgorithms: readonly AsymmetricAlgorithm[]\n  },\n  init?: RequestInit\n): Promise<JWTPayload> => {\n  const verifyOpts = options.verification || {}\n\n  const header = decodeHeader(token)\n\n  if (!isTokenHeader(header)) {\n    throw new JwtHeaderInvalid(header)\n  }\n  if (!header.kid) {\n    throw new JwtHeaderRequiresKid(header)\n  }\n\n  // Reject symmetric algorithms (HS256, HS384, HS512) to prevent algorithm confusion attacks\n  if (symmetricAlgorithms.includes(header.alg as SymmetricAlgorithm)) {\n    throw new JwtSymmetricAlgorithmNotAllowed(header.alg)\n  }\n\n  // Validate against allowed algorithms\n  if (!options.allowedAlgorithms.includes(header.alg as AsymmetricAlgorithm)) {\n    throw new JwtAlgorithmNotAllowed(header.alg, options.allowedAlgorithms)\n  }\n\n  let verifyKeys = options.keys ? [...options.keys] : undefined\n\n  if (options.jwks_uri) {\n    const response = await fetch(options.jwks_uri, init)\n    if (!response.ok) {\n      throw new Error(`failed to fetch JWKS from ${options.jwks_uri}`)\n    }\n    const data = (await response.json()) as { keys?: JsonWebKey[] }\n    if (!data.keys) {\n      throw new Error('invalid JWKS response. \"keys\" field is missing')\n    }\n    if (!Array.isArray(data.keys)) {\n      throw new Error('invalid JWKS response. \"keys\" field is not an array')\n    }\n    verifyKeys ??= []\n    verifyKeys.push(...(data.keys as HonoJsonWebKey[]))\n  } else if (!verifyKeys) {\n    throw new Error('verifyWithJwks requires options for either \"keys\" or \"jwks_uri\" or both')\n  }\n\n  const matchingKey = verifyKeys.find((key) => key.kid === header.kid)\n  if (!matchingKey) {\n    throw new JwtTokenInvalid(token)\n  }\n\n  // Verify that JWK's alg matches JWT header's alg when JWK has alg field\n  if (matchingKey.alg && matchingKey.alg !== header.alg) {\n    throw new JwtAlgorithmMismatch(matchingKey.alg, header.alg)\n  }\n\n  return await verify(token, matchingKey, {\n    alg: header.alg,\n    ...verifyOpts,\n  })\n}",
+        "eligibleForCatchingTest": true
+      }
+    ],
+    "referencedTypes": [
+      {
+        "name": "TokenHeader",
+        "filePath": "src/utils/jwt/jwt.ts",
+        "declarationText": "export interface TokenHeader {\n  alg: SignatureAlgorithm\n  typ?: string\n  kid?: string\n}"
+      },
+      {
+        "name": "AlgorithmTypes",
+        "filePath": "src/utils/jwt/jwa.ts",
+        "declarationText": "export enum AlgorithmTypes {\n  HS256 = 'HS256',\n  HS384 = 'HS384',\n  HS512 = 'HS512',\n  RS256 = 'RS256',\n  RS384 = 'RS384',\n  RS512 = 'RS512',\n  PS256 = 'PS256',\n  PS384 = 'PS384',\n  PS512 = 'PS512',\n  ES256 = 'ES256',\n  ES384 = 'ES384',\n  ES512 = 'ES512',\n  EdDSA = 'EdDSA',\n}"
+      },
+      {
+        "name": "SignatureKey",
+        "filePath": "src/utils/jwt/jws.ts",
+        "declarationText": "export type SignatureKey = string | HonoJsonWebKey | CryptoKey"
+      },
+      {
+        "name": "SignatureAlgorithm",
+        "filePath": "src/utils/jwt/jwa.ts",
+        "declarationText": "export type SignatureAlgorithm = keyof typeof AlgorithmTypes"
+      },
+      {
+        "name": "VerifyOptionsWithAlg",
+        "filePath": "src/utils/jwt/jwt.ts",
+        "declarationText": "export type VerifyOptionsWithAlg = {\n  /** The algorithm used for decoding the token */\n  alg: SignatureAlgorithm\n} & VerifyOptions"
+      },
+      {
+        "name": "JWTPayload",
+        "filePath": "src/utils/jwt/types.ts",
+        "declarationText": "export type JWTPayload = {\n  [key: string]: unknown\n  /**\n   * The token is checked to ensure it has not expired.\n   */\n  exp?: number\n  /**\n   * The token is checked to ensure it is not being used before a specified time.\n   */\n  nbf?: number\n  /**\n   * The token is checked to ensure it is not issued in the future.\n   */\n  iat?: number\n  /**\n   * The token is checked to ensure it has been issued by a trusted issuer.\n   */\n  iss?: string\n\n  /**\n   * The token is checked to ensure it is intended for a specific audience.\n   */\n  aud?: string | string[]\n}"
+      },
+      {
+        "name": "HonoJsonWebKey",
+        "filePath": "src/utils/jwt/jws.ts",
+        "declarationText": "export interface HonoJsonWebKey extends JsonWebKey {\n  kid?: string\n}"
+      },
+      {
+        "name": "VerifyOptions",
+        "filePath": "src/utils/jwt/jwt.ts",
+        "declarationText": "export type VerifyOptions = {\n  /** The expected issuer used for verifying the token */\n  iss?: string | RegExp\n  /** Verify the `nbf` claim (default: `true`) */\n  nbf?: boolean\n  /** Verify the `exp` claim (default: `true`) */\n  exp?: boolean\n  /** Verify the `iat` claim (default: `true`) */\n  iat?: boolean\n  /** Acceptable audience(s) for the token */\n  aud?: string | string[] | RegExp\n  /** The expected `typ` header, for example `at+jwt` for OAuth 2.0 access tokens. When set, the token must have it (default: `JWT`, or no `typ`) */\n  typ?: string | string[]\n}"
+      },
+      {
+        "name": "AsymmetricAlgorithm",
+        "filePath": "src/utils/jwt/jwa.ts",
+        "declarationText": "export type AsymmetricAlgorithm =\n  | 'RS256'\n  | 'RS384'\n  | 'RS512'\n  | 'PS256'\n  | 'PS384'\n  | 'PS512'\n  | 'ES256'\n  | 'ES384'\n  | 'ES512'\n  | 'EdDSA'"
+      },
+      {
+        "name": "SymmetricAlgorithm",
+        "filePath": "src/utils/jwt/jwa.ts",
+        "declarationText": "export type SymmetricAlgorithm = 'HS256' | 'HS384' | 'HS512'"
+      }
+    ],
+    "relatedTestFiles": [
+      {
+        "filePath": "src/utils/jwt/jwt.test.ts",
+        "importsTargetModule": true,
+        "excerpt": "/* eslint-disable @typescript-eslint/ban-ts-comment */\nimport { vi } from 'vitest'\nimport { encodeBase64, encodeBase64Url } from '../encode'\nimport { AlgorithmTypes } from './jwa'\nimport type { HonoJsonWebKey } from './jws'\nimport { signing } from './jws'\nimport * as JWT from './jwt'\nimport { verifyWithJwks } from './jwt'\nimport {\n  JwtAlgorithmMismatch,\n  JwtAlgorithmNotAllowed,\n  JwtAlgorithmNotImplemented,\n  JwtAlgorithmRequired,\n  JwtHeaderInvalid,\n  JwtPayloadRequiresAud,\n  JwtSymmetricAlgorithmNotAllowed,\n  JwtTokenAudience,\n  JwtTokenExpired,\n  JwtTokenInvalid,\n  JwtTokenIssuedAt,\n  JwtTokenIssuer,\n  JwtTokenNotBefore,\n  JwtTokenSignatureMismatched,\n} from './types'\nimport { utf8Encoder } from './utf8'\n\ndescribe('isTokenHeader', () => {\n  it('should return true for valid TokenHeader', () => {\n    const validTokenHeader: JWT.TokenHeader = {\n      alg: AlgorithmTypes.HS256,\n      typ: 'JWT',\n    }\n\n    expect(JWT.isTokenHeader(validTokenHeader)).toBe(true)\n  })\n\n  it('should return false for invalid TokenHeader', () => {\n    const invalidTokenHeader = {\n      alg: 'invalid',\n      typ: 'JWT',\n    }\n\n    expect(JWT.isTokenHeader(invalidTokenHeader)).toBe(false)\n  })\n\n  it('returns true even if the typ field is absent in a TokenHeader', () => {\n    const validTokenHeader: JWT.TokenHeader = {\n      alg: AlgorithmTypes.HS256,\n    }\n\n    expect(JWT.isTokenHeader(validTokenHeader)).toBe(true)\n  })\n\n  it('returns false when the typ field is present but empty', () => {\n    const invalidTokenHeader = {\n      alg: AlgorithmTypes.HS256,\n      typ: '',\n    }\n\n    expect(JWT.isTokenHeader(invalidTokenHeader)).toBe(false)\n  })\n\n  it('accepts JWT in any case, with or without the application/ prefix, by default', () => {\n    for (const typ of ['JWT', 'jwt', 'application/jwt', 'Application/JWT']) {\n      expect(JWT.isTokenHeader({ alg: AlgorithmTypes.HS256, typ })).toBe(true)\n    }\n  })\n\n  it('rejects another typ by default', () => {\n    for (const typ of ['at+jwt', 'application/at+jwt', 'JWT ', 1, null]) {\n      expect(JWT.isTokenHeader({ alg: AlgorithmTypes.HS256, typ })).toBe(false)\n    }\n  })\n\n  it('accepts only the expected typ when one is given', () => {\n    for (const typ of ['at+jwt', 'AT+JWT', 'application/at+jwt']) {\n      expect(JWT.isTokenHeader({ alg: AlgorithmTypes.HS256, typ }, 'at+jwt')).toBe(true)\n    }\n    expect(JWT.isTokenHeader({ alg: AlgorithmTypes.HS256, typ: 'JWT' }, 'at+jwt')).toBe(false)\n    expect(JWT.isTokenHeader({ alg: AlgorithmTypes.HS256 }, 'at+jwt')).toBe(false)"
+      },
+      {
+        "filePath": "src/utils/jwt/jwa.test.ts",
+        "importsTargetModule": false,
+        "excerpt": "import { AlgorithmTypes } from './jwa'\nimport type { AsymmetricAlgorithm, SymmetricAlgorithm, SignatureAlgorithm } from './jwa'\n\ndescribe('Types', () => {\n  it('AlgorithmTypes', () => {\n    expect('HS256' as AlgorithmTypes).toBe(AlgorithmTypes.HS256)\n    expect('HS384' as AlgorithmTypes).toBe(AlgorithmTypes.HS384)\n    expect('HS512' as AlgorithmTypes).toBe(AlgorithmTypes.HS512)\n    expect('RS256' as AlgorithmTypes).toBe(AlgorithmTypes.RS256)\n    expect('RS384' as AlgorithmTypes).toBe(AlgorithmTypes.RS384)\n    expect('RS512' as AlgorithmTypes).toBe(AlgorithmTypes.RS512)\n    expect('PS256' as AlgorithmTypes).toBe(AlgorithmTypes.PS256)\n    expect('PS384' as AlgorithmTypes).toBe(AlgorithmTypes.PS384)\n    expect('PS512' as AlgorithmTypes).toBe(AlgorithmTypes.PS512)\n    expect('ES256' as AlgorithmTypes).toBe(AlgorithmTypes.ES256)\n    expect('ES384' as AlgorithmTypes).toBe(AlgorithmTypes.ES384)\n    expect('ES512' as AlgorithmTypes).toBe(AlgorithmTypes.ES512)\n    expect('EdDSA' as AlgorithmTypes).toBe(AlgorithmTypes.EdDSA)\n\n    // eslint-disable-next-line @typescript-eslint/ban-ts-comment\n    // @ts-ignore\n    expect(undefined as AlgorithmTypes).toBe(undefined)\n    expect('' as AlgorithmTypes).toBe('')\n  })\n\n  it('SymmetricAlgorithm type should only include HMAC algorithms', () => {\n    // These should be valid SymmetricAlgorithm values\n    const hs256: SymmetricAlgorithm = 'HS256'\n    const hs384: SymmetricAlgorithm = 'HS384'\n    const hs512: SymmetricAlgorithm = 'HS512'\n\n    expect(hs256).toBe('HS256')\n    expect(hs384).toBe('HS384')\n    expect(hs512).toBe('HS512')\n\n    // Type-level test: these would cause compile errors if uncommented\n    // const rs256: SymmetricAlgorithm = 'RS256' // Error: Type '\"RS256\"' is not assignable to type 'SymmetricAlgorithm'\n  })\n\n  it('AsymmetricAlgorithm type should only include asymmetric algorithms', () => {\n    // These should be valid AsymmetricAlgorithm values\n    const asymmetricAlgs: AsymmetricAlgorithm[] = [\n      'RS256',\n      'RS384',\n      'RS512',\n      'PS256',\n      'PS384',\n      'PS512',\n      'ES256',\n      'ES384',\n      'ES512',\n      'EdDSA',\n    ]\n\n    expect(asymmetricAlgs).toHaveLength(10)\n\n    // Verify all asymmetric algorithms are included\n    expect(asymmetricAlgs).toContain('RS256')\n    expect(asymmetricAlgs).toContain('ES256')\n    expect(asymmetricAlgs).toContain('EdDSA')\n\n    // Type-level test: these would cause compile errors if uncommented\n    // const hs256: AsymmetricAlgorithm = 'HS256' // Error: Type '\"HS256\"' is not assignable to type 'AsymmetricAlgorithm'\n  })\n\n  it('SignatureAlgorithm type should include all algorithms', () => {\n    // SignatureAlgorithm should include both symmetric and asymmetric algorithms\n    const allAlgs: SignatureAlgorithm[] = [\n      'HS256',\n      'HS384',\n      'HS512',\n      'RS256',\n      'RS384',\n      'RS512',\n      'PS256',\n      'PS384',\n      'PS512',\n      'ES256',\n      'ES384',\n      'ES512',"
+      }
+    ],
+    "lockfileChanged": false
+  },
+  "candidates": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "strategy": "dodgy-diff",
+      "generatedByStrategies": [
+        "dodgy-diff"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "JWT.verify accepts a valid token when typ is an empty array (no restriction)",
+      "targetSymbol": "JWT.verify",
+      "hypothesis": "BASE ignores the unknown `typ` verification option and validates the token normally. HEAD destructures `typ` and passes it to `isTokenHeader(tokenHeader, typ)`. With `typ: []`, `isTyp` flattens the expected array to an empty list, so no header typ can ever match and HEAD throws JwtHeaderInvalid, whereas BASE resolves the payload.",
+      "code": "import { describe, it, expect } from 'vitest'\nimport * as JWT from '../src/utils/jwt/jwt.js'\n\ndescribe('JWT.verify typ option boundary', () => {\n  it('accepts a valid token when typ is an empty array', async () => {\n    const secret = 'test-secret-value-for-jwt'\n    const token = await JWT.sign({ sub: 'user-1' }, secret, 'HS256')\n    const opts = { alg: 'HS256' as const, typ: [] as string[] }\n\n    const payload = await JWT.verify(token, secret, opts)\n    expect(payload.sub).toBe('user-1')\n  })\n})",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T21:57:32.527Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "strategy": "dodgy-diff",
+      "generatedByStrategies": [
+        "dodgy-diff"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "JWT.verify accepts a valid token when typ is an empty string",
+      "targetSymbol": "JWT.verify",
+      "hypothesis": "BASE does not inspect the `typ` option, so a valid HS256 token resolves. HEAD treats a non-undefined `typ` as required and calls `isTyp`; normalizing the empty expected string to '' never matches the header typ 'JWT', so HEAD rejects with JwtHeaderInvalid. The empty string should behave like an absent restriction, making this a behavioral regression.",
+      "code": "import { describe, it, expect } from 'vitest'\nimport * as JWT from '../src/utils/jwt/jwt.js'\n\ndescribe('JWT.verify typ option boundary', () => {\n  it('accepts a valid token when typ is an empty string', async () => {\n    const secret = 'test-secret-value-for-jwt'\n    const token = await JWT.sign({ sub: 'user-2' }, secret, 'HS256')\n    const opts = { alg: 'HS256' as const, typ: '' }\n\n    const payload = await JWT.verify(token, secret, opts)\n    expect(payload.sub).toBe('user-2')\n  })\n})",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T21:57:32.527Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "strategy": "intent-aware",
+      "generatedByStrategies": [
+        "intent-aware"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "Default isTokenHeader rejects non-canonical typ values",
+      "targetSymbol": "isTokenHeader",
+      "hypothesis": "The PR adds a typ option but also loosens the default header validation to accept case-insensitive and application/-prefixed typ values. On BASE, a header with typ 'jwt' or 'application/jwt' is rejected; on HEAD it is accepted, which is a collateral behavioral regression not required by the stated feature.",
+      "code": "import { describe, it, expect } from 'vitest'\nimport { isTokenHeader } from '../src/utils/jwt/jwt.js'\n\ndescribe('isTokenHeader default typ strictness', () => {\n  it('rejects a header with lowercase typ \"jwt\" when no typ option is provided', () => {\n    expect(isTokenHeader({ alg: 'HS256', typ: 'jwt' })).toBe(false)\n  })\n\n  it('rejects a header with \"application/jwt\" typ when no typ option is provided', () => {\n    expect(isTokenHeader({ alg: 'HS256', typ: 'application/jwt' })).toBe(false)\n  })\n})",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T21:57:26.506Z"
+    }
+  ],
+  "receipts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "candidateFilePath": "__ephemeral_catch__/dodgy-diff-01.test.ts",
+      "baseSha": "0e24cf650659915629e8b3c401a4799dc89604b3",
+      "headSha": "9995a384d90bc5aa42b70d7a761469e278ee5076",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with SUT_RUNTIME_CRASH (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "0e24cf650659915629e8b3c401a4799dc89604b3",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 600,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "0e24cf650659915629e8b3c401a4799dc89604b3",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 582,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "9995a384d90bc5aa42b70d7a761469e278ee5076",
+          "runIndex": 1,
+          "outcome": "SUT_RUNTIME_CRASH",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 640,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "JwtHeaderInvalid",
+              "message": "jwt header is invalid: {\"alg\":\"HS256\",\"typ\":\"JWT\"}",
+              "classification": "SUT_RUNTIME_CRASH",
+              "topUserFrame": {
+                "filePath": "<worktree>/src/utils/jwt/jwt.ts",
+                "line": 139,
+                "column": 11,
+                "functionName": "Module.verify",
+                "isInsideCandidateTest": false,
+                "isNodeModules": false
+              },
+              "rawStack": "JwtHeaderInvalid: jwt header is invalid: {\"alg\":\"HS256\",\"typ\":\"JWT\"}\n    at Module.verify (<worktree>/src/utils/jwt/jwt.ts:139:11)\n    at <worktree>/__ephemeral_catch__/dodgy-diff-01-r1.test.ts:10:31\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:2783:20"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "9995a384d90bc5aa42b70d7a761469e278ee5076",
+          "runIndex": 2,
+          "outcome": "SUT_RUNTIME_CRASH",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 587,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "JwtHeaderInvalid",
+              "message": "jwt header is invalid: {\"alg\":\"HS256\",\"typ\":\"JWT\"}",
+              "classification": "SUT_RUNTIME_CRASH",
+              "topUserFrame": {
+                "filePath": "<worktree>/src/utils/jwt/jwt.ts",
+                "line": 139,
+                "column": 11,
+                "functionName": "Module.verify",
+                "isInsideCandidateTest": false,
+                "isNodeModules": false
+              },
+              "rawStack": "JwtHeaderInvalid: jwt header is invalid: {\"alg\":\"HS256\",\"typ\":\"JWT\"}\n    at Module.verify (<worktree>/src/utils/jwt/jwt.ts:139:11)\n    at <worktree>/__ephemeral_catch__/dodgy-diff-01-r2.test.ts:10:31\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:2783:20"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "linked-node-modules",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:57:35.402Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "candidateFilePath": "__ephemeral_catch__/dodgy-diff-02.test.ts",
+      "baseSha": "0e24cf650659915629e8b3c401a4799dc89604b3",
+      "headSha": "9995a384d90bc5aa42b70d7a761469e278ee5076",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with SUT_RUNTIME_CRASH (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "0e24cf650659915629e8b3c401a4799dc89604b3",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 592,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "0e24cf650659915629e8b3c401a4799dc89604b3",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 604,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "9995a384d90bc5aa42b70d7a761469e278ee5076",
+          "runIndex": 1,
+          "outcome": "SUT_RUNTIME_CRASH",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 585,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "JwtHeaderInvalid",
+              "message": "jwt header is invalid: {\"alg\":\"HS256\",\"typ\":\"JWT\"}",
+              "classification": "SUT_RUNTIME_CRASH",
+              "topUserFrame": {
+                "filePath": "<worktree>/src/utils/jwt/jwt.ts",
+                "line": 139,
+                "column": 11,
+                "functionName": "Module.verify",
+                "isInsideCandidateTest": false,
+                "isNodeModules": false
+              },
+              "rawStack": "JwtHeaderInvalid: jwt header is invalid: {\"alg\":\"HS256\",\"typ\":\"JWT\"}\n    at Module.verify (<worktree>/src/utils/jwt/jwt.ts:139:11)\n    at <worktree>/__ephemeral_catch__/dodgy-diff-02-r1.test.ts:10:31\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:2783:20"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "9995a384d90bc5aa42b70d7a761469e278ee5076",
+          "runIndex": 2,
+          "outcome": "SUT_RUNTIME_CRASH",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 590,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "JwtHeaderInvalid",
+              "message": "jwt header is invalid: {\"alg\":\"HS256\",\"typ\":\"JWT\"}",
+              "classification": "SUT_RUNTIME_CRASH",
+              "topUserFrame": {
+                "filePath": "<worktree>/src/utils/jwt/jwt.ts",
+                "line": 139,
+                "column": 11,
+                "functionName": "Module.verify",
+                "isInsideCandidateTest": false,
+                "isNodeModules": false
+              },
+              "rawStack": "JwtHeaderInvalid: jwt header is invalid: {\"alg\":\"HS256\",\"typ\":\"JWT\"}\n    at Module.verify (<worktree>/src/utils/jwt/jwt.ts:139:11)\n    at <worktree>/__ephemeral_catch__/dodgy-diff-02-r2.test.ts:10:31\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:2783:20"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "linked-node-modules",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:57:37.803Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "candidateFilePath": "__ephemeral_catch__/intent-aware-01.test.ts",
+      "baseSha": "0e24cf650659915629e8b3c401a4799dc89604b3",
+      "headSha": "9995a384d90bc5aa42b70d7a761469e278ee5076",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "0e24cf650659915629e8b3c401a4799dc89604b3",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 561,
+          "numTotalTests": 2,
+          "numPassedTests": 2,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "0e24cf650659915629e8b3c401a4799dc89604b3",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 635,
+          "numTotalTests": 2,
+          "numPassedTests": 2,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "9995a384d90bc5aa42b70d7a761469e278ee5076",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 589,
+          "numTotalTests": 2,
+          "numPassedTests": 0,
+          "numFailedTests": 2,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected true to be false // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "true",
+              "expected": "false",
+              "topUserFrame": {
+                "filePath": "<worktree>/__ephemeral_catch__/intent-aware-01-r1.test.ts",
+                "line": 6,
+                "column": 57,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected true to be false // Object.is equality\n    at <worktree>/__ephemeral_catch__/intent-aware-01-r1.test.ts:6:57\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:1628:35\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:2783:26\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3319:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3314:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3299:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3257:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3876:64"
+            },
+            {
+              "name": "AssertionError",
+              "message": "expected true to be false // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "true",
+              "expected": "false",
+              "topUserFrame": {
+                "filePath": "<worktree>/__ephemeral_catch__/intent-aware-01-r1.test.ts",
+                "line": 10,
+                "column": 69,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected true to be false // Object.is equality\n    at <worktree>/__ephemeral_catch__/intent-aware-01-r1.test.ts:10:69\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:1628:35\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:2783:26\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3319:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3314:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3299:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3257:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3876:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "9995a384d90bc5aa42b70d7a761469e278ee5076",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 603,
+          "numTotalTests": 2,
+          "numPassedTests": 0,
+          "numFailedTests": 2,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected true to be false // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "true",
+              "expected": "false",
+              "topUserFrame": {
+                "filePath": "<worktree>/__ephemeral_catch__/intent-aware-01-r2.test.ts",
+                "line": 6,
+                "column": 57,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected true to be false // Object.is equality\n    at <worktree>/__ephemeral_catch__/intent-aware-01-r2.test.ts:6:57\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:1628:35\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:2783:26\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3319:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3314:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3299:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3257:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3876:64"
+            },
+            {
+              "name": "AssertionError",
+              "message": "expected true to be false // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "true",
+              "expected": "false",
+              "topUserFrame": {
+                "filePath": "<worktree>/__ephemeral_catch__/intent-aware-01-r2.test.ts",
+                "line": 10,
+                "column": 69,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected true to be false // Object.is equality\n    at <worktree>/__ephemeral_catch__/intent-aware-01-r2.test.ts:10:69\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:1628:35\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:2783:26\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3319:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3314:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3299:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3257:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3876:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "linked-node-modules",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:57:40.218Z"
+    }
+  ],
+  "rubFakeVerdicts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "action": "BOOST",
+      "priorScore": 0.9,
+      "scoreDelta": 0.4,
+      "summary": "BOOST (prior=0.90, delta=+0.40): RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT, RF_BOOST_SUT_CRASH_IN_CHANGED_HUNK.",
+      "findings": [
+        {
+          "ruleId": "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+          "severity": "BOOST",
+          "weight": 0.1,
+          "message": "Candidate directly imports unchanged eligible symbol(s): verify.",
+          "evidence": "verify"
+        },
+        {
+          "ruleId": "RF_BOOST_SUT_CRASH_IN_CHANGED_HUNK",
+          "severity": "BOOST",
+          "weight": 0.3,
+          "message": "Uncaught SUT runtime crash on head originates directly within a modified diff hunk/symbol range under type-safe inputs.",
+          "evidence": "<worktree>/src/utils/jwt/jwt.ts:139"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 1,
+        "strongAssertionCount": 1,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "verify"
+        ],
+        "matchedChangedFiles": [
+          "src/utils/jwt/jwt.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "action": "BOOST",
+      "priorScore": 0.9,
+      "scoreDelta": 0.4,
+      "summary": "BOOST (prior=0.90, delta=+0.40): RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT, RF_BOOST_SUT_CRASH_IN_CHANGED_HUNK.",
+      "findings": [
+        {
+          "ruleId": "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+          "severity": "BOOST",
+          "weight": 0.1,
+          "message": "Candidate directly imports unchanged eligible symbol(s): verify.",
+          "evidence": "verify"
+        },
+        {
+          "ruleId": "RF_BOOST_SUT_CRASH_IN_CHANGED_HUNK",
+          "severity": "BOOST",
+          "weight": 0.3,
+          "message": "Uncaught SUT runtime crash on head originates directly within a modified diff hunk/symbol range under type-safe inputs.",
+          "evidence": "<worktree>/src/utils/jwt/jwt.ts:139"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 1,
+        "strongAssertionCount": 1,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "verify"
+        ],
+        "matchedChangedFiles": [
+          "src/utils/jwt/jwt.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "action": "DOWNRANK",
+      "priorScore": 0.15,
+      "scoreDelta": -0.35,
+      "summary": "DOWNRANK (prior=0.15, delta=-0.35): RF_DOWNRANK_SIGNATURE_CHANGED.",
+      "findings": [
+        {
+          "ruleId": "RF_DOWNRANK_SIGNATURE_CHANGED",
+          "severity": "DOWNRANK",
+          "weight": -0.35,
+          "message": "Candidate targets modified symbol \"isTokenHeader\" whose TypeScript signature changed between base and head.",
+          "evidence": "(obj: unknown) => obj is TokenHeader -> (obj: unknown, typ?: string | string[]) => obj is TokenHeader"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 2,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 2,
+        "strongAssertionCount": 2,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "isTokenHeader"
+        ],
+        "matchedChangedFiles": [
+          "src/utils/jwt/jwt.ts"
+        ]
+      }
+    }
+  ],
+  "assessments": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "decision": "SUPPRESS",
+      "finalScore": 0.3375,
+      "meanJudgeProbability": 0.15,
+      "voteSpread": 0,
+      "majorityLabel": "BRITTLE_OR_FAKE_TEST",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.9,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "BRITTLE_OR_FAKE_TEST",
+          "regressionProbability": 0.15,
+          "severity": "LOW",
+          "rationale": "The test passes `typ: []` and expects JWT.verify to accept the token. In HEAD, the new `typ?: string | string[]` option is passed to `isTokenHeader`, and `isTyp` flattens an empty expected array to no acceptable values, so rejection is a logical consequence of the new option. The PR only documents that a set `typ` must match; it does not specify empty-array semantics as 'accept any typ'. Thus the test asserts an invented boundary expectation rather than a documented regression. The HEAD crash at jwt.ts:139 is real but caused by the test's over-specified empty-array input.",
+          "citedRubFakeRules": [
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+            "RF_BOOST_SUT_CRASH_IN_CHANGED_HUNK"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 16391
+        }
+      ],
+      "assessedAt": "2026-12-01T21:57:40.454Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "decision": "SUPPRESS",
+      "finalScore": 0.2625,
+      "meanJudgeProbability": 0.05,
+      "voteSpread": 0,
+      "majorityLabel": "INTENTIONAL_CHANGE",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.9,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "INTENTIONAL_CHANGE",
+          "regressionProbability": 0.05,
+          "severity": "LOW",
+          "rationale": "HEAD intentionally adds typ enforcement: isTokenHeader(obj, typ) now requires isTyp(objWithAlg.typ, typ) whenever typ !== undefined (diff lines 57-59), and verify passes verifyOpts.typ (line 230). The JSDoc says 'When set, the token must have it'. Passing typ:'' is a defined value, so HEAD correctly rejects a token whose typ is 'JWT'; BASE ignored the option entirely. The test's assumption that '' should behave like an absent restriction is unsupported by the PR intent/spec, so this is expected new-option behavior, not an unintended regression.",
+          "citedRubFakeRules": [],
+          "parseStatus": "OK",
+          "latencyMs": 8767
+        }
+      ],
+      "assessedAt": "2026-12-01T21:57:40.454Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "decision": "SUPPRESS",
+      "finalScore": 0.0975,
+      "meanJudgeProbability": 0.08,
+      "voteSpread": 0,
+      "majorityLabel": "INTENTIONAL_CHANGE",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "DOWNRANK",
+      "rubFakePriorScore": 0.15,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "INTENTIONAL_CHANGE",
+          "regressionProbability": 0.08,
+          "severity": "LOW",
+          "rationale": "The candidate asserts that default isTokenHeader must reject typ 'jwt' and 'application/jwt'. The HEAD diff intentionally changes the default branch to use isTyp(objWithAlg.typ, 'JWT'), and isTyp normalizes case and strips the 'application/' prefix. The added comment explicitly cites RFC 7515 4.1.9 for case-insensitivity and optional application/ prefix. Thus the observed BASE-false/HEAD-true behavior is the intended new validation semantics, not an unintended regression.",
+          "citedRubFakeRules": [
+            "RF_DOWNRANK_SIGNATURE_CHANGED"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 1116
+        }
+      ],
+      "assessedAt": "2026-12-01T21:57:40.454Z"
+    }
+  ],
+  "surfacedCatches": [],
+  "telemetry": {
+    "totalDurationMs": 61532,
+    "inputTokens": 13732,
+    "outputTokens": 20352,
+    "funnel": {
+      "generated": 3,
+      "repairedOnBase": 0,
+      "verifiedWeakCatches": 3,
+      "survivedRubFake": 3,
+      "assessed": 3,
+      "surfaced": 0
+    },
+    "targetPackages": [
+      ""
+    ]
+  },
+  "completedAt": "2026-12-01T21:57:56.846Z"
+}

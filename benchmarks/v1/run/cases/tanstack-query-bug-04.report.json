@@ -1,0 +1,593 @@
+{
+  "schemaVersion": "1.1",
+  "provenance": {
+    "toolVersion": "0.1.0",
+    "nodeVersion": "v26.13.1",
+    "platform": "win32-arm64",
+    "config": {
+      "benchmarkCaseId": "tanstack-query-bug-04",
+      "maxCandidates": 4,
+      "confirmationRuns": 1,
+      "assessKilledCandidatesForAblation": true
+    },
+    "llm": {
+      "generator": {
+        "provider": "openrouter",
+        "model": "deepseek/deepseek-v4.1-flash-1017"
+      },
+      "judges": [
+        {
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017"
+        }
+      ],
+      "judgeIsGenerator": true
+    },
+    "replay": false
+  },
+  "repoRoot": "<capture-tmp>\\jittest-bench-repos\\tanstack-query",
+  "baseSha": "ec1910188588b182394a589313678714bc6a1798",
+  "headSha": "d7543db62197cb32d4823e0e70b4d2376b6ebe55",
+  "diffContext": {
+    "schemaVersion": "1.0",
+    "repoRoot": "<capture-tmp>\\jittest-bench-repos\\tanstack-query",
+    "baseSha": "ec1910188588b182394a589313678714bc6a1798",
+    "headSha": "d7543db62197cb32d4823e0e70b4d2376b6ebe55",
+    "extractedAt": "2026-12-01T22:03:20.666Z",
+    "changeMetadata": {
+      "commitMessages": [],
+      "prTitle": "refactor: simplify rule in stable-query-client.rule.ts",
+      "prBody": "Routine internal readability cleanup with no intended behavioral change."
+    },
+    "owningPackages": [
+      {
+        "name": "@tanstack/eslint-plugin-query",
+        "rootDir": "<capture-tmp>\\jittest-bench-repos\\tanstack-query\\packages\\eslint-plugin-query",
+        "relativeRootDir": "packages/eslint-plugin-query",
+        "packageManager": "pnpm",
+        "tsconfigPath": "packages/eslint-plugin-query/tsconfig.json",
+        "vitestConfigPath": "packages/eslint-plugin-query/vite.config.ts"
+      }
+    ],
+    "changedFiles": [
+      {
+        "path": ".changeset/modern-llamas-warn.md",
+        "status": "deleted",
+        "category": "other",
+        "hunks": [
+          {
+            "oldStart": 1,
+            "oldCount": 5,
+            "newStart": 0,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "---",
+              "\"@tanstack/eslint-plugin-query\": patch",
+              "---",
+              "",
+              "Fix stable-query-client detection for arrow functions, function expressions, and clients created directly in JSX. Keep state initializers and nested helper functions valid."
+            ]
+          }
+        ]
+      },
+      {
+        "path": "docs/eslint/stable-query-client.md",
+        "status": "modified",
+        "category": "other",
+        "hunks": [
+          {
+            "oldStart": 12,
+            "oldCount": 2,
+            "newStart": 11,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "This rule checks function declarations, function expressions, and arrow functions used as React components or custom hooks. It also reports clients created directly in JSX. Automatic fixes are available when the client is assigned to a variable.",
+              ""
+            ]
+          }
+        ]
+      },
+      {
+        "path": "packages/eslint-plugin-query/src/__tests__/stable-query-client.test.ts",
+        "status": "modified",
+        "category": "test",
+        "hunks": [
+          {
+            "oldStart": 9,
+            "oldCount": 13,
+            "newStart": 8,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "    ...[",
+              "      'const Component = () => { const [client] = React.useState(() => new QueryClient()); return client; }',",
+              "      'const useClient = () => React.useState(() => new QueryClient());',",
+              "      'const Component = function() { const [client] = React.useState(() => new QueryClient()); return client; }',",
+              "      'function Component() { const [client] = React.useState(() => { const client = new QueryClient(); return client; }); return client; }',",
+              "      'const Component = () => { const [client] = React.useState(() => { const client = new QueryClient(); return client; }); return client; }',",
+              "      'function Component() { function createClient() { const client = new QueryClient(); return client; } return createClient; }',",
+              "      'const createClient = () => { const client = new QueryClient(); return client; }',",
+              "      'const ServerComponent = async () => { const client = new QueryClient(); return client; }',",
+              "      'const client = new QueryClient();',",
+              "    ].map((code) => ({",
+              "      code: `import { QueryClient } from \"@tanstack/react-query\";\\n${code}`,",
+              "    })),"
+            ]
+          },
+          {
+            "oldStart": 135,
+            "oldCount": 21,
+            "newStart": 121,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "    ...['Component', 'useClient'].flatMap((name) =>",
+              "      ['() =>', 'function()'].map((fn) => ({",
+              "        code: `import { QueryClient } from \"@tanstack/react-query\";",
+              "const ${name} = ${fn} { const client = new QueryClient(); return client; }`,",
+              "        output: `import { QueryClient } from \"@tanstack/react-query\";",
+              "const ${name} = ${fn} { const [client] = React.useState(() => new QueryClient()); return client; }`,",
+              "        errors: [{ messageId: 'unstable' as const }],",
+              "      })),",
+              "    ),",
+              "    ...[",
+              "      'function Component() { return <QueryClientProvider client={new QueryClient()} />; }',",
+              "      'const Component = () => { return <QueryClientProvider client={new QueryClient()} />; }',",
+              "      'const Component = () => <QueryClientProvider client={new QueryClient()} />;',",
+              "      'const useClient = () => new QueryClient();',",
+              "    ].map((code) => ({",
+              "      filename: 'test.tsx',",
+              "      languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },",
+              "      code: `import { QueryClient, QueryClientProvider } from \"@tanstack/react-query\";\\n${code}`,",
+              "      output: null,",
+              "      errors: [{ messageId: 'unstable' as const }],",
+              "    })),"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "packages/eslint-plugin-query/src/rules/stable-query-client/stable-query-client.rule.ts",
+        "status": "modified",
+        "category": "source",
+        "hunks": [
+          {
+            "oldStart": 38,
+            "oldCount": 0,
+            "newStart": 39,
+            "newCount": 1,
+            "addedLines": [
+              "          node.parent.type !== AST_NODE_TYPES.VariableDeclarator ||"
+            ],
+            "removedLines": []
+          },
+          {
+            "oldStart": 47,
+            "oldCount": 15,
+            "newStart": 48,
+            "newCount": 4,
+            "addedLines": [
+              "        const fnAncestor = ASTUtils.getFunctionAncestor(",
+              "          context.sourceCode,",
+              "          node,",
+              "        )"
+            ],
+            "removedLines": [
+              "        const fnAncestor = context.sourceCode",
+              "          .getAncestors(node)",
+              "          .reverse()",
+              "          .find((ancestor) =>",
+              "            ASTUtils.isNodeOfOneOf(ancestor, [",
+              "              AST_NODE_TYPES.FunctionDeclaration,",
+              "              AST_NODE_TYPES.FunctionExpression,",
+              "              AST_NODE_TYPES.ArrowFunctionExpression,",
+              "            ]),",
+              "          )",
+              "        const fnName =",
+              "          fnAncestor?.parent.type === AST_NODE_TYPES.VariableDeclarator &&",
+              "          fnAncestor.parent.id.type === AST_NODE_TYPES.Identifier",
+              "            ? fnAncestor.parent.id",
+              "            : fnAncestor?.id"
+            ]
+          },
+          {
+            "oldStart": 65,
+            "oldCount": 1,
+            "newStart": 55,
+            "newCount": 1,
+            "addedLines": [
+              "          !ASTUtils.isValidReactComponentOrHookName(fnAncestor?.id) ||"
+            ],
+            "removedLines": [
+              "          !ASTUtils.isValidReactComponentOrHookName(fnName) ||"
+            ]
+          },
+          {
+            "oldStart": 72,
+            "oldCount": 4,
+            "newStart": 62,
+            "newCount": 1,
+            "addedLines": [
+              "          node: node.parent,"
+            ],
+            "removedLines": [
+              "          node:",
+              "            node.parent.type === AST_NODE_TYPES.VariableDeclarator",
+              "              ? node.parent",
+              "              : node,"
+            ]
+          },
+          {
+            "oldStart": 80,
+            "oldCount": 4,
+            "newStart": 67,
+            "newCount": 1,
+            "addedLines": [
+              "            if (parent.id.type !== AST_NODE_TYPES.Identifier) {"
+            ],
+            "removedLines": [
+              "            if (",
+              "              parent.type !== AST_NODE_TYPES.VariableDeclarator ||",
+              "              parent.id.type !== AST_NODE_TYPES.Identifier",
+              "            ) {"
+            ]
+          }
+        ]
+      }
+    ],
+    "changedSymbols": [
+      {
+        "name": "rule",
+        "qualifiedName": "rule",
+        "kind": "variable",
+        "filePath": "packages/eslint-plugin-query/src/rules/stable-query-client/stable-query-client.rule.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "RuleModuleWithName<string, readonly unknown[], ExtraRuleDocs, ESLintUtils.RuleListener>",
+        "headSignature": "RuleModuleWithName<string, readonly unknown[], ExtraRuleDocs, ESLintUtils.RuleListener>",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 12,
+          "end": 104
+        },
+        "headRange": {
+          "start": 12,
+          "end": 88
+        },
+        "baseSourceExcerpt": "rule = createRule({\n  name,\n  meta: {\n    type: 'problem',\n    docs: {\n      description: 'Makes sure that QueryClient is stable',\n      recommended: 'error',\n    },\n    messages: {\n      unstable: [\n        'QueryClient is not stable. It should be either extracted from the component or wrapped in React.useState.',\n        'See https://tkdodo.eu/blog/react-query-fa-qs#2-the-queryclient-is-not-stable',\n      ].join('\\n'),\n      fixTo: 'Fix to {{result}}',\n    },\n    hasSuggestions: true,\n    fixable: 'code',\n    schema: [],\n  },\n  defaultOptions: [],\n\n  create: detectTanstackQueryImports((context, _, helpers) => {\n    return {\n      NewExpression: (node) => {\n        if (\n          node.callee.type !== AST_NODE_TYPES.Identifier ||\n          node.callee.name !== 'QueryClient' ||\n          !helpers.isSpecificTanstackQueryImport(\n            node.callee,\n            '@tanstack/react-query',\n          )\n        ) {\n          return\n        }\n\n        const fnAncestor = context.sourceCode\n          .getAncestors(node)\n          .reverse()\n          .find((ancestor) =>\n            ASTUtils.isNodeOfOneOf(ancestor, [\n              AST_NODE_TYPES.FunctionDeclaration,\n              AST_NODE_TYPES.FunctionExpression,\n              AST_NODE_TYPES.ArrowFunctionExpression,\n            ]),\n          )\n        const fnName =\n          fnAncestor?.parent.type === AST_NODE_TYPES.VariableDeclarator &&\n          fnAncestor.parent.id.type === AST_NODE_TYPES.Identifier\n            ? fnAncestor.parent.id\n            : fnAncestor?.id\n        const isReactServerComponent = fnAncestor?.async === true\n\n        if (\n          !ASTUtils.isValidReactComponentOrHookName(fnName) ||\n          isReactServerComponent\n        ) {\n          return\n        }\n\n        context.report({\n          node:\n            node.parent.type === AST_NODE_TYPES.VariableDeclarator\n              ? node.parent\n              : node,\n          messageId: 'unstable',\n          fix: (() => {\n            const { parent } = node\n\n            if (\n              parent.type !== AST_NODE_TYPES.VariableDeclarator ||\n              parent.id.type !== AST_NODE_TYPES.Identifier\n            ) {\n              return\n            }\n\n            // we need the fallbacks for backwards compat with eslint < 8.37.0\n            // oxlint-disable-next-line typescript/no-unnecessary-condition\n            const sourceCode = context.sourceCode ?? context.getSourceCode()\n            const nodeText = sourceCode.getText(node)\n            const variableName = parent.id.name\n\n            return (fixer: TSESLint.RuleFixer) => {\n              return fixer.replaceTextRange(\n                [parent.range[0], parent.range[1]],\n                `[${variableName}] = React.useState(() => ${nodeText})`,\n              )\n            }\n          })(),\n        })\n      },\n    }\n  }),\n})",
+        "eligibleForCatchingTest": true
+      }
+    ],
+    "referencedTypes": [],
+    "relatedTestFiles": [],
+    "lockfileChanged": false
+  },
+  "candidates": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "strategy": "dodgy-diff",
+      "generatedByStrategies": [
+        "dodgy-diff"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "reports new QueryClient() returned directly from a hook",
+      "targetSymbol": "rule",
+      "hypothesis": "The diff adds `node.parent.type !== AST_NODE_TYPES.VariableDeclarator` to the early-return guard, so a `new QueryClient()` whose parent is a ReturnStatement (e.g. `return new QueryClient()`) is no longer reported. On BASE the rule reports the unstable client; on HEAD it silently returns.",
+      "code": "import { afterAll, describe, it } from 'vitest'\nimport { RuleTester } from '@typescript-eslint/rule-tester'\nimport { rule } from '../src/rules/stable-query-client/stable-query-client.rule.js'\n\nRuleTester.afterAll = afterAll\nRuleTester.describe = describe\nRuleTester.it = it\nRuleTester.itOnly = it.only\n\nconst ruleTester = new RuleTester()\n\nruleTester.run('stable-query-client', rule, {\n  valid: [],\n  invalid: [\n    {\n      code: `\n        import { QueryClient } from '@tanstack/react-query'\n        function useFoo() {\n          return new QueryClient()\n        }\n      `,\n      errors: [{ messageId: 'unstable' }],\n    },\n  ],\n})",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T22:04:05.305Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "strategy": "dodgy-diff",
+      "generatedByStrategies": [
+        "dodgy-diff"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "reports new QueryClient() inside an arrow-function component",
+      "targetSymbol": "rule",
+      "hypothesis": "The diff replaces the VariableDeclarator-aware name extraction (`fnAncestor.parent.id`) with `fnAncestor?.id`. For an arrow function assigned to a variable, the function node has no `id`, so the component name is lost and the rule no longer reports. On BASE the arrow component name is resolved from the VariableDeclarator and reported; on HEAD it is skipped (or crashes on the undefined name).",
+      "code": "import { afterAll, describe, it } from 'vitest'\nimport { RuleTester } from '@typescript-eslint/rule-tester'\nimport { rule } from '../src/rules/stable-query-client/stable-query-client.rule.js'\n\nRuleTester.afterAll = afterAll\nRuleTester.describe = describe\nRuleTester.it = it\nRuleTester.itOnly = it.only\n\nconst ruleTester = new RuleTester()\n\nruleTester.run('stable-query-client', rule, {\n  valid: [],\n  invalid: [\n    {\n      code: `\n        import { QueryClient } from '@tanstack/react-query'\n        const Foo = () => {\n          const client = new QueryClient()\n          return null\n        }\n      `,\n      errors: [{ messageId: 'unstable' }],\n    },\n  ],\n})",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T22:04:05.305Z"
+    }
+  ],
+  "receipts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "candidateFilePath": "packages/eslint-plugin-query/__ephemeral_catch__/dodgy-diff-01.test.ts",
+      "baseSha": "ec1910188588b182394a589313678714bc6a1798",
+      "headSha": "d7543db62197cb32d4823e0e70b4d2376b6ebe55",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "ec1910188588b182394a589313678714bc6a1798",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 2049,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": true,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-01-r1.json\n",
+          "stderrExcerpt": "\u001b[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:\n  - JSON import \"./package.json\" without import attributes (vite.config.ts:3:25). Add `with { type: 'json' }`\nSet `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.\u001b[39m\n"
+        },
+        {
+          "revision": "base",
+          "sha": "ec1910188588b182394a589313678714bc6a1798",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1630,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": true,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-01-r2.json\n",
+          "stderrExcerpt": "\u001b[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:\n  - JSON import \"./package.json\" without import attributes (vite.config.ts:3:25). Add `with { type: 'json' }`\nSet `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.\u001b[39m\n"
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "d7543db62197cb32d4823e0e70b4d2376b6ebe55",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1267,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": true,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "0",
+              "expected": "1",
+              "rawStack": "AssertionError [ERR_ASSERTION]: Should have 1 error but had 0: []\n\n0 !== 1\n\n    at RuleTester.#testInvalidTemplate (<worktree>\\node_modules\\.pnpm\\@typescript-eslint+rule-tes_2fe9bf7374b11e8ca84890dcd6fb832d\\node_modules\\@typescript-eslint\\rule-tester\\dist\\RuleTester.js:711:35)\n    at <worktree>\\node_modules\\.pnpm\\@typescript-eslint+rule-tes_2fe9bf7374b11e8ca84890dcd6fb832d\\node_modules\\@typescript-eslint\\rule-tester\\dist\\RuleTester.js:453:58\n    at <worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_b71eff14f93a463bc08f6a1bc67134f4/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:1632:35\n    at <worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_b71eff14f93a463bc08f6a1bc67134f4/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:2801:26\n    at <worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_b71eff14f93a463bc08f6a1bc67134f4/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:3338:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_b71eff14f93a463bc08f6a1bc67134f4/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:3333:10)\n    at <worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_b71eff14f93a463bc08f6a1bc67134f4/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:3318:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_b71eff14f93a463bc08f6a1bc67134f4/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:3276:10)"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-01-r1.json\n",
+          "stderrExcerpt": "\u001b[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:\n  - JSON import \"./package.json\" without import attributes (vite.config.ts:3:25). Add `with { type: 'json' }`\nSet `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.\u001b[39m\n"
+        },
+        {
+          "revision": "head",
+          "sha": "d7543db62197cb32d4823e0e70b4d2376b6ebe55",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1458,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": true,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "0",
+              "expected": "1",
+              "rawStack": "AssertionError [ERR_ASSERTION]: Should have 1 error but had 0: []\n\n0 !== 1\n\n    at RuleTester.#testInvalidTemplate (<worktree>\\node_modules\\.pnpm\\@typescript-eslint+rule-tes_2fe9bf7374b11e8ca84890dcd6fb832d\\node_modules\\@typescript-eslint\\rule-tester\\dist\\RuleTester.js:711:35)\n    at <worktree>\\node_modules\\.pnpm\\@typescript-eslint+rule-tes_2fe9bf7374b11e8ca84890dcd6fb832d\\node_modules\\@typescript-eslint\\rule-tester\\dist\\RuleTester.js:453:58\n    at <worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_b71eff14f93a463bc08f6a1bc67134f4/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:1632:35\n    at <worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_b71eff14f93a463bc08f6a1bc67134f4/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:2801:26\n    at <worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_b71eff14f93a463bc08f6a1bc67134f4/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:3338:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_b71eff14f93a463bc08f6a1bc67134f4/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:3333:10)\n    at <worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_b71eff14f93a463bc08f6a1bc67134f4/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:3318:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_b71eff14f93a463bc08f6a1bc67134f4/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:3276:10)"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-01-r2.json\n",
+          "stderrExcerpt": "\u001b[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:\n  - JSON import \"./package.json\" without import attributes (vite.config.ts:3:25). Add `with { type: 'json' }`\nSet `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.\u001b[39m\n"
+        }
+      ],
+      "environment": {
+        "installStrategy": "frozen-install",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T22:06:58.804Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "candidateFilePath": "packages/eslint-plugin-query/__ephemeral_catch__/dodgy-diff-02.test.ts",
+      "baseSha": "ec1910188588b182394a589313678714bc6a1798",
+      "headSha": "d7543db62197cb32d4823e0e70b4d2376b6ebe55",
+      "backend": "local-worktree",
+      "verdict": "INVALID_CANDIDATE",
+      "verdictReason": "Candidate did not pass on base (base: ASSERTION_FAILURE); head execution short-circuited.",
+      "determinism": {
+        "runsPerRevision": 1,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "ec1910188588b182394a589313678714bc6a1798",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1795,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": true,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "The rule fixed the code. Please add 'output' property.\n+ actual - expected\n\n  '\\n' +\n    \"        import { QueryClient } from '@tanstack/react-query'\\n\" +\n    '        const Foo = () => {\\n' +\n+   '          const [client] = React.useState(() => new QueryClient())\\n' +\n-   '          const client = new QueryClient()\\n' +\n    '          return null\\n' +\n    '        }\\n' +\n    '      '\n",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "\n        import { QueryClient } from '@tanstack/react-query'\n        const Foo = () => {\n          const [client] = React.useState(() => new QueryClient())\n          return null\n        }\n      ",
+              "expected": "\n        import { QueryClient } from '@tanstack/react-query'\n        const Foo = () => {\n          const client = new QueryClient()\n          return null\n        }\n      ",
+              "rawStack": "AssertionError [ERR_ASSERTION]: The rule fixed the code. Please add 'output' property.\n+ actual - expected\n\n  '\\n' +\n    \"        import { QueryClient } from '@tanstack/react-query'\\n\" +\n    '        const Foo = () => {\\n' +\n+   '          const [client] = React.useState(() => new QueryClient())\\n' +\n-   '          const client = new QueryClient()\\n' +\n    '          return null\\n' +\n    '        }\\n' +\n    '      '\n\n    at RuleTester.#testInvalidTemplate (<worktree>\\node_modules\\.pnpm\\@typescript-eslint+rule-tes_2fe9bf7374b11e8ca84890dcd6fb832d\\node_modules\\@typescript-eslint\\rule-tester\\dist\\RuleTester.js:898:35)\n    at <worktree>\\node_modules\\.pnpm\\@typescript-eslint+rule-tes_2fe9bf7374b11e8ca84890dcd6fb832d\\node_modules\\@typescript-eslint\\rule-tester\\dist\\RuleTester.js:453:58\n    at <worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_b71eff14f93a463bc08f6a1bc67134f4/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:1632:35\n    at <worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_b71eff14f93a463bc08f6a1bc67134f4/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:2801:26\n    at <worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_b71eff14f93a463bc08f6a1bc67134f4/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:3338:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_b71eff14f93a463bc08f6a1bc67134f4/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:3333:10)\n    at <worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_b71eff14f93a463bc08f6a1bc67134f4/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:3318:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_b71eff14f93a463bc08f6a1bc67134f4/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:3276:10)"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-02-r1.json\n",
+          "stderrExcerpt": "\u001b[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:\n  - JSON import \"./package.json\" without import attributes (vite.config.ts:3:25). Add `with { type: 'json' }`\nSet `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.\u001b[39m\n"
+        }
+      ],
+      "headRuns": [],
+      "environment": {
+        "installStrategy": "frozen-install",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T22:07:00.606Z"
+    }
+  ],
+  "rubFakeVerdicts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "action": "KILL",
+      "priorScore": 0,
+      "scoreDelta": 0.1,
+      "summary": "KILL (prior=0): vetoed by RF_KILL_EMPTY_OR_NO_ACTIVE_TESTS.",
+      "findings": [
+        {
+          "ruleId": "RF_KILL_EMPTY_OR_NO_ACTIVE_TESTS",
+          "severity": "KILL",
+          "weight": 0,
+          "message": "Candidate contains zero active it()/test() blocks."
+        },
+        {
+          "ruleId": "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+          "severity": "BOOST",
+          "weight": 0.1,
+          "message": "Candidate directly imports unchanged eligible symbol(s): rule.",
+          "evidence": "rule"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 0,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 0,
+        "strongAssertionCount": 0,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "rule"
+        ],
+        "matchedChangedFiles": [
+          "packages/eslint-plugin-query/src/rules/stable-query-client/stable-query-client.rule.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "action": "KILL",
+      "priorScore": 0,
+      "scoreDelta": 0,
+      "summary": "Killed: candidate receipt verdict is \"INVALID_CANDIDATE\" (expected \"VERIFIED_WEAK_CATCH\").",
+      "findings": [
+        {
+          "ruleId": "RF_KILL_NON_WEAK_CATCH",
+          "severity": "KILL",
+          "weight": 0,
+          "message": "Receipt verdict \"INVALID_CANDIDATE\" is not VERIFIED_WEAK_CATCH.",
+          "evidence": "Candidate did not pass on base (base: ASSERTION_FAILURE); head execution short-circuited."
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 0,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 0,
+        "strongAssertionCount": 0,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "rule"
+        ],
+        "matchedChangedFiles": [
+          "packages/eslint-plugin-query/src/rules/stable-query-client/stable-query-client.rule.ts"
+        ]
+      }
+    }
+  ],
+  "assessments": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "decision": "SUPPRESS",
+      "finalScore": 0,
+      "meanJudgeProbability": 0.92,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "KILL",
+      "rubFakePriorScore": 0,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.92,
+          "severity": "MEDIUM",
+          "rationale": "The diff adds `node.parent.type !== AST_NODE_TYPES.VariableDeclarator` to the early-return guard, so `new QueryClient()` whose parent is a ReturnStatement is skipped. The candidate test `return new QueryClient()` inside `useFoo` passes on BASE (1 error) and fails on HEAD (0 errors), exactly matching the new guard. The PR claims no behavioral change, so this suppression is unintended. RubFake's RF_KILL_EMPTY_OR_NO_ACTIVE_TESTS is a false positive because RuleTester.run registers the test; execution confirms it is active.",
+          "citedRubFakeRules": [
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 8801
+        }
+      ],
+      "assessedAt": "2026-12-01T22:07:59.683Z"
+    }
+  ],
+  "surfacedCatches": [],
+  "telemetry": {
+    "totalDurationMs": 291081,
+    "inputTokens": 3117,
+    "outputTokens": 11537,
+    "funnel": {
+      "generated": 2,
+      "repairedOnBase": 0,
+      "verifiedWeakCatches": 1,
+      "survivedRubFake": 0,
+      "assessed": 1,
+      "surfaced": 0
+    },
+    "strategyErrors": [
+      {
+        "strategy": "intent-aware",
+        "message": "[openrouter:deepseek/deepseek-v4.1-flash-1017] Empty or missing string content in completion response (finish_reason=length)."
+      }
+    ],
+    "targetPackages": [
+      "packages/eslint-plugin-query"
+    ]
+  },
+  "completedAt": "2026-12-01T22:08:08.485Z"
+}

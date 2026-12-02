@@ -1,0 +1,1313 @@
+{
+  "schemaVersion": "1.1",
+  "provenance": {
+    "toolVersion": "0.1.0",
+    "nodeVersion": "v26.13.1",
+    "platform": "win32-arm64",
+    "config": {
+      "benchmarkCaseId": "mcp-sdk-bug-07",
+      "maxCandidates": 4,
+      "confirmationRuns": 1,
+      "assessKilledCandidatesForAblation": true
+    },
+    "llm": {
+      "generator": {
+        "provider": "openrouter",
+        "model": "deepseek/deepseek-v4.1-flash-1017"
+      },
+      "judges": [
+        {
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017"
+        }
+      ],
+      "judgeIsGenerator": true
+    },
+    "replay": false
+  },
+  "repoRoot": "<capture-tmp>\\jittest-bench-repos\\mcp-sdk",
+  "baseSha": "e765b3be84b7eba1837ba8da84acd6898cc47c65",
+  "headSha": "2237555ed036c3e80341c0f3c28684e9c3ff0728",
+  "diffContext": {
+    "schemaVersion": "1.0",
+    "repoRoot": "<capture-tmp>\\jittest-bench-repos\\mcp-sdk",
+    "baseSha": "e765b3be84b7eba1837ba8da84acd6898cc47c65",
+    "headSha": "2237555ed036c3e80341c0f3c28684e9c3ff0728",
+    "extractedAt": "2026-12-01T21:55:44.938Z",
+    "changeMetadata": {
+      "commitMessages": [],
+      "prTitle": "refactor: simplify classifyProbeOutcome in probeClassifier.ts",
+      "prBody": "Routine internal readability cleanup with no intended behavioral change."
+    },
+    "owningPackages": [
+      {
+        "name": "@modelcontextprotocol/client",
+        "rootDir": "<capture-tmp>\\jittest-bench-repos\\mcp-sdk\\packages\\client",
+        "relativeRootDir": "packages/client",
+        "packageManager": "pnpm",
+        "tsconfigPath": "packages/client/tsconfig.json",
+        "vitestConfigPath": "packages/client/vitest.config.js"
+      }
+    ],
+    "changedFiles": [
+      {
+        "path": ".changeset/probe-unusable-2xx-reply-message.md",
+        "status": "deleted",
+        "category": "other",
+        "hunks": [
+          {
+            "oldStart": 1,
+            "oldCount": 8,
+            "newStart": 0,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "---",
+              "'@modelcontextprotocol/client': patch",
+              "---",
+              "",
+              "With `versionNegotiation` in `'auto'` or pin mode, a `server/discover` probe answered with a 2xx that carries no usable reply (an empty or",
+              "non-JSON body, a `204`, a missing or unexpected content type) still rejects `connect()` with `EraNegotiationFailed`. The message now says",
+              "`the server answered with an unusable reply (...)` instead of reading like a network failure. To connect to a 2025 server behind a front that",
+              "answers the probe this way, pass `connect(transport, { prior: { kind: 'legacy' } })` or use `mode: 'legacy'`."
+            ]
+          }
+        ]
+      },
+      {
+        "path": "docs/migration/support-2026-07-28.md",
+        "status": "modified",
+        "category": "other",
+        "hunks": [
+          {
+            "oldStart": 82,
+            "oldCount": 1,
+            "newStart": 82,
+            "newCount": 1,
+            "addedLines": [
+              "also never era evidence: `connect()` rejects with `SdkHttpError(EraNegotiationFailed)`. Probe timeouts are **transport-aware**: on **stdio** a server that does not"
+            ],
+            "removedLines": [
+              "also never era evidence: `connect()` rejects with `SdkHttpError(EraNegotiationFailed)`. A `2xx` probe answer that carries no usable reply (an empty or non-JSON body, a `204`, a missing or unexpected content type) is not era evidence either: `connect()` rejects with `SdkError(EraNegotiationFailed)`. Probe timeouts are **transport-aware**: on **stdio** a server that does not"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "docs/protocol-versions.md",
+        "status": "modified",
+        "category": "other",
+        "hunks": [
+          {
+            "oldStart": 102,
+            "oldCount": 2,
+            "newStart": 101,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "A `2xx` answer that carries no usable reply (an empty or non-JSON body, a `204`, a missing or unexpected content type) is not era evidence: `connect()` rejects with `SdkError(EraNegotiationFailed)` and the message says `the server answered with an unusable reply`. To connect to a 2025 server behind a front that answers the probe this way, pass `connect(transport, { prior: { kind: 'legacy' } })`.",
+              ""
+            ]
+          }
+        ]
+      },
+      {
+        "path": "docs/troubleshooting.md",
+        "status": "modified",
+        "category": "other",
+        "hunks": [
+          {
+            "oldStart": 77,
+            "oldCount": 1,
+            "newStart": 76,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "- `Version negotiation probe failed: the server answered with an unusable reply (...)` — the server, or something in front of it, answered the probe with a `2xx` that carries no usable reply (an empty or non-JSON body, a `204`, a missing or unexpected content type). That is not era evidence, so no legacy fallback is attempted: check the URL and what sits in front of the server. To connect to a 2025 server behind such a front, pass `connect(transport, { prior: { kind: 'legacy' } })` or use `mode: 'legacy'`."
+            ]
+          }
+        ]
+      },
+      {
+        "path": "packages/client/src/client/probeClassifier.ts",
+        "status": "modified",
+        "category": "source",
+        "hunks": [
+          {
+            "oldStart": 54,
+            "oldCount": 2,
+            "newStart": 53,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "    /** The probe was answered 2xx without a usable reply (body is not JSON, or an unaccepted media type); `error` is the transport's failure. */",
+              "    | { kind: 'unusable-reply'; error: unknown }"
+            ]
+          },
+          {
+            "oldStart": 144,
+            "oldCount": 12,
+            "newStart": 141,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "        case 'unusable-reply': {",
+              "            // An unreadable 2xx is not era evidence: reject and say what was answered, never fall back.",
+              "            return {",
+              "                kind: 'error',",
+              "                error: new SdkError(",
+              "                    SdkErrorCode.EraNegotiationFailed,",
+              "                    `Version negotiation probe failed: the server answered with an unusable reply (${describeError(outcome.error)})`,",
+              "                    { cause: outcome.error },",
+              "                    { cause: outcome.error }",
+              "                )",
+              "            };",
+              "        }"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "packages/client/src/client/versionNegotiation.ts",
+        "status": "modified",
+        "category": "source",
+        "hunks": [
+          {
+            "oldStart": 378,
+            "oldCount": 9,
+            "newStart": 377,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "/** True for what the transport throws when the probe was answered 2xx without a usable reply. */",
+              "function isUnusableReplyError(error: unknown): boolean {",
+              "    if (error instanceof SdkError && error.code === SdkErrorCode.ClientHttpUnexpectedContent) {",
+              "        return true;",
+              "    }",
+              "    // By name, not `instanceof`: an injected `fetch` can produce a SyntaxError from another realm.",
+              "    return error instanceof Error && error.name === 'SyntaxError';",
+              "}",
+              ""
+            ]
+          },
+          {
+            "oldStart": 421,
+            "oldCount": 3,
+            "newStart": 411,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "            if (isUnusableReplyError(error)) {",
+              "                return { kind: 'unusable-reply', error };",
+              "            }"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "packages/client/test/client/probeClassifier.test.ts",
+        "status": "modified",
+        "category": "test",
+        "hunks": [
+          {
+            "oldStart": 349,
+            "oldCount": 37,
+            "newStart": 348,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "",
+              "describe('row: unusable-reply — the HTTP layer answered 2xx with an unusable body → typed connect error', () => {",
+              "    const jsonSyntaxError = () => {",
+              "        try {",
+              "            JSON.parse('');",
+              "            throw new Error('unreachable');",
+              "        } catch (error) {",
+              "            return error;",
+              "        }",
+              "    };",
+              "",
+              "    test.each([true, false])('an empty JSON body is never an era verdict (fallbackAvailable: %s)', fallbackAvailable => {",
+              "        const cause = jsonSyntaxError();",
+              "        const verdict = classify({ kind: 'unusable-reply', error: cause }, { fallbackAvailable });",
+              "        expect(verdict.kind).toBe('error');",
+              "        if (verdict.kind === 'error') {",
+              "            expect(verdict.error).toBeInstanceOf(SdkError);",
+              "            expect((verdict.error as SdkError).code).toBe(SdkErrorCode.EraNegotiationFailed);",
+              "            expect(verdict.error.message).toContain('the server answered with an unusable reply');",
+              "            expect((verdict.error as SdkError).data).toMatchObject({ cause });",
+              "            expect(verdict.error.cause).toBe(cause);",
+              "        }",
+              "    });",
+              "",
+              "    test('an unaccepted media type (bare 204, text/plain) is never an era verdict', () => {",
+              "        const cause = new SdkError(SdkErrorCode.ClientHttpUnexpectedContent, 'Unexpected content type: text/plain', {",
+              "            contentType: 'text/plain'",
+              "        });",
+              "        const verdict = classify({ kind: 'unusable-reply', error: cause });",
+              "        expect(verdict.kind).toBe('error');",
+              "        if (verdict.kind === 'error') {",
+              "            expect((verdict.error as SdkError).code).toBe(SdkErrorCode.EraNegotiationFailed);",
+              "            expect(verdict.error.message).toContain('the server answered with an unusable reply (Unexpected content type: text/plain)');",
+              "            expect(verdict.error.cause).toBe(cause);",
+              "        }",
+              "    });",
+              "});"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "packages/client/test/client/probeUnusable2xx.wire.test.ts",
+        "status": "deleted",
+        "category": "test",
+        "hunks": [
+          {
+            "oldStart": 1,
+            "oldCount": 156,
+            "newStart": 0,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "// #2619: the real StreamableHTTPClientTransport against a fetch stub that plays a gateway in front of a 2025 server.",
+              "import { SdkError, SdkErrorCode } from '@modelcontextprotocol/core-internal';",
+              "import { describe, expect, test } from 'vitest';",
+              "",
+              "import { Client } from '../../src/client/client';",
+              "import { StreamableHTTPClientTransport } from '../../src/client/streamableHttp';",
+              "",
+              "const JSON_CT = { 'content-type': 'application/json' };",
+              "const UNUSABLE = 'the server answered with an unusable reply';",
+              "",
+              "function gatewayInFrontOfLegacy(probeAnswer: () => Response | Promise<Response>) {",
+              "    const seen: string[] = [];",
+              "    const fetchStub = async (_input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]): Promise<Response> => {",
+              "        if (init?.method !== 'POST') return new Response(null, { status: 405 });",
+              "        const message = JSON.parse(String(init.body)) as { id?: unknown; method?: string };",
+              "        seen.push(message.method ?? '(response)');",
+              "        if (message.method === 'server/discover') return probeAnswer();",
+              "        if (message.method === 'initialize') {",
+              "            return Response.json(",
+              "                {",
+              "                    jsonrpc: '2.0',",
+              "                    id: message.id,",
+              "                    result: {",
+              "                        protocolVersion: '2025-11-25',",
+              "                        capabilities: {},",
+              "                        serverInfo: { name: 'legacy-behind-gateway', version: '1.0.0' }",
+              "                    }",
+              "                },",
+              "                { status: 200, headers: JSON_CT }",
+              "            );",
+              "        }",
+              "        return new Response(null, { status: 202 });",
+              "    };",
+              "    return { fetchStub: fetchStub as typeof fetch, seen };",
+              "}",
+              "",
+              "async function connect(",
+              "    options: ConstructorParameters<typeof Client>[1],",
+              "    probeAnswer: () => Response | Promise<Response>,",
+              "    connectOptions?: Parameters<Client['connect']>[1]",
+              ") {",
+              "    const { fetchStub, seen } = gatewayInFrontOfLegacy(probeAnswer);",
+              "    const client = new Client({ name: 'repro-2619', version: '1.0.0' }, options);",
+              "    const transport = new StreamableHTTPClientTransport(new URL('http://gateway.invalid/mcp'), { fetch: fetchStub });",
+              "    const outcome = await client.connect(transport, connectOptions).then(",
+              "        () => 'connected' as const,",
+              "        (error: unknown) => error",
+              "    );",
+              "    const era = outcome === 'connected' ? client.getProtocolEra() : undefined;",
+              "    const server = outcome === 'connected' ? client.getServerVersion()?.name : undefined;",
+              "    await client.close().catch(() => {});",
+              "    return { outcome, era, server, seen };",
+              "}",
+              "",
+              "const AUTO = { versionNegotiation: { mode: 'auto' as const } };",
+              "const emptyJson = () => new Response('', { status: 200, headers: JSON_CT });",
+              "",
+              "describe('#2619: the four rows of the issue table (real transport, injected fetch)', () => {",
+              "    const rows: Array<[string, () => Response, string]> = [",
+              "        ['200, application/json, empty body', emptyJson, 'SyntaxError'],",
+              "        ['200, application/json, whitespace body', () => new Response('  \\n', { status: 200, headers: JSON_CT }), 'SyntaxError'],",
+              "        ['204, no content-type', () => new Response(null, { status: 204 }), 'SdkError'],",
+              "        ['200, text/plain', () => new Response('OK', { status: 200, headers: { 'content-type': 'text/plain' } }), 'SdkError']",
+              "    ];",
+              "",
+              "    test.each(rows)('%s -> connect() rejects, says what was answered, and never sends initialize', async (_label, probeAnswer, cause) => {",
+              "        const { outcome, seen } = await connect(AUTO, probeAnswer);",
+              "        expect(outcome).toBeInstanceOf(SdkError);",
+              "        expect((outcome as SdkError).code).toBe(SdkErrorCode.EraNegotiationFailed);",
+              "        expect((outcome as SdkError).message).toContain(UNUSABLE);",
+              "        expect(((outcome as Error).cause as Error | undefined)?.name).toBe(cause);",
+              "        expect(seen).toEqual(['server/discover']);",
+              "    });",
+              "});",
+              "",
+              "describe('#2619: the way out the message points to', () => {",
+              "    test('a known-legacy verdict skips the probe and connects', async () => {",
+              "        const { outcome, era, server, seen } = await connect(AUTO, emptyJson, { prior: { kind: 'legacy' } });",
+              "        expect(outcome).toBe('connected');",
+              "        expect(era).toBe('legacy');",
+              "        expect(server).toBe('legacy-behind-gateway');",
+              "        expect(seen.slice(0, 2)).toEqual(['initialize', 'notifications/initialized']);",
+              "    });",
+              "",
+              "    test('the default mode sends no probe and connects', async () => {",
+              "        const { outcome, era, seen } = await connect(undefined, emptyJson);",
+              "        expect(outcome).toBe('connected');",
+              "        expect(era).toBe('legacy');",
+              "        expect(seen).not.toContain('server/discover');",
+              "    });",
+              "});",
+              "",
+              "describe('#2619: what must not move', () => {",
+              "    test('control from the issue: a 400 with an unrecognized body already falls back', async () => {",
+              "        const { outcome, era } = await connect(AUTO, () => new Response('Bad Request', { status: 400 }));",
+              "        expect(outcome).toBe('connected');",
+              "        expect(era).toBe('legacy');",
+              "    });",
+              "",
+              "    test('a network failure on the probe keeps its own message, and initialize is never sent', async () => {",
+              "        const { outcome, seen } = await connect(AUTO, () => Promise.reject(new TypeError('fetch failed')));",
+              "        expect(outcome).toBeInstanceOf(SdkError);",
+              "        expect((outcome as SdkError).code).toBe(SdkErrorCode.EraNegotiationFailed);",
+              "        expect((outcome as SdkError).message).not.toContain(UNUSABLE);",
+              "        expect(seen).toEqual(['server/discover']);",
+              "    });",
+              "",
+              "    test('pin mode on an empty 200 rejects with the same message and keeps Error.cause', async () => {",
+              "        const { outcome, seen } = await connect({ versionNegotiation: { mode: { pin: '2026-07-28' } } }, emptyJson);",
+              "        expect(outcome).toBeInstanceOf(SdkError);",
+              "        expect((outcome as SdkError).code).toBe(SdkErrorCode.EraNegotiationFailed);",
+              "        expect((outcome as SdkError).message).toContain(UNUSABLE);",
+              "        expect(((outcome as Error).cause as Error | undefined)?.name).toBe('SyntaxError');",
+              "        expect(seen).toEqual(['server/discover']);",
+              "    });",
+              "",
+              "    test('a modern-only client on an empty 200 rejects with the same message and keeps Error.cause', async () => {",
+              "        const { outcome, seen } = await connect(",
+              "            { versionNegotiation: { mode: 'auto' }, supportedProtocolVersions: ['2026-07-28'] },",
+              "            emptyJson",
+              "        );",
+              "        expect(outcome).toBeInstanceOf(SdkError);",
+              "        expect((outcome as SdkError).code).toBe(SdkErrorCode.EraNegotiationFailed);",
+              "        expect((outcome as SdkError).message).toContain(UNUSABLE);",
+              "        expect(((outcome as Error).cause as Error | undefined)?.name).toBe('SyntaxError');",
+              "        expect(seen).toEqual(['server/discover']);",
+              "    });",
+              "",
+              "    test('a 401 on the probe stays an auth failure', async () => {",
+              "        const { outcome, seen } = await connect(AUTO, () => new Response('Unauthorized', { status: 401 }));",
+              "        expect(outcome).toBeInstanceOf(SdkError);",
+              "        expect((outcome as SdkError).code).toBe(SdkErrorCode.ClientHttpAuthentication);",
+              "        expect(seen).toEqual(['server/discover']);",
+              "    });",
+              "});",
+              "",
+              "describe('#2619: when every request is answered the same way', () => {",
+              "    test('connect() rejects after exactly one request, typed', async () => {",
+              "        const seen: string[] = [];",
+              "        const fetchStub = (async (_input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {",
+              "            seen.push((JSON.parse(String(init?.body)) as { method?: string }).method ?? '(response)');",
+              "            return new Response('<html>sign in</html>', { status: 200, headers: { 'content-type': 'text/html' } });",
+              "        }) as typeof fetch;",
+              "        const client = new Client({ name: 'repro-2619', version: '1.0.0' }, AUTO);",
+              "        const transport = new StreamableHTTPClientTransport(new URL('http://gateway.invalid/mcp'), { fetch: fetchStub });",
+              "        const outcome = await client.connect(transport).then(",
+              "            () => 'connected' as const,",
+              "            (error: unknown) => error",
+              "        );",
+              "        await client.close().catch(() => {});",
+              "        expect(outcome).toBeInstanceOf(SdkError);",
+              "        expect((outcome as SdkError).code).toBe(SdkErrorCode.EraNegotiationFailed);",
+              "        expect((outcome as SdkError).message).toContain(UNUSABLE);",
+              "        expect(seen).toEqual(['server/discover']);",
+              "    });",
+              "});"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "packages/client/test/client/versionNegotiation.test.ts",
+        "status": "modified",
+        "category": "test",
+        "hunks": [
+          {
+            "oldStart": 1393,
+            "oldCount": 78,
+            "newStart": 1392,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "",
+              "// A probe answered 2xx without a usable reply is not era evidence: connect() rejects and says so.",
+              "describe('probe unusable-reply classification', () => {",
+              "    /** Rejects the probe send with `probeError`, then serves legacy initialize. */",
+              "    class UnusableReplyTransport extends ScriptedTransport {",
+              "        constructor(private readonly probeError: Error) {",
+              "            super(legacyServerScript);",
+              "        }",
+              "",
+              "        override async send(message: JSONRPCMessage): Promise<void> {",
+              "            if (isJSONRPCRequest(message) && message.method === 'server/discover') {",
+              "                throw this.probeError;",
+              "            }",
+              "            await super.send(message);",
+              "        }",
+              "    }",
+              "",
+              "    const emptyJsonBody = (): Error => {",
+              "        try {",
+              "            JSON.parse('');",
+              "            throw new Error('unreachable');",
+              "        } catch (error) {",
+              "            return error as Error;",
+              "        }",
+              "    };",
+              "    const unusableReplies: Array<[string, () => Error]> = [",
+              "        ['an empty 2xx body parsed as application/json (a gateway swallowing the probe)', emptyJsonBody],",
+              "        [",
+              "            'a bare 204 / text-plain answer the transport does not accept',",
+              "            () =>",
+              "                new SdkError(SdkErrorCode.ClientHttpUnexpectedContent, 'Unexpected content type: text/plain', {",
+              "                    contentType: 'text/plain'",
+              "                })",
+              "        ]",
+              "    ];",
+              "    const rejectionOf = (connecting: Promise<void>) =>",
+              "        connecting.then(",
+              "            () => {",
+              "                throw new Error('connect unexpectedly resolved');",
+              "            },",
+              "            (error: unknown) => error",
+              "        );",
+              "",
+              "    test.each(unusableReplies)('%s rejects connect() with its own message and never sends initialize', async (_label, makeError) => {",
+              "        const transport = new UnusableReplyTransport(makeError());",
+              "        const client = new Client({ name: 'c', version: '0' }, { versionNegotiation: { mode: 'auto' } });",
+              "",
+              "        const rejection = await rejectionOf(client.connect(transport));",
+              "",
+              "        expect(rejection).toBeInstanceOf(SdkError);",
+              "        expect((rejection as SdkError).code).toBe(SdkErrorCode.EraNegotiationFailed);",
+              "        expect((rejection as SdkError).message).toContain('the server answered with an unusable reply');",
+              "        expect(requests(transport.sent).some(r => r.method === 'initialize')).toBe(false);",
+              "    });",
+              "",
+              "    test('a known-legacy verdict skips the probe, so the same server connects', async () => {",
+              "        const transport = new UnusableReplyTransport(emptyJsonBody());",
+              "        const client = new Client({ name: 'c', version: '0' }, { versionNegotiation: { mode: 'auto' } });",
+              "",
+              "        await client.connect(transport, { prior: { kind: 'legacy' } });",
+              "",
+              "        expect(requests(transport.sent).some(r => r.method === 'server/discover')).toBe(false);",
+              "        expect(requests(transport.sent).some(r => r.method === 'initialize')).toBe(true);",
+              "        await client.close();",
+              "    });",
+              "",
+              "    test('a genuine network failure keeps its own message (not reported as an unusable reply)', async () => {",
+              "        const transport = new UnusableReplyTransport(new TypeError('fetch failed'));",
+              "        const client = new Client({ name: 'c', version: '0' }, { versionNegotiation: { mode: 'auto' } });",
+              "",
+              "        const rejection = await rejectionOf(client.connect(transport));",
+              "",
+              "        expect(rejection).toBeInstanceOf(SdkError);",
+              "        expect((rejection as SdkError).code).toBe(SdkErrorCode.EraNegotiationFailed);",
+              "        expect((rejection as SdkError).message).not.toContain('unusable reply');",
+              "        expect(requests(transport.sent).some(r => r.method === 'initialize')).toBe(false);",
+              "    });",
+              "});"
+            ]
+          }
+        ]
+      }
+    ],
+    "changedSymbols": [
+      {
+        "name": "classifyProbeOutcome",
+        "qualifiedName": "classifyProbeOutcome",
+        "kind": "function",
+        "filePath": "packages/client/src/client/probeClassifier.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "(outcome: ProbeOutcome, context: ProbeClassifierContext) => ProbeVerdict",
+        "headSignature": "(outcome: ProbeOutcome, context: ProbeClassifierContext) => ProbeVerdict",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 130,
+          "end": 196
+        },
+        "headRange": {
+          "start": 128,
+          "end": 182
+        },
+        "baseSourceExcerpt": "export function classifyProbeOutcome(outcome: ProbeOutcome, context: ProbeClassifierContext): ProbeVerdict {\n    switch (outcome.kind) {\n        case 'result': {\n            return classifyResult(outcome.result, context);\n        }\n        case 'rpc-error': {\n            return classifyRpcError(outcome, context);\n        }\n        case 'http-error': {\n            return classifyHttpError(outcome, context);\n        }\n        case 'network-error': {\n            return classifyNetworkError(outcome.error, context);\n        }\n        case 'unusable-reply': {\n            // An unreadable 2xx is not era evidence: reject and say what was answered, never fall back.\n            return {\n                kind: 'error',\n                error: new SdkError(\n                    SdkErrorCode.EraNegotiationFailed,\n                    `Version negotiation probe failed: the server answered with an unusable reply (${describeError(outcome.error)})`,\n                    { cause: outcome.error },\n                    { cause: outcome.error }\n                )\n            };\n        }\n        case 'auth-required': {\n            // Not era evidence: propagate the auth challenge unchanged so the\n            // caller can run finishAuth() and reconnect — the reconnect probes\n            // again with the token and settles the era with real evidence.\n            // Converting to a legacy fallback here would re-run the auth flow\n            // inside the same connect (a second authorization prompt) and then\n            // handshake an auth-gated modern server as legacy.\n            return { kind: 'error', error: outcome.error };\n        }\n        case 'closed': {\n            if (context.transportKind === 'stdio') {\n                // A stdio child that exits on the unrecognized probe instead of\n                // answering is a legacy signal — the same backward-compatibility\n                // rule as the timeout row below (SDKs like the official Rust one\n                // terminate the server on ANY pre-initialize request).\n                return { kind: 'legacy' };\n            }\n            // On HTTP a mid-probe close is an ambiguous network condition — the\n            // same typed connect error as any probe transport failure.\n            return classifyNetworkError(new Error('Connection closed during the version negotiation probe'), context);\n        }\n        case 'timeout': {\n            if (context.transportKind === 'stdio') {\n                // Per the stdio transport's backward-compatibility rule, a probe\n                // nobody answers within the timeout indicates a legacy server —\n                // fall back to `initialize` (the sibling path runs it on the\n                // session child's fresh pipe; in-place probes reuse the stream).\n                return { kind: 'legacy' };\n            }\n            // On HTTP a deployed server answers, so silence is an outage, not a\n            // legacy signal: keep the typed timeout error (the compatibility\n            // matrix keys the HTTP legacy signal to a 4xx, never to silence).\n            return {\n                kind: 'error',\n                error: new SdkError(SdkErrorCode.RequestTimeout, `Version negotiation probe timed out after ${outcome.timeoutMs}ms`, {\n                    timeout: outcome.timeoutMs\n                })\n            };\n        }\n    }\n}",
+        "eligibleForCatchingTest": true
+      },
+      {
+        "name": "isUnusableReplyError",
+        "qualifiedName": "isUnusableReplyError",
+        "kind": "function",
+        "filePath": "packages/client/src/client/versionNegotiation.ts",
+        "exported": false,
+        "status": "removed",
+        "baseSignature": "(error: unknown) => boolean",
+        "signatureChanged": true,
+        "baseRange": {
+          "start": 379,
+          "end": 385
+        },
+        "eligibleForCatchingTest": false
+      },
+      {
+        "name": "normalizeReply",
+        "qualifiedName": "normalizeReply",
+        "kind": "function",
+        "filePath": "packages/client/src/client/versionNegotiation.ts",
+        "exported": false,
+        "status": "modified",
+        "baseSignature": "(reply: RawProbeReply, timeoutMs: number) => ProbeOutcome",
+        "headSignature": "(reply: RawProbeReply, timeoutMs: number) => ProbeOutcome",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 387,
+          "end": 435
+        },
+        "headRange": {
+          "start": 378,
+          "end": 423
+        },
+        "baseSourceExcerpt": "function normalizeReply(reply: RawProbeReply, timeoutMs: number): ProbeOutcome {\n    switch (reply.kind) {\n        case 'response': {\n            return reply.error === undefined ? { kind: 'result', result: reply.result } : { kind: 'rpc-error', ...reply.error };\n        }\n        case 'send-error': {\n            const error = reply.error;\n            const isAuthOutcome =\n                // Provenance recorded at the throw boundary: the transport\n                // stamps every error escaping one of its auth seams (the\n                // token() read, onUnauthorized invocations — SDK flow and\n                // custom callbacks alike — the 403 step-up method, and its\n                // own auth-failure constructions). Never reconstructed here\n                // from error types.\n                isAuthSeamEscape(error) ||\n                // The published contract for foreign transports: an\n                // UnauthorizedError by brand, or by name for one thrown by a\n                // differently bundled SDK copy at a skewed version or an auth\n                // middleware's own class.\n                error instanceof UnauthorizedError ||\n                (error instanceof Error && error.name === 'UnauthorizedError');\n            if (isAuthOutcome) {\n                // Auth-gated server: propagate unchanged.\n                return { kind: 'auth-required', error: error as Error };\n            }\n            if (error instanceof SdkHttpError) {\n                const text = (error.data as { text?: unknown } | undefined)?.text;\n                return {\n                    kind: 'http-error',\n                    status: error.data.status,\n                    body: typeof text === 'string' ? text : undefined,\n                    statusText: error.data.statusText\n                };\n            }\n            if (isUnusableReplyError(error)) {\n                return { kind: 'unusable-reply', error };\n            }\n            return { kind: 'network-error', error };\n        }\n        case 'closed': {\n            // Not folded into network-error: the classifier's closed row is\n            // transport-aware (stdio legacy signal vs typed error).\n            return { kind: 'closed' };\n        }\n        case 'timeout': {\n            return { kind: 'timeout', timeoutMs };\n        }\n    }\n}",
+        "eligibleForCatchingTest": true
+      }
+    ],
+    "referencedTypes": [
+      {
+        "name": "ProbeOutcome",
+        "filePath": "packages/client/src/client/probeClassifier.ts",
+        "declarationText": "export type ProbeOutcome =\n    | { kind: 'result'; result: unknown }\n    /** Answered with a JSON-RPC error (any HTTP status, including 200-bodied errors and stdio in-band errors). */\n    | { kind: 'rpc-error'; code: number; message: string; data?: unknown }\n    /** The HTTP layer rejected the probe POST (non-2xx); `body` is the raw response text and `statusText` the HTTP reason phrase, when available. */\n    | { kind: 'http-error'; status: number; body?: string; statusText?: string }\n    | { kind: 'network-error'; error: unknown }\n    /** The transport's auth flow challenged or failed during the probe send — an error stamped at a transport auth seam, or an `UnauthorizedError` (the foreign-transport contract). `error` propagates unchanged. */\n    | { kind: 'auth-required'; error: Error }\n    /** The transport reported close while the probe awaited its reply. */\n    | { kind: 'closed' }\n    /** No response arrived within the probe timeout. */\n    | { kind: 'timeout'; timeoutMs: number };"
+      },
+      {
+        "name": "ProbeClassifierContext",
+        "filePath": "packages/client/src/client/probeClassifier.ts",
+        "declarationText": "export interface ProbeClassifierContext {\n    /** Modern-era versions this client can negotiate, in preference order (never empty). */\n    clientModernVersions: readonly string[];\n    /** The version the probe carried in its `_meta` envelope (used to synthesize `data.requested` on typed errors). */\n    requestedVersion: string;\n    /**\n     * Whether a legacy `initialize` fallback is possible — `false` for a\n     * modern-only client and for `pin` mode. Without a fallback, rows carrying\n     * modern evidence but no usable version overlap — a `DiscoverResult` with\n     * no overlapping version, or a `-32022` whose `data.supported` lists only\n     * legacy revisions — yield a typed `UnsupportedProtocolVersionError` built\n     * from that evidence; the remaining rows that would have fallen back still\n     * classify as `legacy`, and the caller reports them as a typed negotiation\n     * error instead of starting an `initialize` handshake.\n     */\n    fallbackAvailable: boolean;\n    /** See {@linkcode ProbeEnvironment}. */\n    environment: ProbeEnvironment;\n    /** See {@linkcode ProbeTransportKind}. */\n    transportKind: ProbeTransportKind;\n}"
+      },
+      {
+        "name": "ProbeVerdict",
+        "filePath": "packages/client/src/client/probeClassifier.ts",
+        "declarationText": "export type ProbeVerdict =\n    /** Definitive modern evidence: select `version` and continue without `initialize`. */\n    | { kind: 'modern'; version: string; discover: DiscoverResult }\n    /**\n     * `-32022` with a mutual modern version: re-send the probe at `version`.\n     * Spec-mandated select-and-continue — the caller runs it exactly once and\n     * arms a loop guard on the second rejection, throwing `error`.\n     */\n    | { kind: 'corrective'; version: string; error: UnsupportedProtocolVersionError }\n    /** Definitive legacy signal or unrecognized shape: perform the plain legacy `initialize` handshake (on the probed connection in the in-place modes; on the session child's fresh pipe on the sibling path). */\n    | { kind: 'legacy' }\n    /** Typed connect error — never converted to an era verdict. */\n    | { kind: 'error'; error: Error };"
+      },
+      {
+        "name": "RawProbeReply",
+        "filePath": "packages/client/src/client/versionNegotiation.ts",
+        "declarationText": "type RawProbeReply =\n    | { kind: 'response'; result?: unknown; error?: { code: number; message: string; data?: unknown } }\n    | { kind: 'send-error'; error: unknown }\n    | { kind: 'closed' }\n    | { kind: 'timeout' };"
+      }
+    ],
+    "relatedTestFiles": [
+      {
+        "filePath": "packages/client/test/client/probeClassifier.test.ts",
+        "importsTargetModule": true,
+        "excerpt": "/**\n * Row-by-row tests for the merged probe-outcome classifier table.\n *\n * Each `describe` block names the row of the adjudicated table it covers. The\n * HTTP-shaped fixtures mirror the exact bodies deployed servers emit\n * (`createJsonErrorResponse`: `{\"jsonrpc\":\"2.0\",\"error\":{...},\"id\":null}`); the\n * end-to-end capture of the same shapes from real server transports lives in\n * test/integration/test/client/versionNegotiation.test.ts.\n */\nimport { SdkError, SdkErrorCode, UnsupportedProtocolVersionError } from '@modelcontextprotocol/core-internal';\nimport { describe, expect, test } from 'vitest';\n\nimport type { ProbeClassifierContext, ProbeOutcome, ProbeVerdict } from '../../src/client/probeClassifier';\nimport { classifyProbeOutcome } from '../../src/client/probeClassifier';\n\nconst MODERN = '2026-07-28';\nconst LEGACY = '2025-11-25';\n\nconst baseContext: ProbeClassifierContext = {\n    clientModernVersions: [MODERN],\n    requestedVersion: MODERN,\n    fallbackAvailable: true,\n    environment: 'node',\n    transportKind: 'http'\n};\n\nfunction classify(outcome: ProbeOutcome, context: Partial<ProbeClassifierContext> = {}): ProbeVerdict {\n    return classifyProbeOutcome(outcome, { ...baseContext, ...context });\n}\n\nconst discoverResult = (supportedVersions: string[]) => ({\n    supportedVersions,\n    capabilities: { tools: {} },\n    _meta: { 'io.modelcontextprotocol/serverInfo': { name: 'fixture-server', version: '1.0.0' } }\n});\n\n/** The deployed-fleet 400 body for a JSON-RPC error (server streamableHttp `createJsonErrorResponse`). */\nconst httpErrorBody = (code: number, message: string, data?: unknown) =>\n    JSON.stringify({ jsonrpc: '2.0', error: data === undefined ? { code, message } : { code, message, data }, id: null });\n\ndescribe('row: DiscoverResult with version overlap → modern, select from supportedVersions', () => {\n    test('selects the mutual modern version', () => {\n        const verdict = classify({ kind: 'result', result: discoverResult([MODERN, '2027-01-01']) });\n        expect(verdict).toMatchObject({ kind: 'modern', version: MODERN });\n    });\n\n    test('selection follows the client preference order', () => {\n        const verdict = classify(\n            { kind: 'result', result: discoverResult(['2027-01-01', MODERN]) },\n            { clientModernVersions: ['2027-01-01', MODERN] }\n        );\n        expect(verdict).toMatchObject({ kind: 'modern', version: '2027-01-01' });\n    });\n\n    test('carries the parsed DiscoverResult for connection state', () => {\n        const verdict = classify({ kind: 'result', result: discoverResult([MODERN]) });\n        expect(verdict.kind).toBe('modern');\n        if (verdict.kind === 'modern') {\n            expect(verdict.discover.capabilities).toEqual({ tools: {} });\n            expect(verdict.discover._meta?.['io.modelcontextprotocol/serverInfo']).toEqual({ name: 'fixture-server', version: '1.0.0' });\n        }\n    });\n});\n\ndescribe('row: DiscoverResult with NO overlap → legacy initialize fallback, else typed error with synthesized data', () => {\n    test('fallback possible → legacy (era selection on a dual-era server)', () => {\n        const verdict = classify({ kind: 'result', result: discoverResult(['2027-12-31']) });\n        expect(verdict).toEqual({ kind: 'legacy' });\n    });\n\n    test('fallback impossible → typed UnsupportedProtocolVersionError with synthesized data', () => {\n        const verdict = classify({ kind: 'result', result: discoverResult(['2027-12-31']) }, { fallbackAvailable: false });\n        expect(verdict.kind).toBe('error');\n        if (verdict.kind === 'error') {\n            expect(verdict.error).toBeInstanceOf(UnsupportedProtocolVersionError);\n            const error = verdict.error as UnsupportedProtocolVersionError;\n            expect(error.supported).toEqual(['2027-12-31']);\n            expect(error.requested).toBe(MODERN);\n        }\n    });"
+      },
+      {
+        "filePath": "packages/client/test/client/versionNegotiation.test.ts",
+        "importsTargetModule": true,
+        "excerpt": "/**\n * Connect-time version negotiation: option surface (Q5/Q12), probe mechanics\n * (T9), corrective continuation (T2/A6), typed connect errors, fallback\n * byte-equivalence at the message level, era scope discipline, and the\n * probe-window guard.\n *\n * Wire-real HTTP first-contact shapes (the -32000 literal and the session-\n * required 400) are exercised against real server transports in\n * test/integration/test/client/versionNegotiation.test.ts.\n */\nimport type { JSONRPCMessage, JSONRPCRequest, Transport } from '@modelcontextprotocol/core-internal';\nimport {\n    isJSONRPCRequest,\n    OAuthError,\n    PROTOCOL_VERSION_META_KEY,\n    SdkError,\n    SdkErrorCode,\n    SdkHttpError,\n    UnsupportedProtocolVersionError\n} from '@modelcontextprotocol/core-internal';\nimport { describe, expect, test } from 'vitest';\n\nimport { UnauthorizedError } from '../../src/client/auth';\nimport { InsufficientScopeError } from '../../src/client/authErrors';\nimport { markAuthSeamEscape } from '../../src/client/authSeam';\nimport { Client } from '../../src/client/client';\nimport type { StreamableHTTPClientTransportOptions } from '../../src/client/streamableHttp';\nimport type { StdioServerParameters } from '../../src/client/stdio';\nimport { resolveVersionNegotiation } from '../../src/client/versionNegotiation';\n\nconst MODERN = '2026-07-28';\n\n/* ------------------------------------------------------------------------- *\n * Q5: option home — dissolved transport/stdio negotiation surfaces stay gone.\n * ------------------------------------------------------------------------- */\n\ndescribe('option surface (Q5/Q12)', () => {\n    test('no Transport.negotiation, no transport/stdio negotiation or probeTimeoutMs options (dissolved surfaces)', () => {\n        type NotAKeyOf<T, K extends string> = K extends keyof T ? false : true;\n        const transportHasNoNegotiation: NotAKeyOf<Transport, 'negotiation'> = true;\n        const httpOptionsHaveNoNegotiation: NotAKeyOf<StreamableHTTPClientTransportOptions, 'negotiation'> = true;\n        const stdioHasNoNegotiation: NotAKeyOf<StdioServerParameters, 'negotiation'> = true;\n        const stdioHasNoProbeTimeout: NotAKeyOf<StdioServerParameters, 'probeTimeoutMs'> = true;\n        expect(transportHasNoNegotiation).toBe(true);\n        expect(httpOptionsHaveNoNegotiation).toBe(true);\n        expect(stdioHasNoNegotiation).toBe(true);\n        expect(stdioHasNoProbeTimeout).toBe(true);\n    });\n\n    test('absent versionNegotiation resolves to the legacy arm (today’s default; the deferred default ruling is a one-line flip)', () => {\n        expect(resolveVersionNegotiation(undefined, undefined)).toEqual({ kind: 'legacy' });\n        expect(resolveVersionNegotiation({}, undefined)).toEqual({ kind: 'legacy' });\n        expect(resolveVersionNegotiation({ mode: 'legacy' }, undefined)).toEqual({ kind: 'legacy' });\n    });\n\n    test('auto resolves default-agnostically: explicit mode never consults the default', () => {\n        const auto = resolveVersionNegotiation({ mode: 'auto' }, undefined);\n        expect(auto).toMatchObject({ kind: 'auto', modernVersions: [MODERN], fallbackAvailable: true });\n    });\n\n    test('a consumer supportedProtocolVersions list drives the offer and the fallback availability', () => {\n        const modernOnly = resolveVersionNegotiation({ mode: 'auto' }, [MODERN]);\n        expect(modernOnly).toMatchObject({ kind: 'auto', modernVersions: [MODERN], fallbackAvailable: false });\n\n        const mixed = resolveVersionNegotiation({ mode: 'auto' }, ['2027-01-01', MODERN, '2025-11-25']);\n        expect(mixed).toMatchObject({ kind: 'auto', modernVersions: ['2027-01-01', MODERN], fallbackAvailable: true });\n\n        const legacyOnly = resolveVersionNegotiation({ mode: 'auto' }, ['2025-11-25']);\n        expect(legacyOnly).toMatchObject({ kind: 'auto', modernVersions: [MODERN], fallbackAvailable: true });\n    });\n\n    test('pin requires a modern revision', () => {\n        expect(resolveVersionNegotiation({ mode: { pin: MODERN } }, undefined)).toMatchObject({ kind: 'pin', version: MODERN });\n        expect(() => resolveVersionNegotiation({ mode: { pin: '2025-11-25' } }, undefined)).toThrow(TypeError);\n    });\n});\n\n/* ------------------------------------------------------------------------- *\n * Scripted transport for probe mechanics.\n * ------------------------------------------------------------------------- */"
+      },
+      {
+        "filePath": "test/integration/test/client/versionNegotiation.test.ts",
+        "importsTargetModule": false,
+        "excerpt": "/**\n * Wire-real version negotiation fixtures: the probe against REAL deployed-shape\n * servers over real HTTP.\n *\n * First-contact wire shapes (both deployment flavors):\n * - stateless servers answer the probe 400/-32000 with the byte-exact\n *   \"Unsupported protocol version\" literal (version header checked, no session),\n * - stateful servers answer 400/-32000 session-required free-text (session is\n *   checked BEFORE version).\n *\n * Plus: structural fallback hygiene (the auto client's post-probe traffic is\n * byte-identical to a plain legacy client's, zero 2026 headers), the typed\n * connect errors for outage and HTTP timeout, and the stdio timeout fallback\n * (a silent legacy stdio server is detected by the probe — riding the\n * disposable sibling — timing out, and the client connects legacy with\n * initialize on the session child's fresh pipe).\n */\nimport { randomUUID } from 'node:crypto';\nimport { existsSync, readFileSync } from 'node:fs';\nimport type { Server } from 'node:http';\nimport { createServer } from 'node:http';\nimport { tmpdir } from 'node:os';\nimport path from 'node:path';\n\nimport { Client, StreamableHTTPClientTransport, UnauthorizedError } from '@modelcontextprotocol/client';\nimport { StdioClientTransport } from '@modelcontextprotocol/client/stdio';\nimport { SdkError, SdkErrorCode, SdkHttpError } from '@modelcontextprotocol/core-internal';\nimport { NodeStreamableHTTPServerTransport } from '@modelcontextprotocol/node';\nimport { McpServer } from '@modelcontextprotocol/server';\nimport { listenOnRandomPort } from '@modelcontextprotocol/test-helpers';\nimport { afterEach, describe, expect, it, vi } from 'vitest';\nimport * as z from 'zod/v4';\n\n/** A fetch wrapper recording every request our client puts on the wire (URL, headers, body) and the raw response (status, body). */\nfunction recordingFetch() {\n    const calls: Array<{\n        method: string;\n        headers: Record<string, string>;\n        body: string | undefined;\n        status: number;\n        responseBody: string;\n    }> = [];\n    const fetchFn: typeof fetch = async (input, init) => {\n        const headers: Record<string, string> = {};\n        for (const [key, value] of new Headers(init?.headers).entries()) {\n            headers[key.toLowerCase()] = value;\n        }\n        const response = await fetch(input, init);\n        const clone = response.clone();\n        const responseBody = await clone.text().catch(() => '');\n        calls.push({\n            method: init?.method ?? 'GET',\n            headers,\n            body: typeof init?.body === 'string' ? init.body : undefined,\n            status: response.status,\n            responseBody\n        });\n        return response;\n    };\n    return { calls, fetchFn };\n}\n\nconst NEGOTIATION_HEADERS = ['mcp-protocol-version', 'mcp-method', 'mcp-name'] as const;\n\nasync function setupLegacyServer(stateful: boolean) {\n    const httpServer: Server = createServer();\n    const mcpServer = new McpServer({ name: 'deployed-2025-server', version: '1.0.0' }, { capabilities: { tools: {} } });\n    mcpServer.registerTool('echo', { inputSchema: z.object({ text: z.string() }) }, ({ text }) => ({\n        content: [{ type: 'text', text }]\n    }));\n    const serverTransport = new NodeStreamableHTTPServerTransport({\n        sessionIdGenerator: stateful ? () => randomUUID() : undefined\n    });\n    await mcpServer.connect(serverTransport);\n    httpServer.on('request', (req, res) => void serverTransport.handleRequest(req, res));\n    const baseUrl = await listenOnRandomPort(httpServer);\n    return { httpServer, mcpServer, serverTransport, baseUrl };\n}\n\ndescribe('version negotiation against real legacy servers (wire-real first-contact shapes)', () => {"
+      }
+    ],
+    "lockfileChanged": false
+  },
+  "candidates": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "strategy": "dodgy-diff",
+      "generatedByStrategies": [
+        "dodgy-diff"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "classifyProbeOutcome: unusable-reply yields typed EraNegotiationFailed error",
+      "targetSymbol": "classifyProbeOutcome",
+      "hypothesis": "BASE's classifier has an explicit `unusable-reply` case that returns `{ kind: 'error', error: SdkError(EraNegotiationFailed) }`. HEAD removed that case (and the type variant), so the switch falls through and returns `undefined`. A test asserting the error verdict passes on BASE and fails on HEAD.",
+      "code": "import { SdkError, SdkErrorCode } from '@modelcontextprotocol/core-internal';\nimport { describe, expect, test } from 'vitest';\n\nimport type { ProbeClassifierContext, ProbeOutcome } from '../src/client/probeClassifier.js';\nimport { classifyProbeOutcome } from '../src/client/probeClassifier.js';\n\nconst MODERN = '2026-07-28';\n\nconst baseContext: ProbeClassifierContext = {\n    clientModernVersions: [MODERN],\n    requestedVersion: MODERN,\n    fallbackAvailable: true,\n    environment: 'node',\n    transportKind: 'http'\n};\n\ndescribe('classifyProbeOutcome: unusable-reply row', () => {\n    test('a 2xx with an unparseable body yields a typed EraNegotiationFailed error', () => {\n        const cause = new SyntaxError('Unexpected token < in JSON at position 0');\n        const outcome = { kind: 'unusable-reply', error: cause } as ProbeOutcome;\n\n        const verdict = classifyProbeOutcome(outcome, baseContext);\n\n        expect(verdict).toBeDefined();\n        expect(verdict.kind).toBe('error');\n        if (verdict.kind !== 'error') {\n            throw new Error(`expected an error verdict, got ${String(verdict.kind)}`);\n        }\n        expect(verdict.error).toBeInstanceOf(SdkError);\n        expect((verdict.error as SdkError).code).toBe(SdkErrorCode.EraNegotiationFailed);\n    });\n});",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T21:56:22.659Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "strategy": "dodgy-diff",
+      "generatedByStrategies": [
+        "dodgy-diff"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "classifyProbeOutcome: unusable-reply error message names the unusable reply",
+      "targetSymbol": "classifyProbeOutcome",
+      "hypothesis": "BASE's `unusable-reply` case builds an SdkError whose message contains 'unusable reply'. HEAD drops the case entirely, so classifyProbeOutcome returns `undefined` and any assertion on the verdict fails. This catches the regression via the message text.",
+      "code": "import { SdkError, SdkErrorCode } from '@modelcontextprotocol/core-internal';\nimport { describe, expect, test } from 'vitest';\n\nimport type { ProbeClassifierContext, ProbeOutcome } from '../src/client/probeClassifier.js';\nimport { classifyProbeOutcome } from '../src/client/probeClassifier.js';\n\nconst MODERN = '2026-07-28';\n\nconst baseContext: ProbeClassifierContext = {\n    clientModernVersions: [MODERN],\n    requestedVersion: MODERN,\n    fallbackAvailable: true,\n    environment: 'node',\n    transportKind: 'http'\n};\n\ndescribe('classifyProbeOutcome: unusable-reply message', () => {\n    test('the typed error message names the unusable reply', () => {\n        const cause = new SdkError(SdkErrorCode.ClientHttpUnexpectedContent, 'unexpected content');\n        const outcome = { kind: 'unusable-reply', error: cause } as ProbeOutcome;\n\n        const verdict = classifyProbeOutcome(outcome, baseContext);\n\n        expect(verdict).toBeDefined();\n        expect(verdict.kind).toBe('error');\n        if (verdict.kind !== 'error') {\n            throw new Error('expected an error verdict');\n        }\n        expect(verdict.error.message).toContain('unusable reply');\n    });\n});",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T21:56:22.659Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "strategy": "intent-aware",
+      "generatedByStrategies": [
+        "intent-aware"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "classifyProbeOutcome still maps an unusable 2xx reply to a typed EraNegotiationFailed error",
+      "targetSymbol": "classifyProbeOutcome",
+      "hypothesis": "BASE's classifyProbeOutcome has an explicit 'unusable-reply' case that wraps the transport error in an SdkError with code EraNegotiationFailed. HEAD removes that case (and the ProbeOutcome variant), so passing the same outcome object falls through the switch and returns undefined (or throws), failing the assertion. This catches the unintended behavioral change hidden inside the 'readability cleanup'.",
+      "code": "import { SdkError, SdkErrorCode } from '@modelcontextprotocol/core-internal';\nimport { describe, expect, test } from 'vitest';\n\nimport type { ProbeClassifierContext, ProbeOutcome } from '../src/client/probeClassifier.js';\nimport { classifyProbeOutcome } from '../src/client/probeClassifier.js';\n\nconst MODERN = '2026-07-28';\n\nconst baseContext: ProbeClassifierContext = {\n    clientModernVersions: [MODERN],\n    requestedVersion: MODERN,\n    fallbackAvailable: true,\n    environment: 'node',\n    transportKind: 'http'\n};\n\ndescribe('classifyProbeOutcome unusable-reply', () => {\n    test('a 2xx unusable reply is a typed EraNegotiationFailed error, not a network error', () => {\n        const outcome = {\n            kind: 'unusable-reply',\n            error: new SyntaxError('Unexpected token < in JSON')\n        } as unknown as ProbeOutcome;\n\n        const verdict = classifyProbeOutcome(outcome, baseContext);\n\n        expect(verdict).toMatchObject({ kind: 'error' });\n        const error = (verdict as { kind: 'error'; error: SdkError }).error;\n        expect(error).toBeInstanceOf(SdkError);\n        expect(error.code).toBe(SdkErrorCode.EraNegotiationFailed);\n        expect(error.message).toContain('unusable reply');\n    });\n});",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T21:56:27.237Z"
+    }
+  ],
+  "receipts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "candidateFilePath": "packages/client/__ephemeral_catch__/dodgy-diff-01.test.ts",
+      "baseSha": "e765b3be84b7eba1837ba8da84acd6898cc47c65",
+      "headSha": "2237555ed036c3e80341c0f3c28684e9c3ff0728",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "e765b3be84b7eba1837ba8da84acd6898cc47c65",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1339,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "e765b3be84b7eba1837ba8da84acd6898cc47c65",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1194,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "2237555ed036c3e80341c0f3c28684e9c3ff0728",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1136,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected undefined to be defined",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "undefined",
+              "expected": "undefined",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/client/__ephemeral_catch__/dodgy-diff-01-r1.test.ts",
+                "line": 24,
+                "column": 25,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected undefined to be defined\n    at <worktree>/packages/client/__ephemeral_catch__/dodgy-diff-01-r1.test.ts:24:25\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:1893:26\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2316:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2313:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2295:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2262:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2945:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "2237555ed036c3e80341c0f3c28684e9c3ff0728",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1129,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected undefined to be defined",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "undefined",
+              "expected": "undefined",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/client/__ephemeral_catch__/dodgy-diff-01-r2.test.ts",
+                "line": 24,
+                "column": 25,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected undefined to be defined\n    at <worktree>/packages/client/__ephemeral_catch__/dodgy-diff-01-r2.test.ts:24:25\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:1893:26\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2316:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2313:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2295:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2262:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2945:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "unfrozen-install",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:56:53.010Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "candidateFilePath": "packages/client/__ephemeral_catch__/dodgy-diff-02.test.ts",
+      "baseSha": "e765b3be84b7eba1837ba8da84acd6898cc47c65",
+      "headSha": "2237555ed036c3e80341c0f3c28684e9c3ff0728",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "e765b3be84b7eba1837ba8da84acd6898cc47c65",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1099,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "e765b3be84b7eba1837ba8da84acd6898cc47c65",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1647,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "2237555ed036c3e80341c0f3c28684e9c3ff0728",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1173,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected undefined to be defined",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "undefined",
+              "expected": "undefined",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/client/__ephemeral_catch__/dodgy-diff-02-r1.test.ts",
+                "line": 24,
+                "column": 25,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected undefined to be defined\n    at <worktree>/packages/client/__ephemeral_catch__/dodgy-diff-02-r1.test.ts:24:25\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:1893:26\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2316:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2313:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2295:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2262:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2945:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "2237555ed036c3e80341c0f3c28684e9c3ff0728",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1128,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected undefined to be defined",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "undefined",
+              "expected": "undefined",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/client/__ephemeral_catch__/dodgy-diff-02-r2.test.ts",
+                "line": 24,
+                "column": 25,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected undefined to be defined\n    at <worktree>/packages/client/__ephemeral_catch__/dodgy-diff-02-r2.test.ts:24:25\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:1893:26\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2316:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2313:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2295:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2262:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2945:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "unfrozen-install",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:56:58.099Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "candidateFilePath": "packages/client/__ephemeral_catch__/intent-aware-01.test.ts",
+      "baseSha": "e765b3be84b7eba1837ba8da84acd6898cc47c65",
+      "headSha": "2237555ed036c3e80341c0f3c28684e9c3ff0728",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "e765b3be84b7eba1837ba8da84acd6898cc47c65",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1121,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "e765b3be84b7eba1837ba8da84acd6898cc47c65",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1167,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "2237555ed036c3e80341c0f3c28684e9c3ff0728",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1173,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected undefined to match object { kind: 'error' }",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "undefined",
+              "expected": "Object {\n  \"kind\": \"error\",\n}",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/client/__ephemeral_catch__/intent-aware-01-r1.test.ts",
+                "line": 26,
+                "column": 25,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected undefined to match object { kind: 'error' }\n    at Proxy.<anonymous> (<worktree>/node_modules/.pnpm/@vitest+expect@4.1.2/node_modules/@vitest/expect/dist/index.js:1282:10)\n    at Proxy.<anonymous> (<worktree>/node_modules/.pnpm/@vitest+expect@4.1.2/node_modules/@vitest/expect/dist/index.js:1155:15)\n    at Proxy.methodWrapper (<worktree>/node_modules/.pnpm/chai@6.2.2/node_modules/chai/index.js:1700:25)\n    at <worktree>/packages/client/__ephemeral_catch__/intent-aware-01-r1.test.ts:26:25\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:1893:26\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2316:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2313:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2295:20"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "2237555ed036c3e80341c0f3c28684e9c3ff0728",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1165,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected undefined to match object { kind: 'error' }",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "undefined",
+              "expected": "Object {\n  \"kind\": \"error\",\n}",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/client/__ephemeral_catch__/intent-aware-01-r2.test.ts",
+                "line": 26,
+                "column": 25,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected undefined to match object { kind: 'error' }\n    at Proxy.<anonymous> (<worktree>/node_modules/.pnpm/@vitest+expect@4.1.2/node_modules/@vitest/expect/dist/index.js:1282:10)\n    at Proxy.<anonymous> (<worktree>/node_modules/.pnpm/@vitest+expect@4.1.2/node_modules/@vitest/expect/dist/index.js:1155:15)\n    at Proxy.methodWrapper (<worktree>/node_modules/.pnpm/chai@6.2.2/node_modules/chai/index.js:1700:25)\n    at <worktree>/packages/client/__ephemeral_catch__/intent-aware-01-r2.test.ts:26:25\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:1893:26\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2316:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2313:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2295:20"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "unfrozen-install",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:57:02.743Z"
+    }
+  ],
+  "rubFakeVerdicts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "action": "BOOST",
+      "priorScore": 0.8,
+      "scoreDelta": 0.3,
+      "summary": "BOOST (prior=0.80, delta=+0.30): RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION, RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT.",
+      "findings": [
+        {
+          "ruleId": "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+          "severity": "BOOST",
+          "weight": 0.2,
+          "message": "Clean black-box value/contract assertion against unchanged exported symbol \"classifyProbeOutcome\".",
+          "evidence": "classifyProbeOutcome"
+        },
+        {
+          "ruleId": "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+          "severity": "BOOST",
+          "weight": 0.1,
+          "message": "Candidate directly imports unchanged eligible symbol(s): classifyProbeOutcome.",
+          "evidence": "classifyProbeOutcome"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 4,
+        "strongAssertionCount": 3,
+        "weakAssertionCount": 1,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "classifyProbeOutcome"
+        ],
+        "matchedChangedFiles": [
+          "packages/client/src/client/probeClassifier.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "action": "BOOST",
+      "priorScore": 0.8,
+      "scoreDelta": 0.3,
+      "summary": "BOOST (prior=0.80, delta=+0.30): RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION, RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT.",
+      "findings": [
+        {
+          "ruleId": "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+          "severity": "BOOST",
+          "weight": 0.2,
+          "message": "Clean black-box value/contract assertion against unchanged exported symbol \"classifyProbeOutcome\".",
+          "evidence": "classifyProbeOutcome"
+        },
+        {
+          "ruleId": "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+          "severity": "BOOST",
+          "weight": 0.1,
+          "message": "Candidate directly imports unchanged eligible symbol(s): classifyProbeOutcome.",
+          "evidence": "classifyProbeOutcome"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 3,
+        "strongAssertionCount": 2,
+        "weakAssertionCount": 1,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "classifyProbeOutcome"
+        ],
+        "matchedChangedFiles": [
+          "packages/client/src/client/probeClassifier.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "action": "PASS",
+      "priorScore": 0.4,
+      "scoreDelta": -0.1,
+      "summary": "PASS (prior=0.40, delta=-0.10): RF_DOWNRANK_TYPE_ESCAPE_HATCH, RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT.",
+      "findings": [
+        {
+          "ruleId": "RF_DOWNRANK_TYPE_ESCAPE_HATCH",
+          "severity": "DOWNRANK",
+          "weight": -0.2,
+          "message": "Candidate uses 1 TypeScript type-safety escape hatch(es) (as any / as unknown as / @ts-*).",
+          "line": 19,
+          "evidence": "{ kind: 'unusable-reply', error: new SyntaxError('Unexpected token < in JSON') } as unknown as ProbeOutcome"
+        },
+        {
+          "ruleId": "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+          "severity": "BOOST",
+          "weight": 0.1,
+          "message": "Candidate directly imports unchanged eligible symbol(s): classifyProbeOutcome.",
+          "evidence": "classifyProbeOutcome"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 4,
+        "strongAssertionCount": 4,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 1,
+        "targetedChangedSymbols": [
+          "classifyProbeOutcome"
+        ],
+        "matchedChangedFiles": [
+          "packages/client/src/client/probeClassifier.ts"
+        ]
+      }
+    }
+  ],
+  "assessments": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "decision": "SURFACE_CATCH",
+      "finalScore": 0.845,
+      "meanJudgeProbability": 0.86,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.8,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.86,
+          "severity": "MEDIUM",
+          "rationale": "The diff removes the `unusable-reply` variant from `ProbeOutcome`, deletes its `classifyProbeOutcome` case, and removes `isUnusableReplyError` plus the mapping in `versionNegotiation.ts`. The candidate passes on BASE and fails on HEAD with `expected undefined to be defined`, confirming `classifyProbeOutcome` now returns `undefined` for a 2xx unusable reply instead of a typed `EraNegotiationFailed` error. Since the PR claims no intended behavioral change, this is an unintended regression in negotiation error handling. RubFake boosts the direct diff-symbol import and clean contract assertion.",
+          "citedRubFakeRules": [
+            "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 13134
+        }
+      ],
+      "assessedAt": "2026-12-01T21:57:10.721Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "decision": "SURFACE_CATCH",
+      "finalScore": 0.815,
+      "meanJudgeProbability": 0.82,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.8,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.82,
+          "severity": "MEDIUM",
+          "rationale": "The diff removes the exported `unusable-reply` variant from ProbeOutcome and deletes its classifier case in probeClassifier.ts, plus removes `isUnusableReplyError` and its use in versionNegotiation.ts. That is a behavioral change despite the PR claiming no intended behavior change. BASE returned an EraNegotiationFailed SdkError for this outcome; HEAD returns `undefined`, exactly matching the failure `expected undefined to be defined` at the verdict assertion. The test is a clean public-contract assertion on exported `classifyProbeOutcome`, though it uses a cast because HEAD removed the union member.",
+          "citedRubFakeRules": [
+            "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 10622
+        }
+      ],
+      "assessedAt": "2026-12-01T21:57:10.721Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "decision": "BORDERLINE_REVIEW",
+      "finalScore": 0.565,
+      "meanJudgeProbability": 0.62,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "PASS",
+      "rubFakePriorScore": 0.4,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.62,
+          "severity": "MEDIUM",
+          "rationale": "PR claims 'no intended behavioral change', but the diff removes the 'unusable-reply' ProbeOutcome variant and its EraNegotiationFailed wrapping in probeClassifier.ts, plus the isUnusableReplyError producer check in versionNegotiation.ts. This eliminates the documented behavior that an unreadable 2xx is rejected as a typed EraNegotiationFailed error rather than falling back/treated as a network error. The candidate test deterministically passes on BASE and fails on HEAD (verdict undefined), directly demonstrating the removed case. Caveat: the test fabricates the now-nonexistent outcome via `as unknown as ProbeOutcome` (RF_DOWNRANK_TYPE_ESCAPE_HATCH), so it exercises an input the HEAD codebase can no longer produce; the real regression is the integration path in versionNegotiation.ts, which the test only indirectly reflects.",
+          "citedRubFakeRules": [
+            "RF_DOWNRANK_TYPE_ESCAPE_HATCH",
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 8917
+        }
+      ],
+      "assessedAt": "2026-12-01T21:57:10.721Z"
+    }
+  ],
+  "surfacedCatches": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "decision": "SURFACE_CATCH",
+      "finalScore": 0.845,
+      "meanJudgeProbability": 0.86,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.8,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.86,
+          "severity": "MEDIUM",
+          "rationale": "The diff removes the `unusable-reply` variant from `ProbeOutcome`, deletes its `classifyProbeOutcome` case, and removes `isUnusableReplyError` plus the mapping in `versionNegotiation.ts`. The candidate passes on BASE and fails on HEAD with `expected undefined to be defined`, confirming `classifyProbeOutcome` now returns `undefined` for a 2xx unusable reply instead of a typed `EraNegotiationFailed` error. Since the PR claims no intended behavioral change, this is an unintended regression in negotiation error handling. RubFake boosts the direct diff-symbol import and clean contract assertion.",
+          "citedRubFakeRules": [
+            "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 13134
+        }
+      ],
+      "assessedAt": "2026-12-01T21:57:10.721Z"
+    }
+  ],
+  "telemetry": {
+    "totalDurationMs": 106296,
+    "inputTokens": 12401,
+    "outputTokens": 19811,
+    "funnel": {
+      "generated": 3,
+      "repairedOnBase": 0,
+      "verifiedWeakCatches": 3,
+      "survivedRubFake": 3,
+      "assessed": 3,
+      "surfaced": 1
+    },
+    "targetPackages": [
+      "packages/client"
+    ]
+  },
+  "completedAt": "2026-12-01T21:57:23.857Z"
+}

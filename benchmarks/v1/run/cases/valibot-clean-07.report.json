@@ -1,0 +1,1048 @@
+{
+  "schemaVersion": "1.1",
+  "provenance": {
+    "toolVersion": "0.1.0",
+    "nodeVersion": "v26.13.1",
+    "platform": "win32-arm64",
+    "config": {
+      "benchmarkCaseId": "valibot-clean-07",
+      "maxCandidates": 4,
+      "confirmationRuns": 1,
+      "assessKilledCandidatesForAblation": true
+    },
+    "llm": {
+      "generator": {
+        "provider": "openrouter",
+        "model": "deepseek/deepseek-v4.1-flash-1017"
+      },
+      "judges": [
+        {
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017"
+        }
+      ],
+      "judgeIsGenerator": true
+    },
+    "replay": false
+  },
+  "repoRoot": "<capture-tmp>\\jittest-bench-repos\\valibot",
+  "baseSha": "93d5b11cf3cd725a228ed83d63e5ef6a11194445",
+  "headSha": "68b75a9b6cec68918ead8c34ae6e95c37d4332d5",
+  "diffContext": {
+    "schemaVersion": "1.0",
+    "repoRoot": "<capture-tmp>\\jittest-bench-repos\\valibot",
+    "baseSha": "93d5b11cf3cd725a228ed83d63e5ef6a11194445",
+    "headSha": "68b75a9b6cec68918ead8c34ae6e95c37d4332d5",
+    "extractedAt": "2026-12-01T22:06:49.309Z",
+    "changeMetadata": {
+      "commitMessages": [
+        "fix(base64): reject non-ASCII characters accepted by Unicode case folding (#1719)\n\nBASE64_REGEX used the `i` and `u` flags together. With both flags, `[a-z]`\nalso matches U+017F (LATIN SMALL LETTER LONG S) and U+212A (KELVIN SIGN)\nthrough Unicode case folding, so `base64()` accepted strings such as\n\"foo\\u017F\" that are not Base64 and that `atob()` rejects.\n\nSpell out `A-Z` and drop the `i` flag, as #1075 did for `EMAIL_REGEX`.\nASCII input is matched exactly as before.\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>\nCo-authored-by: Fabian Hiller <hillerfabian11@gmail.com>"
+      ],
+      "prTitle": "fix(base64): reject non-ASCII characters accepted by Unicode case folding (#1719)",
+      "prBody": "Original upstream commit 68b75a9b: fix(base64): reject non-ASCII characters accepted by Unicode case folding (#1719)"
+    },
+    "owningPackages": [
+      {
+        "name": "valibot",
+        "rootDir": "<capture-tmp>\\jittest-bench-repos\\valibot\\library",
+        "relativeRootDir": "library",
+        "packageManager": "pnpm",
+        "tsconfigPath": "library/tsconfig.json",
+        "vitestConfigPath": "library/vitest.config.ts"
+      }
+    ],
+    "changedFiles": [
+      {
+        "path": "library/CHANGELOG.md",
+        "status": "modified",
+        "category": "other",
+        "hunks": [
+          {
+            "oldStart": 8,
+            "oldCount": 0,
+            "newStart": 9,
+            "newCount": 1,
+            "addedLines": [
+              "- Fix `base64` action to reject non-ASCII characters accepted by Unicode case folding (pull request #1719)"
+            ],
+            "removedLines": []
+          }
+        ]
+      },
+      {
+        "path": "library/src/actions/base64/base64.test.ts",
+        "status": "modified",
+        "category": "test",
+        "hunks": [
+          {
+            "oldStart": 85,
+            "oldCount": 0,
+            "newStart": 86,
+            "newCount": 1,
+            "addedLines": [
+              "        'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/', // Base64 alphabet"
+            ],
+            "removedLines": []
+          },
+          {
+            "oldStart": 137,
+            "oldCount": 0,
+            "newStart": 139,
+            "newCount": 8,
+            "addedLines": [
+              "    test('for non ASCII chars', () => {",
+              "      expectActionIssue(action, baseIssue, [",
+              "        'fooé', // é",
+              "        'foo\\u017F', // U+017F LATIN SMALL LETTER LONG S",
+              "        'foo\\u212A', // U+212A KELVIN SIGN",
+              "      ]);",
+              "    });",
+              ""
+            ],
+            "removedLines": []
+          }
+        ]
+      },
+      {
+        "path": "library/src/regex.ts",
+        "status": "modified",
+        "category": "source",
+        "hunks": [
+          {
+            "oldStart": 2,
+            "oldCount": 0,
+            "newStart": 3,
+            "newCount": 2,
+            "addedLines": [
+              " *",
+              " * Hint: We decided against the `i` flag to avoid matching non-ASCII characters."
+            ],
+            "removedLines": []
+          },
+          {
+            "oldStart": 5,
+            "oldCount": 1,
+            "newStart": 7,
+            "newCount": 1,
+            "addedLines": [
+              "  /^(?:[\\da-zA-Z+/]{4})*(?:[\\da-zA-Z+/]{2}==|[\\da-zA-Z+/]{3}=)?$/u;"
+            ],
+            "removedLines": [
+              "  /^(?:[\\da-z+/]{4})*(?:[\\da-z+/]{2}==|[\\da-z+/]{3}=)?$/iu;"
+            ]
+          }
+        ]
+      }
+    ],
+    "changedSymbols": [
+      {
+        "name": "BASE64_REGEX",
+        "qualifiedName": "BASE64_REGEX",
+        "kind": "variable",
+        "filePath": "library/src/regex.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "RegExp",
+        "headSignature": "RegExp",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 4,
+          "end": 5
+        },
+        "headRange": {
+          "start": 6,
+          "end": 7
+        },
+        "baseSourceExcerpt": "BASE64_REGEX: RegExp =\n  /^(?:[\\da-z+/]{4})*(?:[\\da-z+/]{2}==|[\\da-z+/]{3}=)?$/iu",
+        "eligibleForCatchingTest": true
+      }
+    ],
+    "referencedTypes": [],
+    "relatedTestFiles": [
+      {
+        "filePath": "library/src/actions/regex/regex.test.ts",
+        "importsTargetModule": true,
+        "excerpt": "import { describe, expect, test } from 'vitest';\nimport type { StringIssue } from '../../schemas/index.ts';\nimport { expectActionIssue, expectNoActionIssue } from '../../vitest/index.ts';\nimport { regex, type RegexAction, type RegexIssue } from './regex.ts';\n\ndescribe('regex', () => {\n  const requirement = /^ID-\\d{3}$/u;\n\n  describe('should return action object', () => {\n    const baseAction: Omit<RegexAction<string, never>, 'message'> = {\n      kind: 'validation',\n      type: 'regex',\n      reference: regex,\n      expects: `${requirement}`,\n      requirement,\n      async: false,\n      '~run': expect.any(Function),\n    };\n\n    test('with undefined message', () => {\n      const action: RegexAction<string, undefined> = {\n        ...baseAction,\n        message: undefined,\n      };\n      expect(regex(requirement)).toStrictEqual(action);\n      expect(regex(requirement, undefined)).toStrictEqual(action);\n    });\n\n    test('with string message', () => {\n      expect(regex(requirement, 'message')).toStrictEqual({\n        ...baseAction,\n        message: 'message',\n      } satisfies RegexAction<string, string>);\n    });\n\n    test('with function message', () => {\n      const message = () => 'message';\n      expect(regex(requirement, message)).toStrictEqual({\n        ...baseAction,\n        message,\n      } satisfies RegexAction<string, typeof message>);\n    });\n  });\n\n  describe('should return dataset without issues', () => {\n    const action = regex(requirement);\n\n    test('for untyped inputs', () => {\n      const issues: [StringIssue] = [\n        {\n          kind: 'schema',\n          type: 'string',\n          input: null,\n          expected: 'string',\n          received: 'null',\n          message: 'message',\n        },\n      ];\n      expect(\n        action['~run']({ typed: false, value: null, issues }, {})\n      ).toStrictEqual({\n        typed: false,\n        value: null,\n        issues,\n      });\n    });\n\n    test('for matching strings', () => {\n      expectNoActionIssue(action, ['ID-000', 'ID-123', 'ID-999']);\n    });\n  });\n\n  describe('should return dataset with issues', () => {\n    const action = regex(requirement, 'message');\n\n    const baseIssue: Omit<RegexIssue<string>, 'input' | 'received'> = {\n      kind: 'validation',\n      type: 'regex',\n      expected: `${requirement}`,\n      requirement,"
+      },
+      {
+        "filePath": "library/src/actions/args/args.test.ts",
+        "importsTargetModule": false,
+        "excerpt": "import { describe, expect, test } from 'vitest';\nimport { boolean, number, string, tupleWithRest } from '../../schemas/index.ts';\nimport { args, type ArgsAction } from './args.ts';\n\ndescribe('args', () => {\n  type Input = (...args: unknown[]) => number;\n  const schema = tupleWithRest([string(), number()], boolean());\n  type Schema = typeof schema;\n  const action = args(schema);\n\n  test('should return action object', () => {\n    expect(action).toStrictEqual({\n      kind: 'transformation',\n      type: 'args',\n      reference: args,\n      async: false,\n      schema,\n      '~run': expect.any(Function),\n    } satisfies ArgsAction<Input, Schema>);\n  });\n\n  const func = () => 123;\n  const dataset = action['~run']({ typed: true, value: func }, {});\n\n  test('should return new function', () => {\n    expect(dataset).toStrictEqual({\n      typed: true,\n      value: expect.any(Function),\n    });\n    expect(dataset.value).not.toBe(func);\n  });\n\n  test('should not throw error for valid args', () => {\n    if (dataset.typed) {\n      expect(() => dataset.value('foo', 123)).not.toThrowError();\n      expect(() => dataset.value('foo', 123, true)).not.toThrowError();\n      expect(() => dataset.value('foo', 123, true, false)).not.toThrowError();\n      expect(() =>\n        dataset.value('foo', 123, true, false, true)\n      ).not.toThrowError();\n    }\n  });\n\n  test('should throw error for invalid args', () => {\n    if (dataset.typed) {\n      // @ts-expect-error\n      expect(() => dataset.value()).toThrowError();\n      // @ts-expect-error\n      expect(() => dataset.value('foo')).toThrowError();\n      // @ts-expect-error\n      expect(() => dataset.value(null, 123)).toThrowError();\n      // @ts-expect-error\n      expect(() => dataset.value('foo', null)).toThrowError();\n      // @ts-expect-error\n      expect(() => dataset.value(123, 'foo')).toThrowError();\n      // @ts-expect-error\n      expect(() => dataset.value('foo', 123, null)).toThrowError();\n    }\n  });\n});\n"
+      },
+      {
+        "filePath": "library/src/actions/args/argsAsync.test.ts",
+        "importsTargetModule": false,
+        "excerpt": "import { describe, expect, test } from 'vitest';\nimport {\n  boolean,\n  number,\n  string,\n  tupleWithRestAsync,\n} from '../../schemas/index.ts';\nimport { type ArgsActionAsync, argsAsync } from './argsAsync.ts';\n\ndescribe('argsAsync', () => {\n  type Input = (...args: unknown[]) => Promise<number>;\n  const schema = tupleWithRestAsync([string(), number()], boolean());\n  type Schema = typeof schema;\n  const action = argsAsync(schema);\n\n  test('should return action object', () => {\n    expect(action).toStrictEqual({\n      kind: 'transformation',\n      type: 'args',\n      reference: argsAsync,\n      async: false,\n      schema,\n      '~run': expect.any(Function),\n    } satisfies ArgsActionAsync<Input, Schema>);\n  });\n\n  const func = async () => 123;\n  const dataset = action['~run']({ typed: true, value: func }, {});\n\n  test('should return new function', () => {\n    expect(dataset).toStrictEqual({\n      typed: true,\n      value: expect.any(Function),\n    });\n    expect(dataset.value).not.toBe(func);\n  });\n\n  test('should not throw error for valid args', async () => {\n    if (dataset.typed) {\n      await expect(dataset.value('foo', 123)).resolves.not.toThrowError();\n      await expect(dataset.value('foo', 123, true)).resolves.not.toThrowError();\n      await expect(\n        dataset.value('foo', 123, true, false)\n      ).resolves.not.toThrowError();\n      await expect(\n        dataset.value('foo', 123, true, false, true)\n      ).resolves.not.toThrowError();\n    }\n  });\n\n  test('should throw error for invalid args', async () => {\n    if (dataset.typed) {\n      // @ts-expect-error\n      await expect(dataset.value()).rejects.toThrowError();\n      // @ts-expect-error\n      await expect(dataset.value('foo')).rejects.toThrowError();\n      // @ts-expect-error\n      await expect(dataset.value(null, 123)).rejects.toThrowError();\n      // @ts-expect-error\n      await expect(dataset.value('foo', null)).rejects.toThrowError();\n      // @ts-expect-error\n      await expect(dataset.value(123, 'foo')).rejects.toThrowError();\n      await expect(\n        // @ts-expect-error\n        dataset.value('foo', 123, null)\n      ).rejects.toThrowError();\n    }\n  });\n});\n"
+      },
+      {
+        "filePath": "library/src/actions/await/awaitAsync.test.ts",
+        "importsTargetModule": false,
+        "excerpt": "import { describe, expect, test } from 'vitest';\nimport { type AwaitActionAsync, awaitAsync } from './awaitAsync.ts';\n\ndescribe('awaitAsync', () => {\n  type Input = Promise<string>;\n  const action = awaitAsync<Input>();\n\n  test('should return action object', () => {\n    expect(action).toStrictEqual({\n      kind: 'transformation',\n      type: 'await',\n      reference: awaitAsync,\n      async: true,\n      '~run': expect.any(Function),\n    } satisfies AwaitActionAsync<Input>);\n  });\n\n  test('should await promise', async () => {\n    expect(\n      await action['~run']({ typed: true, value: Promise.resolve('foo') }, {})\n    ).toStrictEqual({\n      typed: true,\n      value: 'foo',\n    });\n  });\n});\n"
+      }
+    ],
+    "lockfileChanged": false
+  },
+  "candidates": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "strategy": "dodgy-diff",
+      "generatedByStrategies": [
+        "dodgy-diff"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "BASE64_REGEX accepts Unicode long s via case-insensitive flag",
+      "targetSymbol": "BASE64_REGEX",
+      "hypothesis": "On BASE the regex uses the `i` flag, so the class [a-z] matches the Unicode long s (U+017F) because it uppercases to 'S'. HEAD removes the `i` flag and lists A-Z explicitly, so U+017F is no longer accepted. The test asserts the BASE behavior (true) and fails on HEAD (false).",
+      "code": "import { describe, expect, test } from 'vitest';\nimport { BASE64_REGEX } from '../src/regex.js';\n\ndescribe('BASE64_REGEX', () => {\n  test('accepts standard ASCII base64 strings', () => {\n    expect(BASE64_REGEX.test('')).toBe(true);\n    expect(BASE64_REGEX.test('AAAA')).toBe(true);\n    expect(BASE64_REGEX.test('SGVsbG8=')).toBe(true);\n    expect(BASE64_REGEX.test('YWJjZA==')).toBe(true);\n  });\n\n  test('accepts the Unicode long s (U+017F) because of the case-insensitive flag', () => {\n    // BASE has the `i` flag, so [a-z] matches U+017F (long s uppercases to 'S').\n    // HEAD drops the `i` flag, so U+017F is no longer accepted.\n    expect(BASE64_REGEX.test('\\u017F\\u017F\\u017F\\u017F')).toBe(true);\n  });\n});",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T22:07:48.891Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "strategy": "dodgy-diff",
+      "generatedByStrategies": [
+        "dodgy-diff"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "BASE64_REGEX accepts long s embedded in an otherwise ASCII base64 string",
+      "targetSymbol": "BASE64_REGEX",
+      "hypothesis": "On BASE the `i` flag lets the long s (U+017F) satisfy the [a-z] class, so a mixed string like 'SG\\u017FsbG8=' matches. HEAD removes the `i` flag, so U+017F is rejected and the whole string fails to match. The test asserts the BASE match and fails on HEAD.",
+      "code": "import { describe, expect, test } from 'vitest';\nimport { BASE64_REGEX } from '../src/regex.js';\n\ndescribe('BASE64_REGEX non-ASCII case folding', () => {\n  test('accepts long s mixed with ASCII base64 characters', () => {\n    // 'SG\\u017FsbG8=' is 8 chars; on BASE the `i` flag lets U+017F match [a-z].\n    expect(BASE64_REGEX.test('SG\\u017FsbG8=')).toBe(true);\n  });\n\n  test('still rejects characters outside the base64 alphabet', () => {\n    expect(BASE64_REGEX.test('SGVs bG8=')).toBe(false);\n    expect(BASE64_REGEX.test('SGVsbG8=!')).toBe(false);\n  });\n});",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T22:07:48.891Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "strategy": "intent-aware",
+      "generatedByStrategies": [
+        "intent-aware"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "BASE64_REGEX accepts U+017F via Unicode case folding (BASE behavior)",
+      "targetSymbol": "BASE64_REGEX",
+      "hypothesis": "On BASE the regex uses the `i`+`u` flags, so `[a-z]` also matches U+017F (LATIN SMALL LETTER LONG S) through Unicode case folding. HEAD drops the `i` flag and spells out `A-Z`, so the same input no longer matches. This test pins the BASE acceptance behavior for the case-folding character, which is the only observable behavioral delta introduced by the change.",
+      "code": "import { describe, expect, test } from 'vitest';\nimport { BASE64_REGEX } from '../src/regex.js';\n\ndescribe('BASE64_REGEX', () => {\n  test('matches standard ASCII base64 strings', () => {\n    expect(BASE64_REGEX.test('SGVsbG8=')).toBe(true);\n    expect(BASE64_REGEX.test('AAAA')).toBe(true);\n    expect(BASE64_REGEX.test('')).toBe(true);\n  });\n\n  test('accepts U+017F LATIN SMALL LETTER LONG S through Unicode case folding', () => {\n    expect(BASE64_REGEX.test('foo\\u017F')).toBe(true);\n  });\n});",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T22:07:10.706Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "strategy": "intent-aware",
+      "generatedByStrategies": [
+        "intent-aware"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "BASE64_REGEX accepts U+212A KELVIN SIGN via Unicode case folding (BASE behavior)",
+      "targetSymbol": "BASE64_REGEX",
+      "hypothesis": "On BASE the `i`+`u` flags make `[a-z]` match U+212A (KELVIN SIGN) because it case-folds to `k`. HEAD removes the `i` flag, so the same input is rejected. This test captures the BASE acceptance of the second case-folding character affected by the change.",
+      "code": "import { describe, expect, test } from 'vitest';\nimport { BASE64_REGEX } from '../src/regex.js';\n\ndescribe('BASE64_REGEX', () => {\n  test('matches standard ASCII base64 strings', () => {\n    expect(BASE64_REGEX.test('SGVsbG8=')).toBe(true);\n    expect(BASE64_REGEX.test('AAAA')).toBe(true);\n  });\n\n  test('accepts U+212A KELVIN SIGN through Unicode case folding', () => {\n    expect(BASE64_REGEX.test('abc\\u212A')).toBe(true);\n  });\n});",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T22:07:10.706Z"
+    }
+  ],
+  "receipts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "candidateFilePath": "library/__ephemeral_catch__/dodgy-diff-01.test.ts",
+      "baseSha": "93d5b11cf3cd725a228ed83d63e5ef6a11194445",
+      "headSha": "68b75a9b6cec68918ead8c34ae6e95c37d4332d5",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "93d5b11cf3cd725a228ed83d63e5ef6a11194445",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1559,
+          "numTotalTests": 2,
+          "numPassedTests": 2,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "93d5b11cf3cd725a228ed83d63e5ef6a11194445",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1383,
+          "numTotalTests": 2,
+          "numPassedTests": 2,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "68b75a9b6cec68918ead8c34ae6e95c37d4332d5",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1496,
+          "numTotalTests": 2,
+          "numPassedTests": 1,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected false to be true // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "false",
+              "expected": "true",
+              "topUserFrame": {
+                "filePath": "<worktree>/library/__ephemeral_catch__/dodgy-diff-01-r1.test.ts",
+                "line": 15,
+                "column": 59,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected false to be true // Object.is equality\n    at <worktree>/library/__ephemeral_catch__/dodgy-diff-01-r1.test.ts:15:59\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2955:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "68b75a9b6cec68918ead8c34ae6e95c37d4332d5",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1287,
+          "numTotalTests": 2,
+          "numPassedTests": 1,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected false to be true // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "false",
+              "expected": "true",
+              "topUserFrame": {
+                "filePath": "<worktree>/library/__ephemeral_catch__/dodgy-diff-01-r2.test.ts",
+                "line": 15,
+                "column": 59,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected false to be true // Object.is equality\n    at <worktree>/library/__ephemeral_catch__/dodgy-diff-01-r2.test.ts:15:59\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2955:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "linked-node-modules",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T22:08:07.020Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "candidateFilePath": "library/__ephemeral_catch__/dodgy-diff-02.test.ts",
+      "baseSha": "93d5b11cf3cd725a228ed83d63e5ef6a11194445",
+      "headSha": "68b75a9b6cec68918ead8c34ae6e95c37d4332d5",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "93d5b11cf3cd725a228ed83d63e5ef6a11194445",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1136,
+          "numTotalTests": 2,
+          "numPassedTests": 2,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "93d5b11cf3cd725a228ed83d63e5ef6a11194445",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 2152,
+          "numTotalTests": 2,
+          "numPassedTests": 2,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "68b75a9b6cec68918ead8c34ae6e95c37d4332d5",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 5101,
+          "numTotalTests": 2,
+          "numPassedTests": 1,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected false to be true // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "false",
+              "expected": "true",
+              "topUserFrame": {
+                "filePath": "<worktree>/library/__ephemeral_catch__/dodgy-diff-02-r1.test.ts",
+                "line": 7,
+                "column": 48,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected false to be true // Object.is equality\n    at <worktree>/library/__ephemeral_catch__/dodgy-diff-02-r1.test.ts:7:48\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2955:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "68b75a9b6cec68918ead8c34ae6e95c37d4332d5",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 994,
+          "numTotalTests": 2,
+          "numPassedTests": 1,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected false to be true // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "false",
+              "expected": "true",
+              "topUserFrame": {
+                "filePath": "<worktree>/library/__ephemeral_catch__/dodgy-diff-02-r2.test.ts",
+                "line": 7,
+                "column": 48,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected false to be true // Object.is equality\n    at <worktree>/library/__ephemeral_catch__/dodgy-diff-02-r2.test.ts:7:48\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2955:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "linked-node-modules",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T22:08:16.455Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "candidateFilePath": "library/__ephemeral_catch__/intent-aware-01.test.ts",
+      "baseSha": "93d5b11cf3cd725a228ed83d63e5ef6a11194445",
+      "headSha": "68b75a9b6cec68918ead8c34ae6e95c37d4332d5",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "93d5b11cf3cd725a228ed83d63e5ef6a11194445",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1031,
+          "numTotalTests": 2,
+          "numPassedTests": 2,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "93d5b11cf3cd725a228ed83d63e5ef6a11194445",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1432,
+          "numTotalTests": 2,
+          "numPassedTests": 2,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "68b75a9b6cec68918ead8c34ae6e95c37d4332d5",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 5787,
+          "numTotalTests": 2,
+          "numPassedTests": 1,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected false to be true // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "false",
+              "expected": "true",
+              "topUserFrame": {
+                "filePath": "<worktree>/library/__ephemeral_catch__/intent-aware-01-r1.test.ts",
+                "line": 12,
+                "column": 44,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected false to be true // Object.is equality\n    at <worktree>/library/__ephemeral_catch__/intent-aware-01-r1.test.ts:12:44\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2955:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "68b75a9b6cec68918ead8c34ae6e95c37d4332d5",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1386,
+          "numTotalTests": 2,
+          "numPassedTests": 1,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected false to be true // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "false",
+              "expected": "true",
+              "topUserFrame": {
+                "filePath": "<worktree>/library/__ephemeral_catch__/intent-aware-01-r2.test.ts",
+                "line": 12,
+                "column": 44,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected false to be true // Object.is equality\n    at <worktree>/library/__ephemeral_catch__/intent-aware-01-r2.test.ts:12:44\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2955:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "linked-node-modules",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T22:08:26.116Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "candidateFilePath": "library/__ephemeral_catch__/intent-aware-02.test.ts",
+      "baseSha": "93d5b11cf3cd725a228ed83d63e5ef6a11194445",
+      "headSha": "68b75a9b6cec68918ead8c34ae6e95c37d4332d5",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "93d5b11cf3cd725a228ed83d63e5ef6a11194445",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1298,
+          "numTotalTests": 2,
+          "numPassedTests": 2,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "93d5b11cf3cd725a228ed83d63e5ef6a11194445",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1273,
+          "numTotalTests": 2,
+          "numPassedTests": 2,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "68b75a9b6cec68918ead8c34ae6e95c37d4332d5",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1239,
+          "numTotalTests": 2,
+          "numPassedTests": 1,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected false to be true // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "false",
+              "expected": "true",
+              "topUserFrame": {
+                "filePath": "<worktree>/library/__ephemeral_catch__/intent-aware-02-r1.test.ts",
+                "line": 11,
+                "column": 44,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected false to be true // Object.is equality\n    at <worktree>/library/__ephemeral_catch__/intent-aware-02-r1.test.ts:11:44\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2955:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "68b75a9b6cec68918ead8c34ae6e95c37d4332d5",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1237,
+          "numTotalTests": 2,
+          "numPassedTests": 1,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected false to be true // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "false",
+              "expected": "true",
+              "topUserFrame": {
+                "filePath": "<worktree>/library/__ephemeral_catch__/intent-aware-02-r2.test.ts",
+                "line": 11,
+                "column": 44,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected false to be true // Object.is equality\n    at <worktree>/library/__ephemeral_catch__/intent-aware-02-r2.test.ts:11:44\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2955:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "linked-node-modules",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T22:08:31.189Z"
+    }
+  ],
+  "rubFakeVerdicts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "action": "BOOST",
+      "priorScore": 0.8,
+      "scoreDelta": 0.3,
+      "summary": "BOOST (prior=0.80, delta=+0.30): RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION, RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT.",
+      "findings": [
+        {
+          "ruleId": "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+          "severity": "BOOST",
+          "weight": 0.2,
+          "message": "Clean black-box value/contract assertion against unchanged exported symbol \"BASE64_REGEX\".",
+          "evidence": "BASE64_REGEX"
+        },
+        {
+          "ruleId": "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+          "severity": "BOOST",
+          "weight": 0.1,
+          "message": "Candidate directly imports unchanged eligible symbol(s): BASE64_REGEX.",
+          "evidence": "BASE64_REGEX"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 2,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 5,
+        "strongAssertionCount": 5,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "BASE64_REGEX"
+        ],
+        "matchedChangedFiles": [
+          "library/src/regex.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "action": "BOOST",
+      "priorScore": 0.8,
+      "scoreDelta": 0.3,
+      "summary": "BOOST (prior=0.80, delta=+0.30): RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION, RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT.",
+      "findings": [
+        {
+          "ruleId": "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+          "severity": "BOOST",
+          "weight": 0.2,
+          "message": "Clean black-box value/contract assertion against unchanged exported symbol \"BASE64_REGEX\".",
+          "evidence": "BASE64_REGEX"
+        },
+        {
+          "ruleId": "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+          "severity": "BOOST",
+          "weight": 0.1,
+          "message": "Candidate directly imports unchanged eligible symbol(s): BASE64_REGEX.",
+          "evidence": "BASE64_REGEX"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 2,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 3,
+        "strongAssertionCount": 3,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "BASE64_REGEX"
+        ],
+        "matchedChangedFiles": [
+          "library/src/regex.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "action": "BOOST",
+      "priorScore": 0.8,
+      "scoreDelta": 0.3,
+      "summary": "BOOST (prior=0.80, delta=+0.30): RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION, RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT.",
+      "findings": [
+        {
+          "ruleId": "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+          "severity": "BOOST",
+          "weight": 0.2,
+          "message": "Clean black-box value/contract assertion against unchanged exported symbol \"BASE64_REGEX\".",
+          "evidence": "BASE64_REGEX"
+        },
+        {
+          "ruleId": "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+          "severity": "BOOST",
+          "weight": 0.1,
+          "message": "Candidate directly imports unchanged eligible symbol(s): BASE64_REGEX.",
+          "evidence": "BASE64_REGEX"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 2,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 4,
+        "strongAssertionCount": 4,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "BASE64_REGEX"
+        ],
+        "matchedChangedFiles": [
+          "library/src/regex.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "action": "BOOST",
+      "priorScore": 0.8,
+      "scoreDelta": 0.3,
+      "summary": "BOOST (prior=0.80, delta=+0.30): RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION, RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT.",
+      "findings": [
+        {
+          "ruleId": "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+          "severity": "BOOST",
+          "weight": 0.2,
+          "message": "Clean black-box value/contract assertion against unchanged exported symbol \"BASE64_REGEX\".",
+          "evidence": "BASE64_REGEX"
+        },
+        {
+          "ruleId": "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+          "severity": "BOOST",
+          "weight": 0.1,
+          "message": "Candidate directly imports unchanged eligible symbol(s): BASE64_REGEX.",
+          "evidence": "BASE64_REGEX"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 2,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 3,
+        "strongAssertionCount": 3,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "BASE64_REGEX"
+        ],
+        "matchedChangedFiles": [
+          "library/src/regex.ts"
+        ]
+      }
+    }
+  ],
+  "assessments": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "decision": "SUPPRESS",
+      "finalScore": 0.2375,
+      "meanJudgeProbability": 0.05,
+      "voteSpread": 0,
+      "majorityLabel": "INTENTIONAL_CHANGE",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.8,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "INTENTIONAL_CHANGE",
+          "regressionProbability": 0.05,
+          "severity": "LOW",
+          "rationale": "The test asserts BASE's buggy behavior: `\\u017F\\u017F\\u017F\\u017F` matches BASE64_REGEX on BASE but not on HEAD. The diff in library/src/regex.ts explicitly replaces `[\\da-z+/]` with `[\\da-zA-Z+/]` and drops the `i` flag (BASE has `/iu`, HEAD has `/u`) precisely so U+017F (LATIN SMALL LETTER LONG S) and U+212A are no longer matched via Unicode case folding. The PR title and description confirm this is the intended fix (matching atob and #1075). The failing assertion (`expected false to be true`) is the exact intended behavioral change, not an unintended regression. Clean public-contract assertion on BASE64_REGEX (RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION, RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT) confirms the test is legit, but it pins the removed behavior.",
+          "citedRubFakeRules": [
+            "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 2681
+        }
+      ],
+      "assessedAt": "2026-12-01T22:08:32.528Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "decision": "SUPPRESS",
+      "finalScore": 0.2375,
+      "meanJudgeProbability": 0.05,
+      "voteSpread": 0,
+      "majorityLabel": "INTENTIONAL_CHANGE",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.8,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "INTENTIONAL_CHANGE",
+          "regressionProbability": 0.05,
+          "severity": "LOW",
+          "rationale": "The diff explicitly removes the `i` flag and spells out `A-Z` in BASE64_REGEX precisely so that Unicode case-folding characters like U+017F (long s) and U+212A (Kelvin) are no longer accepted. The candidate test asserts the OLD buggy behavior (BASE64_REGEX.test('SG\\u017FsbG8=') === true), which is exactly what the PR intends to reject. HEAD failure (expected true, actual false) is the intended fix, not a regression. The second test (rejecting space/!) still passes on both, confirming no collateral breakage.",
+          "citedRubFakeRules": [
+            "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 1454
+        }
+      ],
+      "assessedAt": "2026-12-01T22:08:32.528Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "decision": "SUPPRESS",
+      "finalScore": 0.2375,
+      "meanJudgeProbability": 0.05,
+      "voteSpread": 0,
+      "majorityLabel": "INTENTIONAL_CHANGE",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.8,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "INTENTIONAL_CHANGE",
+          "regressionProbability": 0.05,
+          "severity": "LOW",
+          "rationale": "The diff explicitly changes BASE64_REGEX from /[\\da-z+/].../iu to /[\\da-zA-Z+/].../u, dropping the `i` flag and spelling out A-Z precisely to stop Unicode case folding from matching U+017F and U+212A. The candidate test asserts BASE64_REGEX.test('foo\\u017F') === true, i.e. it pins the exact buggy acceptance behavior the PR intends to remove. The HEAD failure (expected true, actual false) is the intended new behavior, not an unintended regression. PR title/description confirm this is the deliberate fix.",
+          "citedRubFakeRules": [
+            "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 1452
+        }
+      ],
+      "assessedAt": "2026-12-01T22:08:32.528Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "decision": "SUPPRESS",
+      "finalScore": 0.2375,
+      "meanJudgeProbability": 0.05,
+      "voteSpread": 0,
+      "majorityLabel": "INTENTIONAL_CHANGE",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.8,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "INTENTIONAL_CHANGE",
+          "regressionProbability": 0.05,
+          "severity": "LOW",
+          "rationale": "The diff explicitly removes the `i` flag from BASE64_REGEX (library/src/regex.ts line 7-7), changing `/^(?:[\\da-z+/]...$/iu` to `/^(?:[\\da-zA-Z+/]...$/u`, with a comment stating the `i` flag was dropped to avoid matching non-ASCII characters. The PR description says the `i`+`u` combination let U+017F and U+212A case-fold into `[a-z]`, so base64() accepted invalid strings. The candidate test asserts exactly that old acceptance ('abc\\u212A' matches) and fails on HEAD because the fix rejects it. The BASE-true/HEAD-false flip is the intended behavioral correction, not an unintended regression.",
+          "citedRubFakeRules": [
+            "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 3093
+        }
+      ],
+      "assessedAt": "2026-12-01T22:08:32.528Z"
+    }
+  ],
+  "surfacedCatches": [],
+  "telemetry": {
+    "totalDurationMs": 112506,
+    "inputTokens": 8910,
+    "outputTokens": 16964,
+    "funnel": {
+      "generated": 4,
+      "repairedOnBase": 0,
+      "verifiedWeakCatches": 4,
+      "survivedRubFake": 4,
+      "assessed": 4,
+      "surfaced": 0
+    },
+    "targetPackages": [
+      "library"
+    ]
+  },
+  "completedAt": "2026-12-01T22:08:35.639Z"
+}
