@@ -6,6 +6,9 @@ import {
   calibrateFusion,
   loadBenchmarkManifest,
   loadBenchmarkRunReports,
+  MINE_DEFAULTS,
+  mergeMinedCases,
+  mineBenchmarkCases,
   renderAblationMarkdown,
   renderAblationText,
   renderCalibrationMarkdown,
@@ -14,6 +17,7 @@ import {
   runBenchmark,
   summarizeManifest,
   type BenchmarkCase,
+  type BenchmarkManifest,
   type BenchmarkSplit,
 } from '@jittest-ts/benchmark';
 import { extractDiffContext, getFileAtRevision } from '@jittest-ts/diff-context';
@@ -480,10 +484,168 @@ async function runCalibrate(args: readonly string[], ctx: CommandContext): Promi
   return 0;
 }
 
+const MINE_SUBCOMMAND_HELP = `Usage:
+  jittest-ts benchmark mine --repo <clone> --repo-id <id> --repo-url <url> --since <date> --out <manifest.json> [options]
+
+Proposes draft cases from a clone's first-parent history after --since (post-cutoff guard):
+fix commits with a same-package test become reverted_fix_proxy positives; refactor/feature
+commits become clean negatives. Output is a draft: run "benchmark validate --repos-dir <dir>
+--verify-ground-truth" and curate before running.
+
+Options:
+  --repo <dir>              Local clone to mine (required)
+  --repo-id <id>            Manifest repo id; also the clone's folder name under --repos-dir (required)
+  --repo-url <url>          Clone URL recorded in the manifest (required)
+  --since <date>            Earliest commit date, ISO 8601 (required)
+  --until <date>            Latest commit date
+  --ref <ref>               History to mine (default: HEAD)
+  --append-to <manifest>    Merge into this manifest (skips existing ids and commit pairs)
+  --name <name>             Manifest name when starting a new one
+  --max-positives <n>       Positive cases to keep (default: ${MINE_DEFAULTS.maxPositives})
+  --max-negatives <n>       Negative cases to keep (default: ${MINE_DEFAULTS.maxNegatives})
+  --bugfix-negatives <n>    Fix commits reserved as forward intentional_bugfix negatives (default: 0)
+  --eval-fraction <0..1>    Share assigned to the eval split (default: ${MINE_DEFAULTS.evalFraction})
+  --title-mode <mode>       neutral (label-blind, default) | upstream (real subjects; leaks labels)
+  --max-source-files <n>    Skip commits changing more source files (default: ${MINE_DEFAULTS.maxSourceFiles})
+  --max-changed-lines <n>   Skip commits changing more source lines (default: ${MINE_DEFAULTS.maxChangedLines})
+  --out <file>              Write the merged manifest here (required)
+  --json                    Print the mining summary as JSON`;
+
+async function runMine(args: readonly string[], ctx: CommandContext): Promise<number> {
+  const { values } = parseArgs({
+    args: [...args],
+    strict: true,
+    options: {
+      ...OUTPUT_OPTIONS,
+      repo: { type: 'string' },
+      'repo-id': { type: 'string' },
+      'repo-url': { type: 'string' },
+      since: { type: 'string' },
+      until: { type: 'string' },
+      ref: { type: 'string' },
+      'append-to': { type: 'string' },
+      name: { type: 'string' },
+      'max-positives': { type: 'string' },
+      'max-negatives': { type: 'string' },
+      'bugfix-negatives': { type: 'string' },
+      'eval-fraction': { type: 'string' },
+      'title-mode': { type: 'string' },
+      'max-source-files': { type: 'string' },
+      'max-changed-lines': { type: 'string' },
+    },
+  });
+  if (values.help) {
+    ctx.io.stdout(`${MINE_SUBCOMMAND_HELP}\n`);
+    return 0;
+  }
+  for (const flag of ['repo', 'repo-id', 'repo-url', 'since', 'out'] as const) {
+    if (!values[flag]) {
+      throw new CliUsageError(`--${flag} is required for "benchmark mine".`);
+    }
+  }
+  if (Number.isNaN(Date.parse(values.since!))) {
+    throw new CliUsageError(`invalid --since "${values.since!}". Expected an ISO 8601 date.`);
+  }
+  const titleMode = values['title-mode'] ?? MINE_DEFAULTS.titleMode;
+  if (titleMode !== 'neutral' && titleMode !== 'upstream') {
+    throw new CliUsageError(`invalid --title-mode "${titleMode}". Expected neutral or upstream.`);
+  }
+  if (titleMode === 'upstream') {
+    ctx.io.stderr(
+      'Warning: --title-mode upstream uses real commit subjects, which reveal the label (fix vs. refactor).\n',
+    );
+  }
+  const format = resolveFormat(values.format, values.json, ['text', 'json']);
+  const existing: BenchmarkManifest | undefined = values['append-to']
+    ? await loadBenchmarkManifest(values['append-to'])
+    : undefined;
+
+  const mined = await mineBenchmarkCases({
+    repoPath: path.resolve(values.repo!),
+    repo: { id: values['repo-id']!, url: values['repo-url']! },
+    since: values.since!,
+    until: values.until,
+    ref: values.ref,
+    maxPositives: parseIntOption(
+      'max-positives',
+      values['max-positives'],
+      MINE_DEFAULTS.maxPositives,
+      0,
+    ),
+    maxNegatives: parseIntOption(
+      'max-negatives',
+      values['max-negatives'],
+      MINE_DEFAULTS.maxNegatives,
+      0,
+    ),
+    bugfixNegatives: parseIntOption('bugfix-negatives', values['bugfix-negatives'], 0, 0),
+    evalFraction: parseUnitOption(
+      'eval-fraction',
+      values['eval-fraction'],
+      MINE_DEFAULTS.evalFraction,
+    ),
+    titleMode,
+    maxSourceFiles: parseIntOption(
+      'max-source-files',
+      values['max-source-files'],
+      MINE_DEFAULTS.maxSourceFiles,
+      1,
+    ),
+    maxChangedLines: parseIntOption(
+      'max-changed-lines',
+      values['max-changed-lines'],
+      MINE_DEFAULTS.maxChangedLines,
+      1,
+    ),
+  });
+  if (mined.cases.length === 0 && existing === undefined) {
+    ctx.io.stderr(
+      `No cases mined from ${mined.scanned} commit(s) since ${values.since!}; nothing written.\n`,
+    );
+    return 1;
+  }
+  const merged = mergeMinedCases(existing, mined, values.name);
+  await writeOutFile(values.out!, merged.manifest);
+
+  const positives = mined.cases.filter((c) => c.label === 'bug_introducing').length;
+  const payload = {
+    repoId: mined.repo.id,
+    scanned: mined.scanned,
+    mined: mined.cases.length,
+    positives,
+    negatives: mined.cases.length - positives,
+    added: merged.added,
+    duplicates: merged.duplicates,
+    skipped: mined.skipped,
+    out: path.resolve(values.out!),
+  };
+  if (format === 'json') {
+    ctx.io.stdout(`${JSON.stringify(payload, null, 2)}\n`);
+  } else {
+    const reasons = new Map<string, number>();
+    for (const s of mined.skipped) reasons.set(s.reason, (reasons.get(s.reason) ?? 0) + 1);
+    const lines = [
+      `Mined [${mined.repo.id}] — ${mined.scanned} commit(s) scanned since ${values.since!}`,
+      `  Cases    : ${mined.cases.length} (positives=${positives}, negatives=${mined.cases.length - positives}); added ${merged.added}`,
+      ...(merged.duplicates.length > 0
+        ? [`  Skipped  : ${merged.duplicates.length} already in manifest`]
+        : []),
+      ...[...reasons.entries()]
+        .sort((a, b) => b[1] - a[1])
+        .map(([reason, n]) => `  Excluded : ${n} × ${reason}`),
+      `  Wrote    : ${payload.out}`,
+      `  Next     : benchmark validate --manifest ${values.out!} --repos-dir <dir> --verify-ground-truth`,
+    ];
+    ctx.io.stdout(`${lines.join('\n')}\n`);
+  }
+  return 0;
+}
+
 export const benchmarkCommand: CommandDefinition = {
-  summary: 'Validate, execute, ablate, and calibrate empirical PR benchmarks',
-  usage: 'jittest-ts benchmark <validate|run|ablate|calibrate> [options]',
+  summary: 'Mine, validate, execute, ablate, and calibrate empirical PR benchmarks',
+  usage: 'jittest-ts benchmark <mine|validate|run|ablate|calibrate> [options]',
   help: `  Subcommands:
+    mine       Propose draft post-cutoff cases from a clone's history (label-blind titles)
     validate   Validate manifest schema, split hygiene, and optional git/ground-truth catchability
     run        Execute benchmark resumably with keyed JSONL recordings or offline --replay-dir
     ablate     Run zero-cost offline ablation matrix (strategy, RubFake, LORO, single vs ensemble)
@@ -496,12 +658,13 @@ export const benchmarkCommand: CommandDefinition = {
       );
       return 0;
     }
+    if (sub === 'mine') return runMine(rest, ctx);
     if (sub === 'validate') return runValidate(rest, ctx);
     if (sub === 'run') return runExecute(rest, ctx);
     if (sub === 'ablate') return runAblate(rest, ctx);
     if (sub === 'calibrate') return runCalibrate(rest, ctx);
     throw new CliUsageError(
-      `Unknown benchmark subcommand "${sub}". Expected validate, run, ablate, or calibrate.`,
+      `Unknown benchmark subcommand "${sub}". Expected mine, validate, run, ablate, or calibrate.`,
     );
   },
 };

@@ -830,3 +830,23 @@ describe('OpenRouter host pinning and token caps', () => {
     expect(c.out.stderr).toContain('--generation-max-tokens');
   });
 });
+
+describe('benchmark mine usage', () => {
+  it('requires the repo, ids, since, and out flags and a known title mode', async () => {
+    const c = capture();
+    expect(await runCli(['benchmark', 'mine', '--repo', '.'], c.io)).toBe(1);
+    expect(c.out.stderr).toContain('--repo-id is required');
+    const d = capture();
+    const args = ['benchmark', 'mine', '--repo', '.', '--repo-id', 'x', '--repo-url', 'u'];
+    expect(await runCli([...args, '--since', 'soon', '--out', 'o.json'], d.io)).toBe(1);
+    expect(d.out.stderr).toContain('invalid --since');
+    const e = capture();
+    expect(
+      await runCli(
+        [...args, '--since', '2026-09-01', '--out', 'o.json', '--title-mode', 'x'],
+        e.io,
+      ),
+    ).toBe(1);
+    expect(e.out.stderr).toContain('invalid --title-mode');
+  });
+});

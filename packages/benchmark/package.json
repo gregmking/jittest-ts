@@ -18,6 +18,7 @@
   "dependencies": {
     "@jittest-ts/assessor": "workspace:*",
     "@jittest-ts/core": "workspace:*",
+    "@jittest-ts/diff-context": "workspace:*",
     "@jittest-ts/llm": "workspace:*",
     "@jittest-ts/platform": "workspace:*",
     "@jittest-ts/rubfake": "workspace:*",
