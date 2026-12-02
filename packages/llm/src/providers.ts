@@ -252,6 +252,16 @@ export interface AnthropicClientOptions extends CommonClientOptions {
 
 const ANTHROPIC_DEFAULT_MAX_TOKENS = 4096;
 
+/**
+ * Resolves the Messages API base. `ANTHROPIC_BASE_URL` follows the Anthropic SDK convention of
+ * naming the host without `/v1` (Claude Code and many proxies export it that way), so `/v1` is
+ * appended unless the URL already ends with it.
+ */
+export function anthropicApiBase(baseUrl: string): string {
+  const trimmed = trimTrailingSlashes(baseUrl);
+  return trimmed.endsWith('/v1') ? trimmed : `${trimmed}/v1`;
+}
+
 /** Zero-dependency Anthropic Messages API adapter (Node 22+ native fetch). */
 export class AnthropicLlmClient extends BaseHttpLlmClient {
   readonly provider = 'anthropic';
@@ -260,7 +270,7 @@ export class AnthropicLlmClient extends BaseHttpLlmClient {
 
   constructor(options: AnthropicClientOptions) {
     super(options);
-    this.baseUrl = trimTrailingSlashes(options.baseUrl ?? 'https://api.anthropic.com/v1');
+    this.baseUrl = anthropicApiBase(options.baseUrl ?? 'https://api.anthropic.com');
     this.anthropicVersion = options.anthropicVersion ?? '2023-06-01';
   }
 

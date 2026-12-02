@@ -21,6 +21,7 @@ export {
 export {
   AnthropicLlmClient,
   GeminiLlmClient,
+  anthropicApiBase,
   LlmRefusalError,
   OpenAiCompatibleLlmClient,
   type AnthropicClientOptions,
