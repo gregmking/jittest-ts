@@ -63,16 +63,18 @@ const LlmCompletionResponseSchema = z.object({
   usage: z.object({ inputTokens: z.number(), outputTokens: z.number() }).optional(),
   latencyMs: z.number(),
   finishReason: z.string().optional(),
+  servedBy: z.string().optional(),
 });
 
 function normalizeRecordedResponse(
   r: z.infer<typeof LlmCompletionResponseSchema>,
 ): LlmCompletionResponse {
-  const { usage, finishReason, ...rest } = r;
+  const { usage, finishReason, servedBy, ...rest } = r;
   return {
     ...rest,
     ...(usage !== undefined ? { usage } : {}),
     ...(finishReason !== undefined ? { finishReason } : {}),
+    ...(servedBy !== undefined ? { servedBy } : {}),
   };
 }
 

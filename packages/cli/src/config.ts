@@ -35,6 +35,8 @@ export const JittestConfigSchema = z
     llmTimeoutMs: z.number().int().min(1000).optional(),
     llmConcurrency: posInt.optional(),
     generatorEffort: z.enum(REASONING_EFFORTS).optional(),
+    /** OpenRouter host pins keyed by model id, e.g. { "z-ai/glm-5.3": "siliconflow/fp8" }. */
+    openrouterProviders: z.record(z.string().min(1), z.string().min(1)).optional(),
     judgeEffort: z.enum(REASONING_EFFORTS).optional(),
     generationMaxTokens: posInt.optional(),
     repairMaxTokens: posInt.optional(),

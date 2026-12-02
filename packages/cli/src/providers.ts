@@ -49,6 +49,17 @@ export interface ClientFactoryOptions {
   retry?: Partial<RetryPolicy>;
   /** Reasoning depth for this model (provider-specific field; recorded in provenance). */
   effort?: ReasoningEffort;
+  /**
+   * OpenRouter only: the single upstream host to use (a provider slug such as `deepinfra`, or an
+   * endpoint tag such as `deepinfra/fp8`), with fallbacks disabled so every request is served
+   * by the same host and quantization.
+   */
+  openrouterProvider?: string;
+}
+
+/** OpenRouter `provider` routing object pinning one host with no fallback. */
+export function openRouterProviderRouting(host: string): Record<string, unknown> {
+  return { order: [host], allow_fallbacks: false };
 }
 
 interface ProviderDefinition {
@@ -63,7 +74,11 @@ interface ProviderDefinition {
     common: ClientFactoryOptions;
   }): LlmClient;
   /** Behavior-changing request settings derived from the environment (for provenance). */
-  requestSettings?(env: NodeJS.ProcessEnv, effort?: ReasoningEffort): Record<string, unknown>;
+  requestSettings?(
+    env: NodeJS.ProcessEnv,
+    effort?: ReasoningEffort,
+    openrouterProvider?: string,
+  ): Record<string, unknown>;
   /** Whether this provider can carry a reasoning-effort setting (default true). */
   supportsEffort?: boolean;
 }
@@ -73,6 +88,7 @@ const common = (o: ClientFactoryOptions) => ({
   ...(o.retry !== undefined ? { retry: o.retry } : {}),
   ...(o.effort !== undefined ? { effort: o.effort } : {}),
 });
+// `openrouterProvider` is consumed by the OpenRouter definition itself, not passed to clients.
 
 /** Supported `<provider>:<model>` providers and how to construct each client. */
 export const PROVIDERS: Readonly<Record<string, ProviderDefinition>> = {
@@ -92,12 +108,17 @@ export const PROVIDERS: Readonly<Record<string, ProviderDefinition>> = {
     apiKeyEnv: ['OPENROUTER_API_KEY'],
     baseUrlEnv: 'OPENROUTER_BASE_URL',
     // An explicit effort flag wins over OPENROUTER_REASONING_EFFORT / _MAX_TOKENS.
-    requestSettings: (env, effort) => ({
+    requestSettings: (env, effort, host) => ({
       reasoning: effort !== undefined ? { effort } : resolveOpenRouterReasoning(env),
+      ...(host !== undefined ? { provider: openRouterProviderRouting(host) } : {}),
     }),
     create: ({ apiKey, model, baseUrl, env, common: c }) => {
       const reasoning =
         c.effort !== undefined ? { effort: c.effort } : resolveOpenRouterReasoning(env);
+      const routing =
+        c.openrouterProvider !== undefined
+          ? { provider: openRouterProviderRouting(c.openrouterProvider) }
+          : {};
       return new OpenAiCompatibleLlmClient({
         apiKey,
         defaultModel: model,
@@ -106,7 +127,7 @@ export const PROVIDERS: Readonly<Record<string, ProviderDefinition>> = {
         // Many OpenRouter reasoning/open-weight models stall on strict json_object decoding
         // or exhaust output budgets on unbounded reasoning; cap reasoning and use resilient parsers.
         supportsJsonMode: false,
-        extraBody: { reasoning },
+        extraBody: { reasoning, ...routing },
         ...common(c),
       });
     },
@@ -191,8 +212,13 @@ export function createLlmClientFromSpec(
   if (options.effort !== undefined && def.supportsEffort === false) {
     throw new Error(`Provider "${provider}" does not support a reasoning-effort setting.`);
   }
+  if (options.openrouterProvider !== undefined && provider !== 'openrouter') {
+    throw new Error(
+      `A pinned OpenRouter host was given for "${provider}:${model}", which is not an OpenRouter model.`,
+    );
+  }
   const requestSettings = {
-    ...def.requestSettings?.(env, options.effort),
+    ...def.requestSettings?.(env, options.effort, options.openrouterProvider),
     ...(options.effort !== undefined && provider !== 'openrouter'
       ? { effort: options.effort }
       : {}),

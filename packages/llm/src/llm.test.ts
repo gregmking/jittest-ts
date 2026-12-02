@@ -578,3 +578,27 @@ describe('Anthropic base URL convention', () => {
     expect(urls).toEqual(['https://api.anthropic.com/v1/messages']);
   });
 });
+
+describe('served-host capture (OpenRouter)', () => {
+  it('records the upstream host and keeps it through record/replay', async () => {
+    const client = new OpenAiCompatibleLlmClient({
+      apiKey: 'k',
+      defaultModel: 'deepseek/deepseek-v4.1-flash-1017',
+      providerName: 'openrouter',
+      fetchImpl: async () =>
+        new Response(
+          JSON.stringify({
+            provider: 'DeepInfra',
+            choices: [{ message: { content: '{"ok":true}' }, finish_reason: 'stop' }],
+          }),
+          { status: 200 },
+        ),
+    });
+    const entries: LlmRecordingEntry[] = [];
+    const recorder = new RecordingLlmClient(client, (e) => entries.push(e));
+    const request = { model: '', systemPrompt: 's', userPrompt: 'u' };
+    expect((await recorder.complete(request)).servedBy).toBe('DeepInfra');
+    const replay = ReplayLlmClient.fromRecording(entries);
+    expect((await replay.complete(request)).servedBy).toBe('DeepInfra');
+  });
+});

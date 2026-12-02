@@ -48,8 +48,10 @@ import {
   OUTPUT_OPTIONS,
   REVISION_OPTIONS,
   SANDBOX_OPTIONS,
+  optionalInt,
   parseEffortOption,
   parseIntOption,
+  parseOpenRouterProviders,
   parseUnitOption,
   resolveFormat,
   writeOutFile,
@@ -145,6 +147,10 @@ const RUN_OPTIONS = {
   'llm-concurrency': { type: 'string' },
   'generator-effort': { type: 'string' },
   'judge-effort': { type: 'string' },
+  'openrouter-provider': { type: 'string', multiple: true },
+  'generation-max-tokens': { type: 'string' },
+  'repair-max-tokens': { type: 'string' },
+  'judge-max-tokens': { type: 'string' },
   record: { type: 'string' },
   replay: { type: 'string' },
   'html-out': { type: 'string' },
@@ -167,6 +173,9 @@ const runCommand: CommandDefinition = {
   --judge <spec>            Repeatable judge model "<provider>:<model>" or "none" (default: generator)
   --generator-effort <lvl>  Reasoning effort for the generator: low | medium | high | xhigh | max
   --judge-effort <lvl>      Reasoning effort for every judge (default: each provider's model default)
+  --openrouter-provider <model>=<host>
+                            Repeatable: pin an OpenRouter model to one host, e.g. =deepinfra/fp8
+  --generation-max-tokens <n>  Output-token cap per generation call (also: --repair-max-tokens, --judge-max-tokens)
   --strategy <mode>         dodgy-diff | intent-aware | both (default: ${D.strategy})
   --max-candidates <n>      Max candidates generated per PR (default: ${D.maxCandidates})
   --max-base-repairs <n>    Max base-only compile repair attempts (default: ${D.maxBaseRepairs})
@@ -297,6 +306,14 @@ ${SANDBOX_HELP}
       parseEffortOption('generator-effort', values['generator-effort']) ?? config.generatorEffort;
     const judgeEffort =
       parseEffortOption('judge-effort', values['judge-effort']) ?? config.judgeEffort;
+    const tokenCaps = {
+      generation:
+        optionalInt(values['generation-max-tokens'], 'generation-max-tokens') ??
+        config.generationMaxTokens,
+      repair:
+        optionalInt(values['repair-max-tokens'], 'repair-max-tokens') ?? config.repairMaxTokens,
+      judge: optionalInt(values['judge-max-tokens'], 'judge-max-tokens') ?? config.judgeMaxTokens,
+    };
     const models = resolveModelClients({
       env,
       generatorSpec: values['generator-model'] ?? config.generatorModel,
@@ -304,6 +321,8 @@ ${SANDBOX_HELP}
       llmTimeoutMs: settings.llmTimeoutMs,
       generatorEffort,
       judgeEffort,
+      openrouterProviders:
+        parseOpenRouterProviders(values['openrouter-provider']) ?? config.openrouterProviders,
       deps: ctx.deps,
       replayClient: values.replay
         ? ReplayLlmClient.fromRecording(loadLlmRecording(path.resolve(values.replay)))
@@ -330,15 +349,13 @@ ${SANDBOX_HELP}
       backend: createSandboxBackend(sandbox),
       generatorClient: models.generatorClient,
       ...(models.generatorModel !== undefined ? { generatorModel: models.generatorModel } : {}),
-      ...(config.generationMaxTokens !== undefined
-        ? { generationMaxOutputTokens: config.generationMaxTokens }
+      ...(tokenCaps.generation !== undefined
+        ? { generationMaxOutputTokens: tokenCaps.generation }
         : {}),
-      ...(config.repairMaxTokens !== undefined
-        ? { repairMaxOutputTokens: config.repairMaxTokens }
-        : {}),
+      ...(tokenCaps.repair !== undefined ? { repairMaxOutputTokens: tokenCaps.repair } : {}),
       judges: models.judges.map((j) => ({
         ...j,
-        ...(config.judgeMaxTokens !== undefined ? { maxOutputTokens: config.judgeMaxTokens } : {}),
+        ...(tokenCaps.judge !== undefined ? { maxOutputTokens: tokenCaps.judge } : {}),
       })),
       assessorConfig: {
         maxSurfacedPerPr: settings.maxSurfaced,
@@ -364,6 +381,11 @@ ${SANDBOX_HELP}
           ...settings,
           ...(generatorEffort !== undefined ? { generatorEffort } : {}),
           ...(judgeEffort !== undefined ? { judgeEffort } : {}),
+          ...(tokenCaps.generation !== undefined
+            ? { generationMaxTokens: tokenCaps.generation }
+            : {}),
+          ...(tokenCaps.repair !== undefined ? { repairMaxTokens: tokenCaps.repair } : {}),
+          ...(tokenCaps.judge !== undefined ? { judgeMaxTokens: tokenCaps.judge } : {}),
           ...(config.rubfake !== undefined ? { rubfake: config.rubfake } : {}),
         },
         replay: values.replay !== undefined,

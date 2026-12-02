@@ -3,7 +3,7 @@ import type { JudgeSpec } from '@jittest-ts/assessor';
 import { RecordingLlmClient, type LlmRecordingEntry, type ReasoningEffort } from '@jittest-ts/llm';
 import type { CliDeps } from './commands.js';
 import { CliUsageError } from './options.js';
-import { createLlmClientFromSpec, parseModelSpec } from './providers.js';
+import { createLlmClientFromSpec, openRouterProviderRouting, parseModelSpec } from './providers.js';
 
 /**
  * Shared generator/judge resolution for every command that calls LLMs (`run`, `benchmark run`):
@@ -32,6 +32,11 @@ export interface ResolveModelClientsInput {
   generatorEffort?: ReasoningEffort | undefined;
   /** Reasoning effort applied to every judge. */
   judgeEffort?: ReasoningEffort | undefined;
+  /**
+   * OpenRouter host pins keyed by model id (e.g. `deepseek/deepseek-v4.1-flash-1017` ->
+   * `deepinfra/fp8`). Every OpenRouter model in a published run should be pinned.
+   */
+  openrouterProviders?: Readonly<Record<string, string>> | undefined;
   deps?: Pick<CliDeps, 'generatorClient' | 'generatorModel' | 'judges'>;
   /** Serve every completion from this client (offline replay); no provider clients are built. */
   replayClient?: LlmClient | undefined;
@@ -58,13 +63,29 @@ function isNoJudges(specs: readonly string[] | undefined): boolean {
 
 export function resolveModelClients(input: ResolveModelClientsInput): ResolvedModelClients {
   const deps = input.deps ?? {};
-  const factory = (effort: ReasoningEffort | undefined) => ({
-    ...(input.llmTimeoutMs !== undefined ? { defaultTimeoutMs: input.llmTimeoutMs } : {}),
-    ...(effort !== undefined ? { effort } : {}),
-  });
-  // Replayed runs keep the recorded effort in provenance, so fingerprints match the capture.
-  const replaySettings = (effort: ReasoningEffort | undefined) =>
-    effort !== undefined ? { requestSettings: { effort } } : {};
+  const pins = input.openrouterProviders ?? {};
+  const usedPins = new Set<string>();
+  const factory = (spec: string, effort: ReasoningEffort | undefined) => {
+    const { provider, model } = parseModelSpec(spec);
+    const host = provider === 'openrouter' ? pins[model] : undefined;
+    if (host !== undefined) usedPins.add(model);
+    return {
+      ...(input.llmTimeoutMs !== undefined ? { defaultTimeoutMs: input.llmTimeoutMs } : {}),
+      ...(effort !== undefined ? { effort } : {}),
+      ...(host !== undefined ? { openrouterProvider: host } : {}),
+    };
+  };
+  // Replayed runs keep the recorded effort and host pin in provenance, like the capture.
+  const replaySettings = (spec: string, effort: ReasoningEffort | undefined) => {
+    const { provider, model } = parseModelSpec(spec);
+    const host = provider === 'openrouter' ? pins[model] : undefined;
+    if (host !== undefined) usedPins.add(model);
+    const settings = {
+      ...(effort !== undefined ? { effort } : {}),
+      ...(host !== undefined ? { provider: openRouterProviderRouting(host) } : {}),
+    };
+    return Object.keys(settings).length > 0 ? { requestSettings: settings } : {};
+  };
   const wrap = (client: LlmClient): LlmClient =>
     input.replayClient ??
     (input.recordSink ? new RecordingLlmClient(client, input.recordSink) : client);
@@ -84,12 +105,12 @@ export function resolveModelClients(input: ResolveModelClientsInput): ResolvedMo
     generatorModel = parsed.model;
     if (input.replayClient) {
       generatorClient = input.replayClient;
-      generatorLabel = { ...parsed, ...replaySettings(input.generatorEffort) };
+      generatorLabel = { ...parsed, ...replaySettings(input.generatorSpec, input.generatorEffort) };
     } else {
       const resolved = createLlmClientFromSpec(
         input.generatorSpec,
         input.env,
-        factory(input.generatorEffort),
+        factory(input.generatorSpec, input.generatorEffort),
       );
       generatorClient = wrap(resolved.client);
       generatorLabel = {
@@ -117,10 +138,10 @@ export function resolveModelClients(input: ResolveModelClientsInput): ResolvedMo
     if (input.replayClient) {
       return {
         judge: { judgeId, client: input.replayClient, model: parsed.model },
-        label: { judgeId, ...parsed, ...replaySettings(input.judgeEffort) },
+        label: { judgeId, ...parsed, ...replaySettings(spec, input.judgeEffort) },
       };
     }
-    const resolved = createLlmClientFromSpec(spec, input.env, factory(input.judgeEffort));
+    const resolved = createLlmClientFromSpec(spec, input.env, factory(spec, input.judgeEffort));
     return {
       judge: { judgeId, client: wrap(resolved.client), model: resolved.model },
       label: {
@@ -161,5 +182,12 @@ export function resolveModelClients(input: ResolveModelClientsInput): ResolvedMo
     judgeLabels = resolved.map((r) => r.label);
   }
 
+  // A pin naming no configured OpenRouter model is almost always a typo; fail loudly.
+  const unused = Object.keys(pins).filter((m) => !usedPins.has(m));
+  if (unused.length > 0 && !input.replayClient) {
+    throw new CliUsageError(
+      `--openrouter-provider names model(s) not used by any openrouter: generator or judge: ${unused.join(', ')}.`,
+    );
+  }
   return { generatorClient, generatorModel, generatorLabel, judges, judgeLabels };
 }

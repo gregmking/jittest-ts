@@ -12,7 +12,9 @@ import {
   isAllowedViewerHost,
   isOwnStickyComment,
   loadJittestConfig,
+  parseOpenRouterProviders,
   readGitHubPullRequestEvent,
+  resolveModelClients,
   resolveSandboxSettings,
   runCli,
   runPrVerificationPipeline,
@@ -783,5 +785,68 @@ describe('model effort settings and check-models (v0.3)', () => {
     const results = JSON.parse(fail.out.stdout) as { ok: boolean; error?: string }[];
     expect(results.map((r) => r.ok)).toEqual([true, false]);
     expect(results[1]?.error).toContain('unsupported parameter temperature');
+  });
+});
+
+describe('OpenRouter host pinning and token caps', () => {
+  it('pins one OpenRouter host with fallbacks disabled and records it', () => {
+    const env = { OPENROUTER_API_KEY: 'o', ANTHROPIC_API_KEY: 'a' };
+    const pinned = createLlmClientFromSpec('openrouter:z-ai/glm-5.3', env, {
+      effort: 'low',
+      openrouterProvider: 'siliconflow/fp8',
+    });
+    expect(pinned.requestSettings).toEqual({
+      reasoning: { effort: 'low' },
+      provider: { order: ['siliconflow/fp8'], allow_fallbacks: false },
+    });
+    expect(() =>
+      createLlmClientFromSpec('anthropic:claude-opus-5-5', env, { openrouterProvider: 'x' }),
+    ).toThrow(/not an OpenRouter model/);
+  });
+
+  it('parses --openrouter-provider flags and rejects pins for unused models', () => {
+    expect(parseOpenRouterProviders(['deepseek/deepseek-v4.1-flash-1017=deepinfra/fp8'])).toEqual({
+      'deepseek/deepseek-v4.1-flash-1017': 'deepinfra/fp8',
+    });
+    expect(() => parseOpenRouterProviders(['no-host'])).toThrow(/Expected <model>=<host>/);
+    expect(() =>
+      resolveModelClients({
+        env: { OPENROUTER_API_KEY: 'o' },
+        generatorSpec: 'openrouter:z-ai/glm-5.3',
+        judgeSpecs: ['none'],
+        openrouterProviders: { 'z-ai/glm-5.3': 'siliconflow/fp8', 'typo/model': 'x' },
+      }),
+    ).toThrow(/typo\/model/);
+  });
+
+  it('rejects a non-positive token cap', async () => {
+    const c = capture();
+    expect(
+      await runCli(
+        ['run', '--base', 'HEAD', '--head', 'HEAD', '--generation-max-tokens', '0'],
+        c.io,
+      ),
+    ).toBe(1);
+    expect(c.out.stderr).toContain('--generation-max-tokens');
+  });
+});
+
+describe('benchmark mine usage', () => {
+  it('requires the repo, ids, since, and out flags and a known title mode', async () => {
+    const c = capture();
+    expect(await runCli(['benchmark', 'mine', '--repo', '.'], c.io)).toBe(1);
+    expect(c.out.stderr).toContain('--repo-id is required');
+    const d = capture();
+    const args = ['benchmark', 'mine', '--repo', '.', '--repo-id', 'x', '--repo-url', 'u'];
+    expect(await runCli([...args, '--since', 'soon', '--out', 'o.json'], d.io)).toBe(1);
+    expect(d.out.stderr).toContain('invalid --since');
+    const e = capture();
+    expect(
+      await runCli(
+        [...args, '--since', '2026-09-01', '--out', 'o.json', '--title-mode', 'x'],
+        e.io,
+      ),
+    ).toBe(1);
+    expect(e.out.stderr).toContain('invalid --title-mode');
   });
 });

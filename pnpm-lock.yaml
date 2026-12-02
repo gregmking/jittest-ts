@@ -237,6 +237,9 @@ importers:
       '@jittest-ts/core':
         specifier: workspace:*
         version: link:../core
+      '@jittest-ts/diff-context':
+        specifier: workspace:*
+        version: link:../diff-context
       '@jittest-ts/llm':
         specifier: workspace:*
         version: link:../llm

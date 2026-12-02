@@ -122,6 +122,8 @@ abstract class BaseHttpLlmClient implements LlmClient {
 
 const OpenAiResponseSchema = z.object({
   model: z.string().optional(),
+  /** OpenRouter reports the upstream host that served the request. */
+  provider: z.string().optional(),
   choices: z
     .array(
       z.object({
@@ -217,7 +219,7 @@ export class OpenAiCompatibleLlmClient extends BaseHttpLlmClient {
         `[${this.provider}:${model}] Empty or missing string content in completion response${reason}.`,
       );
     }
-    return buildResponse(
+    const response = buildResponse(
       this.provider,
       data.model ?? model,
       content,
@@ -225,6 +227,7 @@ export class OpenAiCompatibleLlmClient extends BaseHttpLlmClient {
       usageOf(data.usage?.prompt_tokens, data.usage?.completion_tokens),
       first?.finish_reason,
     );
+    return data.provider !== undefined ? { ...response, servedBy: data.provider } : response;
   }
 }
 

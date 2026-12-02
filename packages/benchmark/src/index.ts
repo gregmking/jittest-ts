@@ -71,3 +71,21 @@ export {
   renderCalibrationMarkdown,
   renderCalibrationText,
 } from './markdown.js';
+export {
+  MINE_DEFAULTS,
+  assignMinedSplit,
+  classifyMinedCommit,
+  mergeMinedCases,
+  mineBenchmarkCases,
+  nearestPackageDir,
+  neutralMinedTitle,
+  parseMinedGitLog,
+  type MergeMinedResult,
+  type MineCasesOptions,
+  type MineCasesResult,
+  type MinedCommit,
+  type MinedCommitFile,
+  type MinedCommitKind,
+  type MinedSkip,
+  type MinedTitleMode,
+} from './mining.js';
