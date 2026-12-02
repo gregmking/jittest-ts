@@ -54,6 +54,7 @@ export {
   BenchmarkCaseRunEntrySchema,
   BenchmarkCaseRunStatusSchema,
   BenchmarkRunSummarySchema,
+  LegacyCheckpointError,
   loadBenchmarkRunReports,
   runBenchmark,
   type BenchmarkCaseRunEntry,

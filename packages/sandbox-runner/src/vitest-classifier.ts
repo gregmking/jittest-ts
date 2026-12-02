@@ -69,6 +69,9 @@ function extractErrorNameAndMessage(raw: string): { name: string; message: strin
  */
 type SandboxCodes = readonly string[];
 
+/** Codes emitted only by jittest's own guards, safe to detect anywhere in process output. */
+const GUARD_LOG_MARKERS: ReadonlySet<string> = new Set([NODE_ACCESS_DENIED_CODE]);
+
 function matchedSandboxCode(text: string, codes: SandboxCodes): string | undefined {
   if (text.includes(SANDBOX_NET_BLOCKED_CODE)) return SANDBOX_NET_BLOCKED_CODE;
   // Codes are upper-case identifiers (`EROFS`, `ERR_ACCESS_DENIED`): match whole words only.
@@ -437,7 +440,13 @@ export function classifyVitestExecution(
 
   // 1. Hard timeout or a sandbox guard trigger (network or filesystem) always yields SANDBOX_VIOLATION.
   const combinedLogs = `${input.stdout}\n${input.stderr}`;
-  const logCode = matchedSandboxCode(combinedLogs, sandboxCodes);
+  // Raw process logs are only scanned for the guards' own markers. Backend errno codes (EROFS,
+  // EAI_AGAIN, ...) count only on actual test/suite errors: a harmless warning that merely
+  // mentions one must not turn a passing run into a violation.
+  const logCode = matchedSandboxCode(
+    combinedLogs,
+    sandboxCodes.filter((c) => GUARD_LOG_MARKERS.has(c)),
+  );
   if (input.timedOut || logCode !== undefined) {
     const reason = input.timedOut
       ? 'Candidate process exceeded hard timeout and was terminated.'

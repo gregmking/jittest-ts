@@ -248,16 +248,6 @@ export interface VerifyWithBaseRepairResult {
   repairError?: string;
 }
 
-/** Programming errors must surface; only LLM/transport failures make repair best-effort (B28). */
-function isProgrammingError(err: unknown): boolean {
-  return (
-    err instanceof ReferenceError ||
-    err instanceof SyntaxError ||
-    err instanceof RangeError ||
-    (err instanceof TypeError && err.cause === undefined && !/fetch failed/i.test(err.message))
-  );
-}
-
 function extractBaseErrorExcerpt(receipt: CandidateVerificationReceipt): string {
   const baseRun = receipt.baseRuns[0];
   if (!baseRun) return 'Unknown BASE collection/setup failure.';
@@ -315,10 +305,10 @@ export async function verifyCandidateWithBaseRepair(
       });
     } catch (err) {
       throwIfAborted(input.signal);
-      if (isProgrammingError(err)) throw err;
-      // Base-only repair is a best-effort optimization; keep the original receipt on LLM errors
-      // but record why, so repair rates are explainable (B28).
-      repairError = err instanceof Error ? err.message : String(err);
+      // Base-only repair is best-effort: one candidate's failed repair (provider outage, an
+      // adapter bug on an odd response) must never abort verification of every candidate. The
+      // error is recorded with its type in telemetry and every report's notes instead (B28).
+      repairError = err instanceof Error ? `${err.name}: ${err.message}` : `Error: ${String(err)}`;
       break;
     }
     usage = addUsage(usage, repairRes.usage);

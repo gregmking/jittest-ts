@@ -151,25 +151,39 @@ export async function upsertGitHubPrComment(
     await me?.body?.cancel().catch(() => undefined);
   }
 
-  let existing: GitHubIssueComment | undefined;
+  // Collect every eligible marked comment, most trustworthy first: the exact identity (or
+  // github-actions[bot] when the identity is unknown), then other bots in thread order.
+  const exact: GitHubIssueComment[] = [];
+  const otherBots: GitHubIssueComment[] = [];
   let url: string | undefined = `${commentsUrl}?per_page=100`;
-  for (let page = 0; url && page < MAX_COMMENT_PAGES && !existing; page++) {
+  for (let page = 0; url && page < MAX_COMMENT_PAGES; page++) {
     const res = await request(url, { method: 'GET' });
     if (!res.ok) await fail('list comments', res);
     const comments = (await res.json()) as GitHubIssueComment[];
-    existing = comments.find((c) => isOwnStickyComment(c, selfLogin));
+    for (const c of comments) {
+      if (!isOwnStickyComment(c, selfLogin)) continue;
+      const preferred = c.user?.login === (selfLogin ?? GITHUB_ACTIONS_BOT_LOGIN);
+      (preferred ? exact : otherBots).push(c);
+    }
+    if (exact.length > 0) break; // Our own comment wins; no need to read further pages.
     url = nextPageUrl(res.headers.get('link'));
   }
-  if (!existing) return create();
 
-  const patch = await request(`${repoPath}/issues/comments/${existing.id}`, {
-    method: 'PATCH',
-    body: JSON.stringify({ body: finalBody }),
-  });
-  if (patch.status === 403 || patch.status === 404) {
-    await patch.body?.cancel().catch(() => undefined);
-    return create();
+  // A comment we cannot edit (another bot's) answers 403/404: try the next one, then create.
+  let patch: Response | undefined;
+  for (const candidate of [...exact, ...otherBots]) {
+    const res = await request(`${repoPath}/issues/comments/${candidate.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ body: finalBody }),
+    });
+    if (res.status === 403 || res.status === 404) {
+      await res.body?.cancel().catch(() => undefined);
+      continue;
+    }
+    patch = res;
+    break;
   }
+  if (!patch) return create();
   if (!patch.ok) await fail('update comment', patch);
   const updated = (await patch.json()) as GitHubIssueComment;
   return {

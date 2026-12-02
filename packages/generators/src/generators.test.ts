@@ -484,12 +484,17 @@ describe('base-only repair error handling (B28)', () => {
     expect(res.repairError).toContain('HTTP 503');
   });
 
-  it('rethrows programming errors instead of silently skipping repair', async () => {
+  it('records adapter bugs with their error type instead of aborting the whole run', async () => {
     const client = new MockLlmClient(() => {
       throw new TypeError('Cannot read properties of undefined');
     });
-    await expect(
-      verifyCandidateWithBaseRepair({ candidate, client, importHints: [], verify: broken }),
-    ).rejects.toThrow(TypeError);
+    const res = await verifyCandidateWithBaseRepair({
+      candidate,
+      client,
+      importHints: [],
+      verify: broken,
+    });
+    expect(res.repaired).toBe(false);
+    expect(res.repairError).toBe('TypeError: Cannot read properties of undefined');
   });
 });

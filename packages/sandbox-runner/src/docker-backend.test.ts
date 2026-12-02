@@ -284,6 +284,30 @@ describe('DockerSandboxBackend install hardening helpers', () => {
     });
     expect(receipt.outcome).toBe('SANDBOX_VIOLATION');
   });
+
+  it('does not flag a passing run whose logs merely mention a sandbox errno code', () => {
+    const receipt = classifyVitestExecution({
+      revision: 'base',
+      sha: 'b',
+      runIndex: 1,
+      exitCode: 0,
+      timedOut: false,
+      durationMs: 5,
+      stdout: '',
+      stderr:
+        "[jiti] cache disabled: EROFS: read-only file system, mkdir '/workspace/node_modules/.cache'\ngetaddrinfo EAI_AGAIN telemetry.example",
+      candidateCode: "it('x', () => {})",
+      sandboxErrorCodes: ['EROFS', 'ENETUNREACH', 'EAI_AGAIN'],
+      report: null,
+      structured: {
+        version: 1,
+        suiteErrors: [],
+        unhandledErrors: [],
+        tests: [{ fullName: 'ok', state: 'pass', errors: [] }],
+      },
+    });
+    expect(receipt.outcome).toBe('PASS');
+  });
 });
 
 describe('DockerSandboxBackend lifecycle (mocked docker CLI)', () => {

@@ -123,7 +123,13 @@ export async function startReceiptViewerServer(
         sendResponse(res, 404, 'text/plain; charset=utf-8', NOT_FOUND);
         return;
       }
-      const pathname = reqUrl.pathname.slice(prefix.length) || '/';
+      if (reqUrl.pathname === prefix) {
+        // Relative case links only keep the token when the index URL ends in a slash.
+        res.writeHead(308, { location: `${prefix}/`, 'cache-control': 'no-store' });
+        res.end();
+        return;
+      }
+      const pathname = reqUrl.pathname.slice(prefix.length);
 
       if (loaded.mode === 'report') {
         if (pathname === '/' || pathname === '/index.html') {

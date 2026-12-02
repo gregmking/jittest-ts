@@ -469,6 +469,55 @@ describe('Phase 5: GitHub comments, report re-rendering, and local receipt viewe
     });
     expect(skipped.action).toBe('skipped');
 
+    // Another bot's marked comment is never preferred over ours, and an uneditable one (403)
+    // falls through to ours instead of creating a duplicate on every run.
+    const botThread = [
+      {
+        id: 50,
+        body: `${STICKY_COMMENT_MARKER} quoted`,
+        user: { login: 'renovate[bot]', type: 'Bot' },
+      },
+      {
+        id: 60,
+        body: `${STICKY_COMMENT_MARKER} ours`,
+        user: { login: 'github-actions[bot]', type: 'Bot' },
+      },
+    ];
+    const patched: number[] = [];
+    const botFetch: typeof fetch = async (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      const method = init?.method ?? 'GET';
+      if (url.endsWith('/user')) return new Response('', { status: 403 });
+      if (method === 'GET') return new Response(JSON.stringify(botThread), { status: 200 });
+      if (method === 'PATCH') {
+        const id = Number(url.split('/').pop());
+        patched.push(id);
+        return id === 60
+          ? new Response(JSON.stringify({ id, html_url: 'u' }), { status: 200 })
+          : new Response('forbidden', { status: 403 });
+      }
+      return new Response(JSON.stringify({ id: 99 }), { status: 201 });
+    };
+    const viaBots = await upsertGitHubPrComment({
+      repository: 'org/repo',
+      prNumber: 7,
+      body: 'x',
+      token: 't',
+      fetchImpl: botFetch,
+    });
+    expect(viaBots).toMatchObject({ action: 'updated', commentId: 60 });
+    expect(patched).toEqual([60]);
+    botThread.pop();
+    const onlyForeign = await upsertGitHubPrComment({
+      repository: 'org/repo',
+      prNumber: 7,
+      body: 'x',
+      token: 't',
+      fetchImpl: botFetch,
+    });
+    expect(onlyForeign.action).toBe('created');
+    expect(patched).toEqual([60, 50]);
+
     const dir = await tempDir();
     const summaryFile = path.join(dir, 'summary.md');
     await appendGitHubStepSummary(summaryFile, '## summary line');
@@ -538,6 +587,11 @@ describe('Phase 5: GitHub comments, report re-rendering, and local receipt viewe
       });
       expect(rebound).toBe(421);
       expect(isAllowedViewerHost(`localhost:${single.port}`, single.port)).toBe(true);
+
+      // The token URL without its trailing slash redirects so relative links keep the token.
+      const bare = await fetch(single.url.replace(/\/$/, ''), { redirect: 'manual' });
+      expect(bare.status).toBe(308);
+      expect(bare.headers.get('location')).toBe(new URL(single.url).pathname);
     } finally {
       await single.close();
     }

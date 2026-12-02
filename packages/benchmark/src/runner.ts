@@ -87,6 +87,8 @@ export interface RunBenchmarkInput {
   fingerprint?: (spec: BenchmarkCase) => string;
   /** Resume checkpoints even when their fingerprint differs (recorded as `mixedConfig`). */
   resumeAny?: boolean;
+  /** Called for each checkpoint that is re-executed because its fingerprint no longer matches. */
+  onStaleCheckpoint?: (caseId: string) => void;
   signal?: AbortSignal;
   onCaseComplete?: (entry: BenchmarkCaseRunEntry) => void;
 }
@@ -94,6 +96,23 @@ export interface RunBenchmarkInput {
 export interface RunBenchmarkResult {
   summary: BenchmarkRunSummary;
   reportsByCaseId: Map<string, PrVerificationReport>;
+}
+
+/** Thrown when a run directory holds checkpoints that predate configuration fingerprints. */
+export class LegacyCheckpointError extends Error {
+  constructor(
+    readonly outDir: string,
+    readonly caseIds: readonly string[],
+  ) {
+    super(
+      `${caseIds.length} checkpoint(s) in "${outDir}" predate configuration fingerprints (e.g. ${caseIds
+        .slice(0, 3)
+        .join(
+          ', ',
+        )}). Re-run with --resume-any to reuse them (the summary is marked mixedConfig) or --force to re-execute them.`,
+    );
+    this.name = 'LegacyCheckpointError';
+  }
 }
 
 async function writeJsonAtomic(filePath: string, payload: unknown): Promise<void> {
@@ -132,6 +151,25 @@ export async function runBenchmark(input: RunBenchmarkInput): Promise<RunBenchma
     return lim;
   };
 
+  // Checkpoints written before fingerprints existed cannot be classified as matching or stale.
+  // Re-executing them silently would re-spend the whole corpus's LLM budget, so refuse up front
+  // and let the operator choose (V4 follow-up).
+  if (input.fingerprint !== undefined && !input.force && !input.resumeAny) {
+    const legacy: string[] = [];
+    for (const spec of selected) {
+      const stem = caseFileStem(spec.id);
+      if (
+        (await pathExists(path.join(casesDir, `${stem}.report.json`))) &&
+        !(await pathExists(path.join(casesDir, `${stem}.fingerprint`)))
+      ) {
+        legacy.push(spec.id);
+      }
+    }
+    if (legacy.length > 0) {
+      throw new LegacyCheckpointError(absOutDir, legacy);
+    }
+  }
+
   const reportsByCaseId = new Map<string, PrVerificationReport>();
   // Mutated from concurrent case callbacks; an object keeps control-flow analysis honest.
   const resumeState = { mixedConfig: false };
@@ -155,10 +193,14 @@ export async function runBenchmark(input: RunBenchmarkInput): Promise<RunBenchma
             ? (await fs.readFile(fingerprintPath, 'utf8')).trim()
             : undefined;
           const matches = fingerprint === undefined || stored === fingerprint;
-          if (!matches && !input.resumeAny) throw new Error('stale checkpoint');
-          if (!matches) resumeState.mixedConfig = true;
+          if (!matches && !input.resumeAny) {
+            input.onStaleCheckpoint?.(spec.id);
+            throw new Error('stale checkpoint');
+          }
           const raw = await fs.readFile(reportPath, 'utf8');
           const parsed = PrVerificationReportSchema.parse(JSON.parse(raw));
+          // Only a checkpoint that is actually reused can make the run mixed-config.
+          if (!matches) resumeState.mixedConfig = true;
           reportsByCaseId.set(spec.id, parsed);
           const entry: BenchmarkCaseRunEntry = {
             caseId: spec.id,

@@ -15,7 +15,9 @@ import {
 } from '@jittest-ts/core';
 import {
   BenchmarkManifestSchema,
+  LegacyCheckpointError,
   calibrateFusion,
+  caseFileStem,
   computeAveragePrecision,
   computeBrierScore,
   computeExpectedCalibrationError,
@@ -1013,6 +1015,77 @@ describe('@jittest-ts/benchmark validity fixes (post-Phase-5 review)', () => {
     const mixed = await run('cfg-C', true);
     expect(mixed.executed).toHaveLength(0);
     expect(mixed.summary.mixedConfig).toBe(true);
+  });
+
+  it('refuses pre-fingerprint checkpoints and only flags mixedConfig for reused ones', async () => {
+    const manifest = makeManifest();
+    const reposDir = await makeTempDir('jittest-bench-legacy-repos-');
+    const outDir = await makeTempDir('jittest-bench-legacy-out-');
+    await fs.mkdir(path.join(reposDir, 'repo-a'));
+    await fs.mkdir(path.join(reposDir, 'repo-b'));
+    const exec = async (spec: BenchmarkCase) => makeReportForCase(spec, { candidates: [] });
+
+    // A run from before fingerprints existed leaves reports without .fingerprint files.
+    await runBenchmark({ manifest, reposDir, outDir, split: 'dev', executeCase: exec });
+    await expect(
+      runBenchmark({
+        manifest,
+        reposDir,
+        outDir,
+        split: 'dev',
+        fingerprint: () => 'cfg',
+        executeCase: () => Promise.reject(new Error('must not re-execute')),
+      }),
+    ).rejects.toBeInstanceOf(LegacyCheckpointError);
+
+    // A corrupt mismatched checkpoint is re-executed under --resume-any, not counted as mixed.
+    const firstDev = filterManifestCases(manifest, { split: 'dev' })[0]!;
+    await fs.writeFile(
+      path.join(outDir, 'cases', `${caseFileStem(firstDev.id)}.report.json`),
+      '{ truncated',
+    );
+    const stale: string[] = [];
+    const mixed = await runBenchmark({
+      manifest,
+      reposDir,
+      outDir,
+      split: 'dev',
+      fingerprint: () => 'cfg',
+      resumeAny: true,
+      onStaleCheckpoint: (id) => stale.push(id),
+      executeCase: exec,
+    });
+    expect(mixed.summary.succeeded).toBe(1);
+    expect(mixed.summary.resumed).toBe(3);
+    expect(mixed.summary.mixedConfig).toBe(true);
+    expect(stale).toEqual([]);
+
+    // Now every checkpoint is either fingerprinted 'cfg' or legacy; a corrupt-only resume is clean.
+    const outDir2 = await makeTempDir('jittest-bench-legacy-out2-');
+    await runBenchmark({
+      manifest,
+      reposDir,
+      outDir: outDir2,
+      split: 'dev',
+      fingerprint: () => 'old',
+      executeCase: exec,
+    });
+    for (const spec of filterManifestCases(manifest, { split: 'dev' })) {
+      await fs.writeFile(
+        path.join(outDir2, 'cases', `${caseFileStem(spec.id)}.report.json`),
+        '{ truncated',
+      );
+    }
+    const clean = await runBenchmark({
+      manifest,
+      reposDir,
+      outDir: outDir2,
+      split: 'dev',
+      fingerprint: () => 'new',
+      resumeAny: true,
+      executeCase: exec,
+    });
+    expect(clean.summary.mixedConfig).toBeUndefined();
   });
 
   it('includes the calibrated disagreementPenalty in the config snippet (V3)', () => {

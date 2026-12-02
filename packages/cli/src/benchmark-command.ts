@@ -282,6 +282,11 @@ async function runExecute(args: readonly string[], ctx: CommandContext): Promise
     force: values.force ?? false,
     fingerprint,
     resumeAny: values['resume-any'] ?? false,
+    onStaleCheckpoint: (caseId) => {
+      ctx.io.stderr(
+        `Re-executing ${caseId}: its checkpoint was produced under a different configuration.\n`,
+      );
+    },
     ...(ctx.deps.signal !== undefined ? { signal: ctx.deps.signal } : {}),
     executeCase: async (spec, caseCtx) => {
       let models;
