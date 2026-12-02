@@ -1,8 +1,13 @@
 export {
+  REASONING_EFFORTS,
   clampMaxTokens,
+  inferAnthropicCapabilities,
+  inferGeminiCapabilities,
   inferOpenAiCapabilities,
+  isReasoningEffort,
   resolveCapabilities,
   type ModelCapabilities,
+  type ReasoningEffort,
 } from './capabilities.js';
 export {
   DEFAULT_RETRY_POLICY,
@@ -16,6 +21,7 @@ export {
 export {
   AnthropicLlmClient,
   GeminiLlmClient,
+  LlmRefusalError,
   OpenAiCompatibleLlmClient,
   type AnthropicClientOptions,
   type GeminiClientOptions,

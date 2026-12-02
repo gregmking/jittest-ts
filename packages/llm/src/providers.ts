@@ -8,9 +8,12 @@ import {
 import { z } from 'zod';
 import {
   clampMaxTokens,
+  inferAnthropicCapabilities,
+  inferGeminiCapabilities,
   inferOpenAiCapabilities,
   resolveCapabilities,
   type ModelCapabilities,
+  type ReasoningEffort,
 } from './capabilities.js';
 import { postJson, type FetchLike, type RetryPolicy } from './http.js';
 
@@ -25,6 +28,30 @@ interface CommonClientOptions {
   retry?: Partial<RetryPolicy>;
   /** Overrides for model request constraints (token ceiling, temperature support, ...). */
   capabilities?: Partial<ModelCapabilities>;
+  /**
+   * Reasoning depth sent with every request (provider-specific field). Omitted means the
+   * provider's default, which differs by model (e.g. Claude Opus 5.5 defaults to `medium`).
+   */
+  effort?: ReasoningEffort;
+}
+
+/**
+ * The provider declined the request on policy grounds (Anthropic `stop_reason: "refusal"`,
+ * OpenAI `message.refusal`, Gemini safety finish reasons). Distinct from transport errors so
+ * telemetry and judges can report it as a refusal rather than a parse failure.
+ */
+export class LlmRefusalError extends Error {
+  constructor(
+    readonly provider: string,
+    readonly model: string,
+    readonly category: string | undefined,
+    detail?: string,
+  ) {
+    super(
+      `[${provider}:${model}] Request refused by the provider${category ? ` (${category})` : ''}${detail ? `: ${detail}` : ''}.`,
+    );
+    this.name = 'LlmRefusalError';
+  }
 }
 
 function trimTrailingSlashes(url: string): string {
@@ -63,6 +90,7 @@ abstract class BaseHttpLlmClient implements LlmClient {
   protected readonly fetchImpl: FetchLike;
   protected readonly retry: Partial<RetryPolicy> | undefined;
   protected readonly capabilityOverrides: Partial<ModelCapabilities> | undefined;
+  protected readonly effort: ReasoningEffort | undefined;
 
   constructor(options: CommonClientOptions) {
     this.defaultModel = options.defaultModel;
@@ -71,6 +99,7 @@ abstract class BaseHttpLlmClient implements LlmClient {
     this.fetchImpl = options.fetchImpl ?? fetch;
     this.retry = options.retry;
     this.capabilityOverrides = options.capabilities;
+    this.effort = options.effort;
   }
 
   protected transport(request: LlmCompletionRequest, model: string) {
@@ -96,7 +125,10 @@ const OpenAiResponseSchema = z.object({
   choices: z
     .array(
       z.object({
-        message: z.object({ content: z.string().nullish() }).passthrough().optional(),
+        message: z
+          .object({ content: z.string().nullish(), refusal: z.string().nullish() })
+          .passthrough()
+          .optional(),
         finish_reason: z.string().nullish(),
       }),
     )
@@ -165,11 +197,19 @@ export class OpenAiCompatibleLlmClient extends BaseHttpLlmClient {
         ...(request.jsonMode && caps.supportsJsonMode
           ? { response_format: { type: 'json_object' } }
           : {}),
+        // OpenRouter carries effort in its `reasoning` object (see extraBody), not here.
+        ...(this.effort !== undefined && this.provider !== 'openrouter'
+          ? { reasoning_effort: this.effort }
+          : {}),
       },
       schema: OpenAiResponseSchema,
     });
 
     const first = data.choices?.[0];
+    const refusal = first?.message?.refusal;
+    if (typeof refusal === 'string' && refusal.trim().length > 0) {
+      throw new LlmRefusalError(this.provider, model, undefined, refusal.slice(0, 200));
+    }
     const content = first?.message?.content;
     if (typeof content !== 'string' || content.trim().length === 0) {
       const reason = first?.finish_reason ? ` (finish_reason=${first.finish_reason})` : '';
@@ -198,6 +238,9 @@ const AnthropicResponseSchema = z.object({
     .array(z.object({ type: z.string().optional(), text: z.string().optional() }))
     .optional(),
   stop_reason: z.string().nullish(),
+  stop_details: z
+    .object({ category: z.string().nullish(), explanation: z.string().nullish() })
+    .nullish(),
   usage: z
     .object({ input_tokens: z.number().optional(), output_tokens: z.number().optional() })
     .nullish(),
@@ -224,10 +267,7 @@ export class AnthropicLlmClient extends BaseHttpLlmClient {
   async complete(request: LlmCompletionRequest): Promise<LlmCompletionResponse> {
     const start = Date.now();
     const model = request.model || this.defaultModel;
-    const caps = resolveCapabilities(
-      { supportsTemperature: true, tokenLimitParam: 'max_tokens', supportsJsonMode: false },
-      this.capabilityOverrides,
-    );
+    const caps = resolveCapabilities(inferAnthropicCapabilities(model), this.capabilityOverrides);
 
     const data = await postJson({
       ...this.transport(request, model),
@@ -241,9 +281,19 @@ export class AnthropicLlmClient extends BaseHttpLlmClient {
         ...(request.temperature !== undefined && caps.supportsTemperature
           ? { temperature: request.temperature }
           : {}),
+        ...(this.effort !== undefined ? { output_config: { effort: this.effort } } : {}),
       },
       schema: AnthropicResponseSchema,
     });
+
+    if (data.stop_reason === 'refusal') {
+      throw new LlmRefusalError(
+        this.provider,
+        model,
+        data.stop_details?.category ?? undefined,
+        data.stop_details?.explanation ?? undefined,
+      );
+    }
 
     const textBlocks = (data.content ?? [])
       .filter((b) => b.type === 'text' && typeof b.text === 'string')
@@ -281,9 +331,31 @@ const GeminiResponseSchema = z.object({
     .object({
       promptTokenCount: z.number().optional(),
       candidatesTokenCount: z.number().optional(),
+      /** Thinking tokens are billed as output but reported separately. */
+      thoughtsTokenCount: z.number().optional(),
     })
     .optional(),
+  promptFeedback: z.object({ blockReason: z.string().optional() }).optional(),
 });
+
+/** Finish reasons meaning the model declined on policy grounds rather than finishing. */
+const GEMINI_REFUSAL_FINISH_REASONS = new Set([
+  'SAFETY',
+  'PROHIBITED_CONTENT',
+  'BLOCKLIST',
+  'SPII',
+  'RECITATION',
+]);
+
+/** Gemini 4 `thinkingLevel` values (upper-case on generateContent); `max` has no equivalent. */
+function geminiThinkingLevel(effort: ReasoningEffort, model: string): string {
+  if (effort === 'max') {
+    throw new Error(
+      `[gemini:${model}] Effort "max" is not supported by Gemini thinking levels; use low, medium, high, or xhigh.`,
+    );
+  }
+  return effort.toUpperCase();
+}
 
 export type GeminiClientOptions = CommonClientOptions;
 
@@ -302,12 +374,12 @@ export class GeminiLlmClient extends BaseHttpLlmClient {
   async complete(request: LlmCompletionRequest): Promise<LlmCompletionResponse> {
     const start = Date.now();
     const model = request.model || this.defaultModel;
-    const caps = resolveCapabilities(
-      { supportsTemperature: true, tokenLimitParam: 'max_tokens', supportsJsonMode: true },
-      this.capabilityOverrides,
-    );
+    const caps = resolveCapabilities(inferGeminiCapabilities(model), this.capabilityOverrides);
     const maxTokens = clampMaxTokens(request.maxTokens, caps);
     const generationConfig: Record<string, unknown> = {
+      ...(this.effort !== undefined
+        ? { thinkingConfig: { thinkingLevel: geminiThinkingLevel(this.effort, model) } }
+        : {}),
       ...(request.temperature !== undefined && caps.supportsTemperature
         ? { temperature: request.temperature }
         : {}),
@@ -330,6 +402,13 @@ export class GeminiLlmClient extends BaseHttpLlmClient {
     });
 
     const first = data.candidates?.[0];
+    const blockReason = data.promptFeedback?.blockReason;
+    if (
+      blockReason ||
+      (first?.finishReason && GEMINI_REFUSAL_FINISH_REASONS.has(first.finishReason))
+    ) {
+      throw new LlmRefusalError(this.provider, model, blockReason ?? first?.finishReason);
+    }
     const parts = (first?.content?.parts ?? [])
       .map((p) => p.text)
       .filter((t): t is string => typeof t === 'string');
@@ -341,7 +420,12 @@ export class GeminiLlmClient extends BaseHttpLlmClient {
       model,
       parts.join('\n'),
       start,
-      usageOf(data.usageMetadata?.promptTokenCount, data.usageMetadata?.candidatesTokenCount),
+      usageOf(
+        data.usageMetadata?.promptTokenCount,
+        data.usageMetadata?.candidatesTokenCount !== undefined
+          ? data.usageMetadata.candidatesTokenCount + (data.usageMetadata.thoughtsTokenCount ?? 0)
+          : undefined,
+      ),
       first?.finishReason,
     );
   }
