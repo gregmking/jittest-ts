@@ -3,6 +3,7 @@ import {
   AnthropicLlmClient,
   GeminiLlmClient,
   OpenAiCompatibleLlmClient,
+  type ReasoningEffort,
   type RetryPolicy,
 } from '@jittest-ts/llm';
 
@@ -46,6 +47,8 @@ export function resolveOpenRouterReasoning(env: NodeJS.ProcessEnv): Record<strin
 export interface ClientFactoryOptions {
   defaultTimeoutMs?: number;
   retry?: Partial<RetryPolicy>;
+  /** Reasoning depth for this model (provider-specific field; recorded in provenance). */
+  effort?: ReasoningEffort;
 }
 
 interface ProviderDefinition {
@@ -60,12 +63,15 @@ interface ProviderDefinition {
     common: ClientFactoryOptions;
   }): LlmClient;
   /** Behavior-changing request settings derived from the environment (for provenance). */
-  requestSettings?(env: NodeJS.ProcessEnv): Record<string, unknown>;
+  requestSettings?(env: NodeJS.ProcessEnv, effort?: ReasoningEffort): Record<string, unknown>;
+  /** Whether this provider can carry a reasoning-effort setting (default true). */
+  supportsEffort?: boolean;
 }
 
 const common = (o: ClientFactoryOptions) => ({
   ...(o.defaultTimeoutMs !== undefined ? { defaultTimeoutMs: o.defaultTimeoutMs } : {}),
   ...(o.retry !== undefined ? { retry: o.retry } : {}),
+  ...(o.effort !== undefined ? { effort: o.effort } : {}),
 });
 
 /** Supported `<provider>:<model>` providers and how to construct each client. */
@@ -85,9 +91,13 @@ export const PROVIDERS: Readonly<Record<string, ProviderDefinition>> = {
   openrouter: {
     apiKeyEnv: ['OPENROUTER_API_KEY'],
     baseUrlEnv: 'OPENROUTER_BASE_URL',
-    requestSettings: (env) => ({ reasoning: resolveOpenRouterReasoning(env) }),
+    // An explicit effort flag wins over OPENROUTER_REASONING_EFFORT / _MAX_TOKENS.
+    requestSettings: (env, effort) => ({
+      reasoning: effort !== undefined ? { effort } : resolveOpenRouterReasoning(env),
+    }),
     create: ({ apiKey, model, baseUrl, env, common: c }) => {
-      const reasoning = resolveOpenRouterReasoning(env);
+      const reasoning =
+        c.effort !== undefined ? { effort: c.effort } : resolveOpenRouterReasoning(env);
       return new OpenAiCompatibleLlmClient({
         apiKey,
         defaultModel: model,
@@ -102,6 +112,7 @@ export const PROVIDERS: Readonly<Record<string, ProviderDefinition>> = {
     },
   },
   ollama: {
+    supportsEffort: false,
     apiKeyEnv: [],
     baseUrlEnv: 'OLLAMA_BASE_URL',
     create: ({ model, baseUrl, env, common: c }) =>
@@ -177,12 +188,20 @@ export function createLlmClientFromSpec(
     );
   }
 
-  const requestSettings = def.requestSettings?.(env);
+  if (options.effort !== undefined && def.supportsEffort === false) {
+    throw new Error(`Provider "${provider}" does not support a reasoning-effort setting.`);
+  }
+  const requestSettings = {
+    ...def.requestSettings?.(env, options.effort),
+    ...(options.effort !== undefined && provider !== 'openrouter'
+      ? { effort: options.effort }
+      : {}),
+  };
   return {
     judgeId: `${provider}:${model}`,
     provider,
     model,
     client: def.create({ apiKey, model, baseUrl: env[def.baseUrlEnv], env, common: options }),
-    ...(requestSettings !== undefined ? { requestSettings } : {}),
+    ...(Object.keys(requestSettings).length > 0 ? { requestSettings } : {}),
   };
 }
