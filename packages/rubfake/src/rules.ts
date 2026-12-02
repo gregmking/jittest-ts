@@ -95,6 +95,27 @@ function targets(
  * Declarative RubFake rule registry (ADR-006). `satisfies Record<RubFakeRuleId, ...>` makes the
  * compiler reject any rule id without a definition. Order matters only for `suppressedBy`.
  */
+/**
+ * Modules that register Vitest cases at runtime (no literal `it()`/`test()` in the candidate).
+ * Only these unlock the zero-literal-tests exemption, and importing an existing `*.test`/`*.spec`
+ * file never does: re-running the repo's own tests is not a new catching test (B29).
+ */
+export const DYNAMIC_TEST_HARNESS_MODULES: readonly string[] = Object.freeze([
+  '@typescript-eslint/rule-tester',
+  '@typescript-eslint/utils/ts-eslint',
+  'eslint',
+  'eslint-vitest-rule-tester',
+]);
+
+const TEST_FILE_SPECIFIER = /\.(test|spec)(\.[cm]?[jt]sx?)?$/;
+
+function usesDynamicTestHarness(imports: readonly { specifier: string }[]): boolean {
+  if (imports.some((i) => TEST_FILE_SPECIFIER.test(i.specifier))) return false;
+  return imports.some((i) =>
+    DYNAMIC_TEST_HARNESS_MODULES.some((m) => i.specifier === m || i.specifier.startsWith(`${m}/`)),
+  );
+}
+
 export const RUBFAKE_RULES = {
   // ==================== A. KILL RULES ====================
   RF_KILL_NON_WEAK_CATCH: {
@@ -130,7 +151,7 @@ export const RUBFAKE_RULES = {
       const headRun = receipt.headRuns[0];
       const hasRuntimeExecutedTests =
         ast.skippedOrOnlyCount === 0 &&
-        ast.callLines.size > 0 &&
+        usesDynamicTestHarness(ast.imports) &&
         baseRun !== undefined &&
         baseRun.numTotalTests > 0 &&
         baseRun.numPassedTests > 0 &&

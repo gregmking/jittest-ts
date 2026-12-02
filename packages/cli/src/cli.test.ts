@@ -12,6 +12,7 @@ import {
   isAllowedViewerHost,
   loadJittestConfig,
   readGitHubPullRequestEvent,
+  resolveSandboxSettings,
   runCli,
   runPrVerificationPipeline,
   splitBudget,
@@ -581,5 +582,84 @@ describe('Phase 5: GitHub comments, report re-rendering, and local receipt viewe
     } finally {
       await bench.close();
     }
+  });
+});
+
+describe('shared sandbox settings and best-effort PR comments (post-Phase-5 review)', () => {
+  it('resolves sandbox settings with flag > config > default precedence', () => {
+    const warnings: string[] = [];
+    const fromConfig = resolveSandboxSettings(
+      {},
+      { sandbox: 'docker', dockerImage: 'node:22@sha256:abc', dockerPullPolicy: 'never' },
+    );
+    expect(fromConfig.mode).toBe('docker');
+    expect(fromConfig.isolation).toEqual({ fsWrite: 'ephemeral-only', network: 'none' });
+    expect(fromConfig.docker).toMatchObject({ image: 'node:22@sha256:abc', pullPolicy: 'never' });
+
+    const flagWins = resolveSandboxSettings(
+      { sandbox: 'local', 'docker-image': 'x' },
+      { sandbox: 'docker' },
+    );
+    expect(flagWins.mode).toBe('local');
+    expect(flagWins.network).toBe('loopback-only');
+
+    // The Action's --sandbox-default only applies when neither flag nor config chooses.
+    expect(resolveSandboxSettings({ 'sandbox-default': 'docker' }, {}).mode).toBe('docker');
+    expect(resolveSandboxSettings({ 'sandbox-default': 'docker' }, { sandbox: 'local' }).mode).toBe(
+      'local',
+    );
+
+    resolveSandboxSettings({ 'allow-install-scripts': true }, {}, (m) => warnings.push(m));
+    expect(warnings.join('')).toContain('only applies to --sandbox docker');
+  });
+
+  it('warns but succeeds when the PR comment cannot be posted, unless --require-comment', async () => {
+    const dir = await tempDir();
+    await runGit(dir, ['init', '-b', 'main']);
+    await runGit(dir, ['config', 'user.name', 'Test Author']);
+    await runGit(dir, ['config', 'user.email', 'test@example.com']);
+    await fs.writeFile(path.join(dir, 'README.md'), 'a\n');
+    await runGit(dir, ['add', '-A']);
+    await runGit(dir, ['commit', '-m', 'base']);
+    const base = (await runGit(dir, ['rev-parse', 'HEAD'])).trim();
+    await fs.writeFile(path.join(dir, 'README.md'), 'b\n');
+    await runGit(dir, ['commit', '-am', 'head']);
+    const head = (await runGit(dir, ['rev-parse', 'HEAD'])).trim();
+    const eventPath = path.join(dir, 'event.json');
+    await fs.writeFile(
+      eventPath,
+      JSON.stringify({
+        number: 3,
+        repository: { full_name: 'o/r' },
+        pull_request: { number: 3, base: { sha: base }, head: { sha: head } },
+      }),
+    );
+    const forbidden: typeof fetch = () =>
+      Promise.resolve(new Response('Resource not accessible by integration', { status: 403 }));
+    const args = [
+      'run',
+      '--repo',
+      dir,
+      '--github-event',
+      eventPath,
+      '--judge',
+      'none',
+      '--post-comment',
+      '--format',
+      'json',
+    ];
+    const deps = {
+      generatorClient: new MockLlmClient(() => '{"candidates":[]}'),
+      env: { GITHUB_TOKEN: 't' },
+      fetchImpl: forbidden,
+    };
+
+    const soft = capture();
+    expect(await runCli(args, soft.io, deps)).toBe(0);
+    expect(soft.out.stderr).toContain('Warning: could not post the PR comment');
+    expect(JSON.parse(soft.out.stdout)).toHaveProperty('schemaVersion');
+
+    const hard = capture();
+    expect(await runCli([...args, '--require-comment'], hard.io, deps)).toBe(1);
   });
 });

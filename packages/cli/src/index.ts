@@ -24,6 +24,14 @@ export {
   type UpsertGitHubPrCommentResult,
 } from './github-comment.js';
 export { CliUsageError } from './options.js';
+export { RUN_DEFAULTS } from './defaults.js';
+export { resolveModelClients, type ResolvedModelClients } from './models.js';
+export {
+  SANDBOX_HELP,
+  createSandboxBackend,
+  resolveSandboxSettings,
+  type SandboxSettings,
+} from './sandbox-settings.js';
 export { runPrVerificationPipeline, splitBudget } from './pipeline.js';
 export type { PipelineProvenanceInput, RunPrPipelineInput } from './pipeline.js';
 export { PROVIDERS, createLlmClientFromSpec, parseModelSpec } from './providers.js';

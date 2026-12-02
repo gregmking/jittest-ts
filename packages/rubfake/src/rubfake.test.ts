@@ -1473,5 +1473,32 @@ describe('@jittest-ts/rubfake review fixes', () => {
     expect(emptyVerdict.findings.map((f) => f.ruleId)).toContain(
       'RF_KILL_EMPTY_OR_NO_ACTIVE_TESTS',
     );
+
+    // Guardrail 3 (B29): runtime calls without a known harness are not an exemption.
+    const callsOnly = [
+      "import { parseToken } from '../src/auth.js';",
+      "console.log(parseToken('x'));",
+    ].join('\n');
+    expect(
+      evaluateRubFake({
+        candidateCode: callsOnly,
+        receipt: executedReceipt,
+        diffContext: makeDiffContext(),
+      }).action,
+    ).toBe('KILL');
+
+    // Guardrail 4 (B29): re-running the repo's existing tests is never a new catching test.
+    const reRunsExisting = [
+      "import { RuleTester } from '@typescript-eslint/rule-tester';",
+      "import '../src/auth.test.js';",
+      'new RuleTester();',
+    ].join('\n');
+    expect(
+      evaluateRubFake({
+        candidateCode: reRunsExisting,
+        receipt: executedReceipt,
+        diffContext: makeDiffContext(),
+      }).findings.map((f) => f.ruleId),
+    ).toContain('RF_KILL_EMPTY_OR_NO_ACTIVE_TESTS');
   });
 });
