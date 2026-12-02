@@ -1,0 +1,82 @@
+name: Release
+
+# Publishes a tagged release whose tree contains the self-contained action bundle
+# (dist/action/jittest.mjs + vendored TypeScript), so `uses: gregmking/jittest-ts@vX` needs only
+# Node.js on the runner (F10, ADR-012). Run manually from main after CI is green.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Semver without the leading v (e.g. 0.3.0); must match packages/cli/package.json'
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - name: Validate version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Invalid version: $VERSION"; exit 1; }
+          PKG="$(node -p "require('./packages/cli/package.json').version")"
+          test "$PKG" = "$VERSION" || { echo "packages/cli is $PKG, not $VERSION"; exit 1; }
+          if git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null; then
+            echo "Tag v$VERSION already exists"; exit 1
+          fi
+
+      - name: Install, verify, and bundle
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm build
+          pnpm typecheck
+          pnpm lint
+          pnpm test:unit
+          pnpm bundle:action
+          node dist/action/jittest.mjs --version
+
+      - name: Commit the bundle on a detached release commit and tag it
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --detach
+          git add -f dist/action
+          git commit -m "release: v$VERSION (bundled action)"
+          MAJOR="v${VERSION%%.*}"
+          git tag -a "v$VERSION" -m "jittest-ts v$VERSION"
+          git tag -f -a "$MAJOR" -m "jittest-ts $MAJOR (-> v$VERSION)"
+          git push origin "v$VERSION"
+          git push -f origin "$MAJOR"
+          (cd dist/action && sha256sum jittest.mjs) > "$RUNNER_TEMP/SHA256SUMS"
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          gh release create "v$VERSION" --title "jittest-ts v$VERSION" --generate-notes \
+            "$RUNNER_TEMP/SHA256SUMS#SHA-256 of dist/action/jittest.mjs"
