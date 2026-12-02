@@ -82,7 +82,14 @@ Checking the adapters against the current APIs found that **the newest models wo
 
 **Exit check:** `jittest-ts check-models` passes for every candidate model, then a 3-case smoke run per candidate (§3.1) completes with zero adapter errors.
 
-**Status:** M1–M4 and M6 are implemented on `feat/v0.3-model-adapters`, along with Gemini thinking-token accounting and the `check-models` command. M5 (Gemini 4) follows Google's documented request shape (`thinkingLevel`, no `temperature`) and still needs a live `check-models` run with a Gemini key.
+**Status (v0.3.0, 2026-12-01):** M1–M6 are released in `v0.3.0`, along with Gemini thinking-token accounting and the `check-models` command. A live `check-models` run passed for:
+
+- Claude Opus 5.5 at effort `high`;
+- GPT-6.2 Sol at `medium`;
+- Gemini 4 Hydrogen at thinking level `MEDIUM`, which confirms the Gemini 4 request shape (M5);
+- Kimi K3.1 Pro via OpenRouter at `medium`.
+
+That run also found and fixed an `ANTHROPIC_BASE_URL` incompatibility (the host-only form). Gemini 4 Neon is reachable only on a paid Gemini tier; enable billing before the bake-off.
 
 ---
 
