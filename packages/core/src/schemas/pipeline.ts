@@ -14,6 +14,11 @@ export const GeneratedCandidateSchema = z.object({
   strategy: GenerationStrategySchema,
   /** All strategies that independently produced this deduplicated candidate (for offline strategy ablation). */
   generatedByStrategies: z.array(GenerationStrategySchema).min(1).optional(),
+  /**
+   * Repo-relative package directory the candidate was executed (and RubFake-scored) in, so
+   * offline re-scoring uses the same package scope as the online run (V2).
+   */
+  packageRelativeDir: z.string().optional(),
   provider: z.string().min(1),
   model: z.string().min(1),
   title: z.string().min(1),
@@ -124,6 +129,22 @@ export const CandidateAssessmentSchema = z
   });
 export type CandidateAssessment = z.infer<typeof CandidateAssessmentSchema>;
 
+export const TokenUsageSchema = z.object({
+  inputTokens: z.number().int().min(0),
+  outputTokens: z.number().int().min(0),
+});
+export type TokenUsage = z.infer<typeof TokenUsageSchema>;
+
+export const UsageByRoleSchema = z.object({
+  /** Initial candidate generation, keyed by strategy. */
+  generation: z.record(GenerationStrategySchema, TokenUsageSchema),
+  /** Base-only compile repairs. */
+  repair: TokenUsageSchema,
+  /** Judge calls, keyed by `judgeId`. */
+  judges: z.record(z.string(), TokenUsageSchema),
+});
+export type UsageByRole = z.infer<typeof UsageByRoleSchema>;
+
 export const PipelineTelemetrySchema = z.object({
   totalDurationMs: z.number().min(0),
   inputTokens: z.number().int().min(0),
@@ -146,15 +167,29 @@ export const PipelineTelemetrySchema = z.object({
   packageErrors: z
     .array(z.object({ packageRelativeDir: z.string(), message: z.string() }))
     .optional(),
+  /** Base-only repairs abandoned because the LLM call failed (the original receipt was kept). */
+  repairErrors: z.array(z.object({ candidateId: z.string(), message: z.string() })).optional(),
+  /**
+   * Token usage attributed per pipeline role (schema 1.2), so offline ablations can cost an
+   * arm by the roles it keeps instead of copying the full run's totals (V1, F12).
+   */
+  usageByRole: UsageByRoleSchema.optional(),
 });
 export type PipelineTelemetry = z.infer<typeof PipelineTelemetrySchema>;
 
-/** Report schema version. 1.1 adds `provenance` (required) and optional telemetry fields. */
-export const REPORT_SCHEMA_VERSION = '1.1' as const;
+/**
+ * Report schema version. 1.1 adds `provenance` (required) and optional telemetry fields; 1.2 adds
+ * per-role usage, repair errors, per-candidate package, model request settings, and richer
+ * receipt environment fields (all optional, so 1.0/1.1 reports still parse).
+ */
+export const REPORT_SCHEMA_VERSION = '1.2' as const;
+export const SUPPORTED_REPORT_SCHEMA_VERSIONS = ['1.0', '1.1', REPORT_SCHEMA_VERSION] as const;
 
 export const ModelRefSchema = z.object({
   provider: z.string().min(1),
   model: z.string().min(1),
+  /** Behavior-changing provider request settings (e.g. OpenRouter `reasoning`). */
+  requestSettings: z.record(z.unknown()).optional(),
 });
 
 export const ReportProvenanceSchema = z.object({
@@ -176,7 +211,7 @@ export type ReportProvenance = z.infer<typeof ReportProvenanceSchema>;
 
 export const PrVerificationReportSchema = z
   .object({
-    schemaVersion: z.enum(['1.0', REPORT_SCHEMA_VERSION]),
+    schemaVersion: z.enum(SUPPORTED_REPORT_SCHEMA_VERSIONS),
     provenance: ReportProvenanceSchema.optional(),
     repoRoot: z.string().min(1),
     baseSha: z.string().min(1),
@@ -191,11 +226,11 @@ export const PrVerificationReportSchema = z
     completedAt: z.string().datetime(),
   })
   .superRefine((report, ctx) => {
-    if (report.schemaVersion === REPORT_SCHEMA_VERSION && report.provenance === undefined) {
+    if (report.schemaVersion !== '1.0' && report.provenance === undefined) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['provenance'],
-        message: `Report schemaVersion ${REPORT_SCHEMA_VERSION} requires provenance`,
+        message: `Report schemaVersion ${report.schemaVersion} requires provenance`,
       });
     }
   });
