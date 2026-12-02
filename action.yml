@@ -120,6 +120,7 @@ runs:
         # Source checkouts (branches, SHAs) are built once; corepack provides the pinned pnpm.
         if [ ! -f "$ACTION_PATH/packages/cli/dist/bin.js" ]; then
           if ! command -v pnpm >/dev/null 2>&1; then
+            mkdir -p "$RUNNER_TEMP/jittest-bin"
             corepack enable --install-directory "$RUNNER_TEMP/jittest-bin"
             export PATH="$RUNNER_TEMP/jittest-bin:$PATH"
           fi
