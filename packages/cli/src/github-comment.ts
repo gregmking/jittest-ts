@@ -75,7 +75,10 @@ export function isOwnStickyComment(
   }
   const login = comment.user?.login;
   if (selfLogin !== undefined) return login === selfLogin;
-  return login === GITHUB_ACTIONS_BOT_LOGIN;
+  // Identity unknown (GITHUB_TOKEN and GitHub App tokens cannot call GET /user): only bot
+  // accounts qualify, which humans cannot impersonate. If it belongs to a different bot, the
+  // PATCH fails with 403 and a new comment is created instead.
+  return login === GITHUB_ACTIONS_BOT_LOGIN || comment.user?.type === 'Bot';
 }
 
 /**

@@ -18,6 +18,7 @@ export {
 } from './config.js';
 export {
   appendGitHubStepSummary,
+  isOwnStickyComment,
   upsertGitHubPrComment,
   type CommentMode,
   type UpsertGitHubPrCommentInput,

@@ -10,6 +10,7 @@ import {
   createLlmClientFromSpec,
   inferCandidatePackage,
   isAllowedViewerHost,
+  isOwnStickyComment,
   loadJittestConfig,
   readGitHubPullRequestEvent,
   resolveSandboxSettings,
@@ -446,6 +447,17 @@ describe('Phase 5: GitHub comments, report re-rendering, and local receipt viewe
     expect(comments[1]?.body).toContain('## updated run');
     expect(comments[0]?.body).toBe(`${STICKY_COMMENT_MARKER} spoof`);
     expect(calls.some((c) => c.method === 'GET' && c.url.includes('page=2'))).toBe(true);
+
+    // Identity rules: PAT/user tokens match their own login; unknown identity accepts bots only.
+    const marked = (login: string, type: string) => ({
+      id: 1,
+      body: `${STICKY_COMMENT_MARKER} x`,
+      user: { login, type },
+    });
+    expect(isOwnStickyComment(marked('me', 'User'), 'me')).toBe(true);
+    expect(isOwnStickyComment(marked('mallory', 'User'), 'me')).toBe(false);
+    expect(isOwnStickyComment(marked('my-app[bot]', 'Bot'), undefined)).toBe(true);
+    expect(isOwnStickyComment(marked('mallory', 'User'), undefined)).toBe(false);
 
     const skipped = await upsertGitHubPrComment({
       repository: 'org/repo',
