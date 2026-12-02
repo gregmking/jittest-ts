@@ -51,8 +51,8 @@ jobs:
         id: jittest
         uses: gregmking/jittest-ts@v0
         with:
-          generator-model: openai:gpt-5 # or set generatorModel in jittest.config.json
-          judges: anthropic:claude-sonnet-4-5,gemini:gemini-2.5-pro
+          generator-model: anthropic:claude-opus-5-5 # or set generatorModel in jittest.config.json
+          judges: openai:gpt-6.2-sol,gemini:gemini-4-hydrogen
           fail-on-catch: false # advisory first; set true to gate merges
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
