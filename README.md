@@ -46,6 +46,10 @@ jittest-ts run --repo . --base main --head my-branch \
 # Inside GitHub Actions: read base/head/title/body from the event payload
 jittest-ts run --github-event "$GITHUB_EVENT_PATH" --generator-model openai:gpt-5
 
+# Check every configured model with one tiny live request (catches unsupported parameters early)
+jittest-ts check-models --generator-model anthropic:claude-opus-5-5 --generator-effort high \
+  --judge openai:gpt-6.2-sol --judge gemini:gemini-4-neon --judge-effort medium
+
 # Record LLM traffic, then replay it deterministically with no network access
 jittest-ts run ... --record llm.jsonl
 jittest-ts run ... --replay llm.jsonl
@@ -67,6 +71,8 @@ API keys are read from environment variables only (`OPENAI_API_KEY`, `ANTHROPIC_
   "judges": ["openai:gpt-5", "gemini:gemini-2.5-pro"],
   "maxCandidates": 6,
   "llmConcurrency": 4,
+  "generatorEffort": "high",
+  "judgeEffort": "medium",
   "strictFs": true,
   "rubfake": { "disabledRules": ["RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"] }
 }

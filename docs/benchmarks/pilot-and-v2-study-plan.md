@@ -80,7 +80,9 @@ Checking the adapters against the current APIs found that **the newest models wo
 | M5  | Gemini 4 request shape (thinking config, temperature) is untested.                                                                                             | Unknown.                                                                            | Smoke-test, then fix whatever it needs.                                                                                                                          |
 | M6  | Determinism used to rely on `temperature: 0`, which reasoning models no longer accept.                                                                         | Live runs aren't repeatable.                                                        | Already covered: every run records LLM traffic (`--record`), and the published recordings are the reproducibility mechanism. State this in ADR-007.              |
 
-**Exit check:** a 3-case smoke run per candidate model (§3.1) completes with zero adapter errors.
+**Exit check:** `jittest-ts check-models` passes for every candidate model, then a 3-case smoke run per candidate (§3.1) completes with zero adapter errors.
+
+**Status:** M1–M4 and M6 are implemented on `feat/v0.3-model-adapters`, along with Gemini thinking-token accounting and the `check-models` command. M5 (Gemini 4) follows Google's documented request shape (`thinkingLevel`, no `temperature`) and still needs a live `check-models` run with a Gemini key.
 
 ---
 
