@@ -379,8 +379,17 @@ describe('@jittest-ts/cli', () => {
     // Confirm RubFake KILL candidate was never sent to LLM judges
     expect(judge1Client.calls).toHaveLength(1);
     expect(judge2Client.calls).toHaveLength(1);
-    expect(report.schemaVersion).toBe('1.1');
+    expect(report.schemaVersion).toBe('1.2');
     expect(report.provenance?.llm.judges).toHaveLength(2);
+    // Schema 1.2: per-role usage sums to the totals, and candidates record their package.
+    const byRole = report.telemetry.usageByRole!;
+    const roleInput =
+      Object.values(byRole.generation).reduce((a, u) => a + u.inputTokens, 0) +
+      byRole.repair.inputTokens +
+      Object.values(byRole.judges).reduce((a, u) => a + u.inputTokens, 0);
+    expect(roleInput).toBe(report.telemetry.inputTokens);
+    expect(Object.keys(byRole.judges)).toHaveLength(2);
+    expect(report.candidates.every((c) => c.packageRelativeDir !== undefined)).toBe(true);
     expect(report.provenance?.replay).toBe(false);
 
     // Replay the recorded LLM traffic offline (no clients injected, no network) and render Markdown.
@@ -421,7 +430,9 @@ describe('@jittest-ts/cli', () => {
       expect(replayExit).toBe(2);
       expect(replayCap.stdout).toContain('## jittest-ts: 1 likely regression caught');
       expect(replayCap.stdout).toContain('dodgy-diff-01');
-      expect(replayCap.stdout).toContain('LLM responses were replayed from a recording.');
+      expect(replayCap.stdout).toContain(
+        'LLM responses were replayed deterministically from a recording.',
+      );
     } finally {
       await fs.rm(recordDir, { recursive: true, force: true }).catch(() => undefined);
     }

@@ -22,6 +22,7 @@ import {
   evaluateArmOutcomes,
   exactMcNemarPValue,
   filterManifestCases,
+  holmAdjust,
   loadBenchmarkManifest,
   loadBenchmarkRunReports,
   renderAblationMarkdown,
@@ -924,5 +925,108 @@ describe('@jittest-ts/benchmark resumable runner', () => {
     expect(maxGlobalOverlap).toBe(2);
     // The first repo-a case must overlap with repo-b immediately (not starve behind queued repo-a cases)
     expect(firstRepoACaseSawRepoB).toBe(true);
+  });
+});
+
+describe('@jittest-ts/benchmark validity fixes (post-Phase-5 review)', () => {
+  it('Holm-adjusts p-values monotonically in input order (V5)', () => {
+    expect(holmAdjust([0.01, 0.04, 0.03])).toEqual([0.03, 0.06, 0.06]);
+    expect(holmAdjust([0.5, 0.9])).toEqual([1, 1]);
+    expect(holmAdjust([])).toEqual([]);
+  });
+
+  it('attributes arm tokens by role when reports carry usageByRole (V1)', () => {
+    const spec = makeManifest().cases[0]!;
+    const report = makeReportForCase(spec, { candidates: [] });
+    report.telemetry.inputTokens = 1000;
+    report.telemetry.outputTokens = 100;
+    report.telemetry.usageByRole = {
+      generation: {
+        'dodgy-diff': { inputTokens: 300, outputTokens: 30 },
+        'intent-aware': { inputTokens: 200, outputTokens: 20 },
+      },
+      repair: { inputTokens: 100, outputTokens: 10 },
+      judges: {
+        'a:j1': { inputTokens: 250, outputTokens: 25 },
+        'b:j2': { inputTokens: 150, outputTokens: 15 },
+      },
+    };
+    const full = rescoreReportOffline(spec, report);
+    expect([full.inputTokens, full.outputTokens, full.tokensAttributed]).toEqual([1000, 100, true]);
+    const dodgyOneJudge = rescoreReportOffline(spec, report, {
+      strategyMode: 'dodgy-diff',
+      judgeIds: ['a:j1'],
+    });
+    expect([dodgyOneJudge.inputTokens, dodgyOneJudge.outputTokens]).toEqual([650, 65]);
+    const zeroJudge = rescoreReportOffline(spec, report, { judgeIds: [] });
+    expect(zeroJudge.inputTokens).toBe(600);
+
+    delete report.telemetry.usageByRole;
+    const legacy = rescoreReportOffline(spec, report, { judgeIds: [] });
+    expect([legacy.inputTokens, legacy.tokensAttributed]).toEqual([1000, false]);
+  });
+
+  it('rejects case ids that collide on checkpoint file stems (B32)', () => {
+    const manifest = makeManifest();
+    const first = manifest.cases[0]!;
+    const collision = {
+      ...manifest.cases[1]!,
+      id: first.id.replace(/-/g, '/'),
+    };
+    const parsed = BenchmarkManifestSchema.safeParse({
+      ...manifest,
+      cases: [...manifest.cases.slice(0, 1), { ...first, id: 'x/y' }, { ...collision, id: 'x_y' }],
+    });
+    expect(parsed.success).toBe(false);
+    expect(JSON.stringify(parsed.error?.issues)).toContain('same file stem');
+  });
+
+  it('only resumes checkpoints whose configuration fingerprint matches (V4)', async () => {
+    const manifest = makeManifest();
+    const reposDir = await makeTempDir('jittest-bench-fp-repos-');
+    const outDir = await makeTempDir('jittest-bench-fp-out-');
+    await fs.mkdir(path.join(reposDir, 'repo-a'));
+    await fs.mkdir(path.join(reposDir, 'repo-b'));
+    const run = (fingerprint: string, resumeAny = false) => {
+      const executed: string[] = [];
+      return runBenchmark({
+        manifest,
+        reposDir,
+        outDir,
+        split: 'dev',
+        fingerprint: () => fingerprint,
+        resumeAny,
+        executeCase: async (spec) => {
+          executed.push(spec.id);
+          return makeReportForCase(spec, { candidates: [] });
+        },
+      }).then((r) => ({ ...r, executed }));
+    };
+
+    const first = await run('cfg-A');
+    expect(first.executed).toHaveLength(4);
+    const same = await run('cfg-A');
+    expect(same.executed).toHaveLength(0);
+    expect(same.summary.entries.every((e) => e.fingerprint === 'cfg-A')).toBe(true);
+    const changed = await run('cfg-B');
+    expect(changed.executed).toHaveLength(4);
+    const mixed = await run('cfg-C', true);
+    expect(mixed.executed).toHaveLength(0);
+    expect(mixed.summary.mixedConfig).toBe(true);
+  });
+
+  it('includes the calibrated disagreementPenalty in the config snippet (V3)', () => {
+    const manifest = makeManifest();
+    const reports = new Map(
+      manifest.cases.map((c) => [c.id, makeReportForCase(c, { candidates: [] })] as const),
+    );
+    const cal = calibrateFusion(manifest, reports, {
+      grid: { rubFakeWeights: [0.25], surfaceThresholds: [0.7], disagreementPenalties: [0.1] },
+    });
+    expect(cal.jittestConfigSnippet).toEqual({
+      rubfakeWeight: 0.25,
+      surfaceThreshold: 0.7,
+      disagreementPenalty: 0.1,
+    });
   });
 });

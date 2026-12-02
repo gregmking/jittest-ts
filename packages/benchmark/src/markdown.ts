@@ -28,8 +28,10 @@ export function renderAblationMarkdown(suite: AblationSuiteResult): string {
     '',
     '## Ablation Matrix (PR-Level Metrics with Wilson 95% CIs)',
     '',
-    '| Arm | Precision (95% CI) | Recall (95% CI) | F1 | FPR (95% CI) | PR-AUC | Brier | ECE | McNemar p vs full |',
-    '| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |',
+    'Brier and ECE are computed on the top fused score per PR, a ranking score rather than a calibrated probability. Single-strategy arms reuse candidates generated under the shared budget, so they are a lower bound for a dedicated single-strategy run. p-values are exact McNemar; "Holm" adjusts across every arm in this table. Tokens per arm are attributed by role when reports carry `usageByRole` (schema 1.2); latency is always the full captured run.',
+    '',
+    '| Arm | Precision (95% CI) | Recall (95% CI) | F1 | FPR (95% CI) | PR-AUC | Brier | ECE | Tokens in/out | McNemar p (Holm) vs full |',
+    '| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |',
   ];
 
   for (const arm of suite.arms) {
@@ -37,10 +39,18 @@ export function renderAblationMarkdown(suite: AblationSuiteResult): string {
     const tag = arm.judgeIsGenerator ? ' _(self-judge)_' : '';
     const pStr =
       arm.vsBaselineMcNemar !== undefined
-        ? `${arm.vsBaselineMcNemar.pValue.toFixed(4)} (${arm.vsBaselineMcNemar.bBaselineOnlyCorrect}/${arm.vsBaselineMcNemar.cArmOnlyCorrect})`
+        ? `${arm.vsBaselineMcNemar.pValue.toFixed(4)} (${arm.vsBaselineMcNemar.pValueHolm?.toFixed(4) ?? '—'}) [${arm.vsBaselineMcNemar.bBaselineOnlyCorrect}/${arm.vsBaselineMcNemar.cArmOnlyCorrect}]`
         : '—';
+    const tok = `${m.tokens.totalInput}/${m.tokens.totalOutput}${m.tokens.attributedCases < m.totalCases ? '*' : ''}`;
     lines.push(
-      `| \`${arm.armId}\`${tag} | ${fmtCi(m.precision)} | ${fmtCi(m.recall)} | ${m.f1.toFixed(3)} | ${fmtCi(m.falsePositiveRate)} | ${m.prAuc.toFixed(3)} | ${m.brierScore.toFixed(3)} | ${m.ece.toFixed(3)} | ${pStr} |`,
+      `| \`${arm.armId}\`${tag} | ${fmtCi(m.precision)} | ${fmtCi(m.recall)} | ${m.f1.toFixed(3)} | ${fmtCi(m.falsePositiveRate)} | ${m.prAuc.toFixed(3)} | ${m.brierScore.toFixed(3)} | ${m.ece.toFixed(3)} | ${tok} | ${pStr} |`,
+    );
+  }
+
+  if (suite.arms.some((a) => a.metrics.tokens.attributedCases < a.metrics.totalCases)) {
+    lines.push(
+      '',
+      String.raw`\* Some reports predate schema 1.2, so their tokens are full-run totals.`,
     );
   }
 

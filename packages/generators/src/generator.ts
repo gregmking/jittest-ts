@@ -145,6 +145,8 @@ export interface GenerateCandidatesResult {
   importHints: EphemeralImportHint[];
   /** Strategies that failed while at least one other strategy succeeded. */
   strategyErrors: StrategyError[];
+  /** Usage attributed per successful strategy (per-role telemetry, F12). */
+  usageByStrategy: Partial<Record<GenerationStrategy, LlmTokenUsage>>;
 }
 
 /**
@@ -195,9 +197,11 @@ export async function generateCandidates(
 
   const results: GenerateStrategyResult[] = [];
   const strategyErrors: StrategyError[] = [];
+  const usageByStrategy: Partial<Record<GenerationStrategy, LlmTokenUsage>> = {};
   settled.forEach((s, idx) => {
     if (s.status === 'fulfilled') {
       results.push(s.value);
+      usageByStrategy[strategies[idx]!.generator.strategy] = s.value.usage;
     } else {
       strategyErrors.push({
         strategy: strategies[idx]!.generator.strategy,
@@ -219,6 +223,7 @@ export async function generateCandidates(
     latencyMs: results.reduce((acc, r) => Math.max(acc, r.latencyMs), 0),
     importHints,
     strategyErrors,
+    usageByStrategy,
   };
 }
 
@@ -239,6 +244,18 @@ export interface VerifyWithBaseRepairResult {
   receipt: CandidateVerificationReceipt;
   repaired: boolean;
   usage: LlmTokenUsage;
+  /** Why a repair attempt was abandoned (LLM/transport failure); the original receipt is kept. */
+  repairError?: string;
+}
+
+/** Programming errors must surface; only LLM/transport failures make repair best-effort (B28). */
+function isProgrammingError(err: unknown): boolean {
+  return (
+    err instanceof ReferenceError ||
+    err instanceof SyntaxError ||
+    err instanceof RangeError ||
+    (err instanceof TypeError && err.cause === undefined && !/fetch failed/i.test(err.message))
+  );
 }
 
 function extractBaseErrorExcerpt(receipt: CandidateVerificationReceipt): string {
@@ -272,6 +289,7 @@ export async function verifyCandidateWithBaseRepair(
   let currentCandidate = input.candidate;
   let receipt = await input.verify(currentCandidate.candidateId, currentCandidate.code);
   let usage: LlmTokenUsage = { ...ZERO_USAGE };
+  let repairError: string | undefined;
 
   while (
     currentCandidate.repairAttempts < maxAttempts &&
@@ -295,9 +313,12 @@ export async function verifyCandidateWithBaseRepair(
         jsonMode: true,
         ...(input.signal !== undefined ? { signal: input.signal } : {}),
       });
-    } catch {
+    } catch (err) {
       throwIfAborted(input.signal);
-      // Base-only repair is a best-effort optimization; keep the original receipt on LLM errors.
+      if (isProgrammingError(err)) throw err;
+      // Base-only repair is a best-effort optimization; keep the original receipt on LLM errors
+      // but record why, so repair rates are explainable (B28).
+      repairError = err instanceof Error ? err.message : String(err);
       break;
     }
     usage = addUsage(usage, repairRes.usage);
@@ -318,5 +339,6 @@ export async function verifyCandidateWithBaseRepair(
     receipt,
     repaired: currentCandidate.repairAttempts > input.candidate.repairAttempts,
     usage,
+    ...(repairError !== undefined ? { repairError } : {}),
   };
 }

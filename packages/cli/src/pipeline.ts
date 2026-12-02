@@ -18,6 +18,8 @@ import {
   type RubFakeVerdict,
   type SandboxBackend,
   type SandboxIsolation,
+  type TokenUsage,
+  type UsageByRole,
 } from '@jittest-ts/core';
 import {
   assessAndRankCandidates,
@@ -140,6 +142,8 @@ interface ReportParts {
   strategyErrors: StrategyError[];
   targetPackages: string[];
   packageErrors: { packageRelativeDir: string; message: string }[];
+  repairErrors: { candidateId: string; message: string }[];
+  usageByRole: UsageByRole;
 }
 
 function emptyParts(diffContext: DiffContextBundle): ReportParts {
@@ -162,8 +166,15 @@ function emptyParts(diffContext: DiffContextBundle): ReportParts {
     strategyErrors: [],
     targetPackages: [],
     packageErrors: [],
+    repairErrors: [],
+    usageByRole: { generation: {}, repair: { ...ZERO_USAGE }, judges: {} },
   };
 }
+
+const toTokenUsage = (u: LlmTokenUsage): TokenUsage => ({
+  inputTokens: u.inputTokens,
+  outputTokens: u.outputTokens,
+});
 
 function buildReport(
   input: RunPrPipelineInput,
@@ -190,6 +201,8 @@ function buildReport(
       ...(parts.strategyErrors.length > 0 ? { strategyErrors: parts.strategyErrors } : {}),
       ...(parts.targetPackages.length > 0 ? { targetPackages: parts.targetPackages } : {}),
       ...(parts.packageErrors.length > 0 ? { packageErrors: parts.packageErrors } : {}),
+      ...(parts.repairErrors.length > 0 ? { repairErrors: parts.repairErrors } : {}),
+      usageByRole: parts.usageByRole,
     },
     completedAt: new Date().toISOString(),
   });
@@ -270,6 +283,12 @@ export async function runPrVerificationPipeline(
       continue;
     }
     parts.usage = addUsage(parts.usage, gen.usage);
+    for (const [strategy, u] of Object.entries(gen.usageByStrategy)) {
+      const key = strategy as keyof UsageByRole['generation'];
+      parts.usageByRole.generation[key] = toTokenUsage(
+        addUsage(parts.usageByRole.generation[key] ?? ZERO_USAGE, u),
+      );
+    }
     parts.strategyErrors.push(...gen.strategyErrors);
     if (gen.candidates.length > 0) {
       groups.push({
@@ -336,9 +355,14 @@ export async function runPrVerificationPipeline(
           }),
       });
       if (res.repaired) parts.funnel.repairedOnBase += 1;
+      if (res.repairError !== undefined) {
+        parts.repairErrors.push({ candidateId: candidate.candidateId, message: res.repairError });
+      }
       parts.usage = addUsage(parts.usage, res.usage);
+      parts.usageByRole.repair = toTokenUsage(addUsage(parts.usageByRole.repair, res.usage));
       verified.push({
-        candidate: res.candidate,
+        // Record the execution package so offline re-scoring uses the same scope (V2).
+        candidate: { ...res.candidate, packageRelativeDir: group.packageRelativeDir },
         receipt: res.receipt,
         packageRelativeDir: group.packageRelativeDir,
       });
@@ -376,6 +400,9 @@ export async function runPrVerificationPipeline(
     ...withSignal,
   });
   parts.usage = addUsage(parts.usage, assessed.usage);
+  for (const [judgeId, u] of Object.entries(assessed.usageByJudge)) {
+    parts.usageByRole.judges[judgeId] = toTokenUsage(u);
+  }
   parts.assessments = assessed.assessments;
   parts.surfacedCatches = assessed.surfacedCatches;
   parts.funnel.assessed = assessed.assessments.filter((a) => a.ensembleStatus !== 'GATED').length;
