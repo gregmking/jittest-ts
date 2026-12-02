@@ -26,6 +26,11 @@ export interface LlmCompletionResponse {
   usage?: LlmTokenUsage;
   latencyMs: number;
   finishReason?: string;
+  /**
+   * The upstream host that actually served the request when the provider is a router
+   * (e.g. OpenRouter's `provider` field), so pinned-host runs can be audited.
+   */
+  servedBy?: string;
 }
 
 export interface LlmClient {

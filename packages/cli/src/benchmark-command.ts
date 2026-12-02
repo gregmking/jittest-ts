@@ -32,8 +32,10 @@ import {
   CliUsageError,
   OUTPUT_OPTIONS,
   SANDBOX_OPTIONS,
+  optionalInt,
   parseEffortOption,
   parseIntOption,
+  parseOpenRouterProviders,
   parseUnitOption,
   resolveFormat,
   writeOutFile,
@@ -169,6 +171,12 @@ Options:
   --llm-timeout-ms <ms>     HTTP timeout per LLM request attempt (default: ${RUN_DEFAULTS.llmTimeoutMs})
   --generator-effort <lvl>  Generator reasoning effort: low | medium | high | xhigh | max
   --judge-effort <lvl>      Reasoning effort for every judge
+  --openrouter-provider <model>=<host>
+                            Repeatable: pin an OpenRouter model to one host (no fallback), e.g.
+                            deepseek/deepseek-v4.1-flash-1017=deepinfra/fp8
+  --generation-max-tokens <n>  Output-token cap per generation call
+  --repair-max-tokens <n>   Output-token cap per base-only repair call
+  --judge-max-tokens <n>    Output-token cap per judge call
   --assess-killed           Record judge votes for RubFake-KILLed candidates (unbiased ablations)
   --split <dev|eval|all>    Cases to run (default: all)
   --filter <text>           Substring filter on case id/repo/label/method
@@ -193,6 +201,10 @@ async function runExecute(args: readonly string[], ctx: CommandContext): Promise
       'llm-timeout-ms': { type: 'string' },
       'generator-effort': { type: 'string' },
       'judge-effort': { type: 'string' },
+      'openrouter-provider': { type: 'string', multiple: true },
+      'generation-max-tokens': { type: 'string' },
+      'repair-max-tokens': { type: 'string' },
+      'judge-max-tokens': { type: 'string' },
       concurrency: { type: 'string' },
       'assess-killed': { type: 'boolean' },
       split: { type: 'string' },
@@ -235,6 +247,12 @@ async function runExecute(args: readonly string[], ctx: CommandContext): Promise
   const assessKilled = values['assess-killed'] ?? false;
   const generatorEffort = parseEffortOption('generator-effort', values['generator-effort']);
   const judgeEffort = parseEffortOption('judge-effort', values['judge-effort']);
+  const openrouterProviders = parseOpenRouterProviders(values['openrouter-provider']);
+  const tokenCaps = {
+    generation: optionalInt(values['generation-max-tokens'], 'generation-max-tokens'),
+    repair: optionalInt(values['repair-max-tokens'], 'repair-max-tokens'),
+    judge: optionalInt(values['judge-max-tokens'], 'judge-max-tokens'),
+  };
   const sandbox = resolveSandboxSettings(values, {}, ctx.io.stderr);
   const env = ctx.deps.env ?? process.env;
   const isReplay = values['replay-dir'] !== undefined;
@@ -255,6 +273,7 @@ async function runExecute(args: readonly string[], ctx: CommandContext): Promise
         llmTimeoutMs,
         generatorEffort,
         judgeEffort,
+        openrouterProviders,
         deps: ctx.deps,
         warn: ctx.io.stderr,
       });
@@ -262,6 +281,10 @@ async function runExecute(args: readonly string[], ctx: CommandContext): Promise
   const runConfig = {
     ...(generatorEffort !== undefined ? { generatorEffort } : {}),
     ...(judgeEffort !== undefined ? { judgeEffort } : {}),
+    ...(openrouterProviders !== undefined ? { openrouterProviders } : {}),
+    ...(tokenCaps.generation !== undefined ? { generationMaxTokens: tokenCaps.generation } : {}),
+    ...(tokenCaps.repair !== undefined ? { repairMaxTokens: tokenCaps.repair } : {}),
+    ...(tokenCaps.judge !== undefined ? { judgeMaxTokens: tokenCaps.judge } : {}),
     maxCandidates,
     confirmationRuns,
     assessKilledCandidatesForAblation: assessKilled,
@@ -311,6 +334,7 @@ async function runExecute(args: readonly string[], ctx: CommandContext): Promise
           judgeSpecs: values.judge,
           generatorEffort,
           judgeEffort,
+          openrouterProviders,
           deps: ctx.deps.judges !== undefined ? { judges: ctx.deps.judges } : {},
           replayClient: ReplayLlmClient.fromRecording(entries, {
             provider: label?.provider ?? entries[0]?.response.provider ?? 'replay',
@@ -349,7 +373,14 @@ async function runExecute(args: readonly string[], ctx: CommandContext): Promise
         backend: createSandboxBackend(sandbox),
         generatorClient: models.generatorClient,
         ...(models.generatorModel !== undefined ? { generatorModel: models.generatorModel } : {}),
-        judges: models.judges,
+        ...(tokenCaps.generation !== undefined
+          ? { generationMaxOutputTokens: tokenCaps.generation }
+          : {}),
+        ...(tokenCaps.repair !== undefined ? { repairMaxOutputTokens: tokenCaps.repair } : {}),
+        judges: models.judges.map((j) => ({
+          ...j,
+          ...(tokenCaps.judge !== undefined ? { maxOutputTokens: tokenCaps.judge } : {}),
+        })),
         assessorConfig: { assessKilledCandidatesForAblation: assessKilled },
         ...(caseCtx.signal !== undefined ? { signal: caseCtx.signal } : {}),
         provenance: {

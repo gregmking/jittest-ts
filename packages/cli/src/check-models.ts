@@ -10,6 +10,7 @@ import {
   OUTPUT_OPTIONS,
   parseEffortOption,
   parseIntOption,
+  parseOpenRouterProviders,
   resolveFormat,
   writeOutFile,
 } from './options.js';
@@ -24,6 +25,8 @@ export interface ModelCheckResult {
   inputTokens?: number;
   outputTokens?: number;
   finishReason?: string;
+  /** Upstream host that served the request (OpenRouter), to confirm a pin took effect. */
+  servedBy?: string;
   error?: string;
 }
 
@@ -65,6 +68,7 @@ export async function checkModel(
         ? { inputTokens: res.usage.inputTokens, outputTokens: res.usage.outputTokens }
         : {}),
       ...(res.finishReason !== undefined ? { finishReason: res.finishReason } : {}),
+      ...(res.servedBy !== undefined ? { servedBy: res.servedBy } : {}),
       ...(parsed ? {} : { error: `Unexpected reply: ${res.content.slice(0, 120)}` }),
     };
   } catch (err) {
@@ -94,7 +98,7 @@ function renderChecks(results: readonly ModelCheckResult[]): string {
     const tokens =
       r.inputTokens !== undefined ? ` ${r.inputTokens}in/${r.outputTokens ?? 0}out` : '';
     const detail = r.ok
-      ? `${r.model ?? ''}${tokens}${r.finishReason ? ` finish=${r.finishReason}` : ''}`
+      ? `${r.model ?? ''}${tokens}${r.finishReason ? ` finish=${r.finishReason}` : ''}${r.servedBy ? ` via=${r.servedBy}` : ''}`
       : (r.error ?? 'unknown error');
     return `  ${status} ${r.role.padEnd(9)} ${r.label.padEnd(40)} ${String(r.latencyMs).padStart(6)}ms  ${detail}`;
   });
@@ -110,6 +114,7 @@ export const checkModelsCommand: CommandDefinition = {
   --judge <spec>            Repeatable judge spec, or "none" (default: config judges, else generator)
   --generator-effort <lvl>  Reasoning effort for the generator: low | medium | high | xhigh | max
   --judge-effort <lvl>      Reasoning effort for every judge
+  --openrouter-provider <model>=<host>  Repeatable OpenRouter host pin (shows the served host)
   --config <file>           Read generatorModel/judges/efforts from a jittest.config.json file
   --llm-timeout-ms <ms>     HTTP timeout per request (default: ${RUN_DEFAULTS.llmTimeoutMs})
   --format <fmt>            text (default) | json
@@ -125,6 +130,7 @@ export const checkModelsCommand: CommandDefinition = {
         judge: { type: 'string', multiple: true },
         'generator-effort': { type: 'string' },
         'judge-effort': { type: 'string' },
+        'openrouter-provider': { type: 'string', multiple: true },
         'llm-timeout-ms': { type: 'string' },
       },
     });
@@ -156,6 +162,8 @@ export const checkModelsCommand: CommandDefinition = {
       generatorEffort:
         parseEffortOption('generator-effort', values['generator-effort']) ?? config.generatorEffort,
       judgeEffort: parseEffortOption('judge-effort', values['judge-effort']) ?? config.judgeEffort,
+      openrouterProviders:
+        parseOpenRouterProviders(values['openrouter-provider']) ?? config.openrouterProviders,
       deps: ctx.deps,
     });
 

@@ -24,6 +24,11 @@ export function parseIntOption(
   return value;
 }
 
+/** Parses an optional positive-integer flag; `undefined` when the flag is absent. */
+export function optionalInt(raw: string | undefined, name: string): number | undefined {
+  return raw === undefined ? undefined : parseIntOption(name, raw, 0, 1);
+}
+
 export function parseUnitOption(name: string, raw: string | undefined, fallback: number): number {
   if (raw === undefined) return fallback;
   const value = Number(raw);
@@ -46,6 +51,29 @@ export function parseEffortOption(
     );
   }
   return value;
+}
+
+/**
+ * Parses repeatable `--openrouter-provider <model>=<host>` flags into a model -> host map
+ * (host is an OpenRouter provider slug or endpoint tag such as `deepinfra/fp8`).
+ */
+export function parseOpenRouterProviders(
+  raw: readonly string[] | undefined,
+): Record<string, string> | undefined {
+  if (raw === undefined || raw.length === 0) return undefined;
+  const map: Record<string, string> = {};
+  for (const entry of raw) {
+    const idx = entry.lastIndexOf('=');
+    const model = idx > 0 ? entry.slice(0, idx).trim() : '';
+    const host = idx > 0 ? entry.slice(idx + 1).trim() : '';
+    if (!model || !host) {
+      throw new CliUsageError(
+        `invalid --openrouter-provider "${entry}". Expected <model>=<host>, e.g. deepseek/deepseek-v4.1-flash-1017=deepinfra/fp8.`,
+      );
+    }
+    map[model] = host;
+  }
+  return map;
 }
 
 export type OutputFormat = 'text' | 'json' | 'markdown' | 'html';
