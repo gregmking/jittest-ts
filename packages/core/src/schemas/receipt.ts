@@ -118,6 +118,17 @@ export const SandboxEnvironmentSchema = z.object({
   installStrategy: InstallStrategySchema,
   lockfileChanged: z.boolean(),
   isolation: SandboxIsolationSchema,
+  /** Container image actually used, pinned to its digest when resolvable (Docker backend). */
+  image: z.string().min(1).optional(),
+  /** Whether package-manager lifecycle scripts were allowed during dependency install. */
+  allowInstallScripts: z.boolean().optional(),
+  /** Whether a non-frozen install fallback was permitted on lockfile/config skew. */
+  allowUnfrozenInstall: z.boolean().optional(),
+  /**
+   * Package-manager config paths on head that were replaced with base's copies before install
+   * so a PR cannot change registries, `yarnPath`, or install hooks (ADR-012).
+   */
+  packageManagerConfigFromBase: z.array(z.string().min(1)).optional(),
 });
 export type SandboxEnvironment = z.infer<typeof SandboxEnvironmentSchema>;
 

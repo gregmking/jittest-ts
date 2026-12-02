@@ -1,15 +1,10 @@
-import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {
   EPHEMERAL_TEST_DIR,
-  LOCKFILES,
-  VITEST_CONFIG_FILENAMES,
-  findLockfile,
   throwIfAborted,
   toPosix,
-  toSafeCandidateId,
   trimSlashes,
   type DockerSandboxState,
   type InstallStrategy,
@@ -22,29 +17,69 @@ import {
   type SandboxBackend,
   type SandboxIsolation,
 } from '@jittest-ts/core';
-import { findFirstExisting, pathExists, runGit, spawnWithTimeout } from '@jittest-ts/platform';
-import { generateNetworkGuardSetupSource } from './env-guard.js';
-import { LocalWorktreeBackend, shouldUseFastNodeModulesLink } from './local-worktree-backend.js';
-import { generateVitestOverlayConfigSource } from './overlay-config.js';
+import { pathExists, spawnWithTimeout } from '@jittest-ts/platform';
 import {
-  generateStructuredReporterSource,
-  isStructuredVitestReport,
-} from './structured-reporter.js';
-import { classifyVitestExecution, isVitestJsonReport } from './vitest-classifier.js';
+  candidateFileHint,
+  candidateRunStems,
+  readVitestReports,
+  stagedFileNames,
+  writeStagedFiles,
+} from './candidate-staging.js';
+import { shouldUseFastNodeModulesLink } from './local-worktree-backend.js';
+import { generateVitestOverlayConfigSource } from './overlay-config.js';
+import { classifyVitestExecution } from './vitest-classifier.js';
+import {
+  addRevisionWorktrees,
+  createRunDirectory,
+  detectLockfileFacts,
+  findVitestEntrypoint,
+  isProcessAlive,
+  removeRunDirectory,
+  resolveRevisionVitestConfigs,
+  sweepStaleRunDirectories,
+  type RunDirectoryLayout,
+} from './worktree-session.js';
 
 export const DEFAULT_DOCKER_IMAGE = 'node:22-bookworm-slim';
 export const DEFAULT_DOCKER_MEMORY = '2g';
 export const DEFAULT_DOCKER_CPUS = '2';
 export const DEFAULT_DOCKER_PIDS_LIMIT = 256;
 export const DEFAULT_DOCKER_TMPFS_MB = 256;
+/** Containers from other hosts sharing a daemon are only swept after this long (B23). */
+export const FOREIGN_CONTAINER_SWEEP_AGE_MS = 6 * 60 * 60 * 1000;
 
 export const DEFAULT_DOCKER_ISOLATION: Readonly<SandboxIsolation> = Object.freeze({
   network: 'none',
   fsWrite: 'ephemeral-only',
 });
 
+/**
+ * Error codes that, inside the container, can only come from the sandbox itself: the read-only
+ * workspace mount (`EROFS`) and `--network=none` (`ENETUNREACH`, `EAI_AGAIN`). The classifier
+ * maps them to `SANDBOX_VIOLATION` so isolation can never masquerade as a head regression (B20).
+ */
+export const DOCKER_SANDBOX_ERROR_CODES: readonly string[] = Object.freeze([
+  'EROFS',
+  'ENETUNREACH',
+  'EAI_AGAIN',
+]);
+
+/**
+ * Repository files through which a PR could redirect registries or execute code during
+ * install even with `--ignore-scripts` (pnpm hooks, yarn berry `yarnPath`/plugins). Head's
+ * copies are replaced with base's before an untrusted install (S7, ADR-012).
+ */
+export const PACKAGE_MANAGER_CONFIG_PATHS: readonly string[] = Object.freeze([
+  '.npmrc',
+  '.yarnrc',
+  '.yarnrc.yml',
+  '.pnpmfile.cjs',
+  '.pnpmfile.mjs',
+  '.yarn/releases',
+  '.yarn/plugins',
+]);
+
 const DOCKER_RUNS_DIR_NAME = 'jittest-ts-docker-runs';
-const OWNER_FILE = 'owner.json';
 const CONTAINER_WORKSPACE = '/workspace';
 const CONTAINER_OUT_DIR = '/jittest-out';
 
@@ -82,7 +117,11 @@ export interface DockerSandboxOptions {
    * a containerized install when lockfiles match and `cleanInstall` is false (default `false`).
    */
   reuseHostModules?: boolean;
-  /** Optional Docker volume name mounted at `/jittest-cache` for package-manager caching. */
+  /**
+   * Optional Docker volume mounted at `/jittest-cache` for package-manager caching. Only the
+   * trusted **base** install writes to it; head installs use a per-run cache so an untrusted PR
+   * can never poison the shared cache (S7).
+   */
   cacheVolume?: string;
   /** Non-root container user (`uid:gid`); defaults to current non-root UID:GID or `1000:1000`. */
   user?: string;
@@ -90,6 +129,41 @@ export interface DockerSandboxOptions {
   installTimeoutMs?: number;
   /** Injectable Docker command runner for deterministic unit tests. */
   execDocker?: DockerCommandRunner;
+}
+
+/** Stable identity of this host for container labels; sweeps never touch other hosts' runs. */
+export function dockerHostLabel(): string {
+  return os.hostname() || 'unknown-host';
+}
+
+function managedLabels(runId: string): string[] {
+  return [
+    '--label',
+    'jittest.managed=true',
+    '--label',
+    `jittest.runId=${runId}`,
+    '--label',
+    `jittest.pid=${process.pid}`,
+    '--label',
+    `jittest.host=${dockerHostLabel()}`,
+    '--label',
+    `jittest.createdAt=${Date.now()}`,
+  ];
+}
+
+/**
+ * Formats one `--mount` field list. Docker parses `--mount` as CSV, so any field containing a
+ * comma or quote is CSV-quoted; unlike `-v src:dst:mode`, host paths containing `:` (Windows
+ * drive letters) or `,` are unambiguous (S12).
+ */
+export function bindMountArg(source: string, target: string, readonly: boolean): string {
+  const field = (kv: string): string => (/[",]/.test(kv) ? `"${kv.replaceAll('"', '""')}"` : kv);
+  return [
+    'type=bind',
+    field(`source=${source}`),
+    field(`target=${target}`),
+    ...(readonly ? ['readonly'] : []),
+  ].join(',');
 }
 
 export interface DockerRunArgSpec {
@@ -111,8 +185,6 @@ export interface DockerRunArgSpec {
   candidateRelPath: string;
   /** Optional read-only host `node_modules` bind mounts (`[hostPath, containerPath]`). */
   extraRoMounts?: readonly [string, string][];
-  /** Container paths needing an ephemeral writable tmpfs (e.g. Vite's `node_modules/.vite-temp`). */
-  extraTmpfsMounts?: readonly string[];
 }
 
 /**
@@ -128,12 +200,7 @@ export function buildDockerRunArgs(spec: DockerRunArgSpec): string[] {
     '--init',
     '--name',
     spec.containerName,
-    '--label',
-    'jittest.managed=true',
-    '--label',
-    `jittest.runId=${spec.runId}`,
-    '--label',
-    `jittest.pid=${process.pid}`,
+    ...managedLabels(spec.runId),
     '--network=none',
     '--read-only',
     '--tmpfs',
@@ -157,23 +224,19 @@ export function buildDockerRunArgs(spec: DockerRunArgSpec): string[] {
     'TMP=/tmp',
     '-e',
     'HOME=/tmp',
-    '-v',
-    `${spec.worktreeHostDir}:${CONTAINER_WORKSPACE}:ro`,
+    '--mount',
+    bindMountArg(spec.worktreeHostDir, CONTAINER_WORKSPACE, true),
   ];
 
   for (const [hostPath, containerPath] of spec.extraRoMounts ?? []) {
-    args.push('-v', `${hostPath}:${containerPath}:ro`);
-  }
-
-  for (const tmpfsPath of spec.extraTmpfsMounts ?? []) {
-    args.push('--tmpfs', `${tmpfsPath}:rw,nosuid,nodev,mode=1777,size=64m`);
+    args.push('--mount', bindMountArg(hostPath, containerPath, true));
   }
 
   args.push(
-    '-v',
-    `${spec.ephemeralHostDir}:${spec.ephemeralContainerDir}:rw`,
-    '-v',
-    `${spec.reportOutHostDir}:${CONTAINER_OUT_DIR}:rw`,
+    '--mount',
+    bindMountArg(spec.ephemeralHostDir, spec.ephemeralContainerDir, false),
+    '--mount',
+    bindMountArg(spec.reportOutHostDir, CONTAINER_OUT_DIR, false),
     '-w',
     spec.pkgContainerDir,
     spec.image,
@@ -197,50 +260,64 @@ export interface DockerInstallArgSpec {
   worktreeHostDir: string;
   packageManager: PackageManager;
   allowInstallScripts: boolean;
-  allowUnfrozen: boolean;
+  /** `true` honors the lockfile exactly; `false` is the recorded unfrozen fallback (B19). */
+  frozen: boolean;
+  /** Yarn >= 2 (berry) uses different flags and executes `yarnPath` (B31). */
+  yarnBerry?: boolean;
   cacheVolume?: string;
 }
 
-/**
- * Pure builder for containerized dependency installation (`prepare()`).
- * Uses `--ignore-scripts` by default so untrusted PR heads cannot execute arbitrary lifecycle hooks.
- */
-export function buildDockerInstallArgs(spec: DockerInstallArgSpec): string[] {
-  const ignoreFlag = spec.allowInstallScripts ? '' : ' --ignore-scripts';
+/** Shell command for one install attempt; pure so every flag combination is unit-testable. */
+export function buildInstallCommand(spec: DockerInstallArgSpec): string {
+  const noScripts = !spec.allowInstallScripts;
   const cacheRoot = spec.cacheVolume ? '/jittest-cache' : '/tmp/jittest-cache';
-  let installCmd: string;
+  const ensure = (bin: string): string =>
+    `mkdir -p /tmp/bin && export PATH="/tmp/bin:$PATH" && (command -v ${bin} >/dev/null 2>&1 || corepack enable --install-directory /tmp/bin)`;
 
   if (spec.packageManager === 'pnpm') {
-    const baseFlags = `--prefer-offline${ignoreFlag} --store-dir "${cacheRoot}/pnpm-store"`;
-    const frozen = `pnpm install --frozen-lockfile ${baseFlags}`;
-    const unfrozen = `pnpm install --no-frozen-lockfile ${baseFlags}`;
-    const ensurePnpm =
-      'command -v pnpm >/dev/null 2>&1 || corepack enable --install-directory /tmp/bin';
-    installCmd = spec.allowUnfrozen
-      ? `mkdir -p /tmp/bin && export PATH="/tmp/bin:$PATH" && ${ensurePnpm} && (${frozen} || ${unfrozen})`
-      : `mkdir -p /tmp/bin && export PATH="/tmp/bin:$PATH" && ${ensurePnpm} && ${frozen}`;
-  } else if (spec.packageManager === 'yarn') {
-    const ensureYarn =
-      'command -v yarn >/dev/null 2>&1 || corepack enable --install-directory /tmp/bin';
-    installCmd = `mkdir -p /tmp/bin && export PATH="/tmp/bin:$PATH" && ${ensureYarn} && yarn install --frozen-lockfile${ignoreFlag}`;
-  } else if (spec.packageManager === 'npm' || !spec.allowUnfrozen) {
-    installCmd = `npm ci${ignoreFlag} --cache "${cacheRoot}/npm-cache"`;
-  } else {
-    installCmd = `npm install${ignoreFlag} --no-audit --no-fund --cache "${cacheRoot}/npm-cache"`;
+    const flags = [
+      spec.frozen ? '--frozen-lockfile' : '--no-frozen-lockfile',
+      '--prefer-offline',
+      ...(noScripts ? ['--ignore-scripts', '--ignore-pnpmfile'] : []),
+      `--store-dir "${cacheRoot}/pnpm-store"`,
+    ];
+    return `${ensure('pnpm')} && pnpm install ${flags.join(' ')}`;
   }
+  if (spec.packageManager === 'yarn') {
+    if (spec.yarnBerry) {
+      const flags = [
+        spec.frozen ? '--immutable' : '--no-immutable',
+        ...(noScripts ? ['--mode=skip-build'] : []),
+      ];
+      return `${ensure('yarn')} && yarn install ${flags.join(' ')}`;
+    }
+    const flags = [
+      ...(spec.frozen ? ['--frozen-lockfile'] : []),
+      ...(noScripts ? ['--ignore-scripts'] : []),
+      `--cache-folder "${cacheRoot}/yarn-cache"`,
+    ];
+    return `${ensure('yarn')} && yarn install ${flags.join(' ')}`;
+  }
+  const npmFlags = [...(noScripts ? ['--ignore-scripts'] : []), `--cache "${cacheRoot}/npm-cache"`];
+  return spec.frozen
+    ? `npm ci ${npmFlags.join(' ')}`
+    : `npm install --no-audit --no-fund ${npmFlags.join(' ')}`;
+}
 
+/**
+ * Pure builder for containerized dependency installation (`prepare()`). Lifecycle scripts,
+ * pnpm hooks, and yarn builds are disabled by default; the network is the default bridge
+ * because registries must be reachable (see ADR-012 for the residual risk).
+ */
+export function buildDockerInstallArgs(spec: DockerInstallArgSpec): string[] {
+  const noScripts = !spec.allowInstallScripts;
   const args: string[] = [
     'run',
     '--rm',
     '--init',
     '--name',
     spec.containerName,
-    '--label',
-    'jittest.managed=true',
-    '--label',
-    `jittest.runId=${spec.runId}`,
-    '--label',
-    `jittest.pid=${process.pid}`,
+    ...managedLabels(spec.runId),
     '--cap-drop=ALL',
     '--security-opt=no-new-privileges:true',
     '--user',
@@ -260,15 +337,18 @@ export function buildDockerInstallArgs(spec: DockerInstallArgSpec): string[] {
     'npm_config_manage_package_manager_versions=false',
     '-e',
     'npm_config_strict_dep_builds=false',
-    '-v',
-    `${spec.worktreeHostDir}:${CONTAINER_WORKSPACE}:rw`,
+    ...(noScripts ? ['-e', 'npm_config_ignore_scripts=true', '-e', 'YARN_ENABLE_SCRIPTS=0'] : []),
+    '-e',
+    'YARN_ENABLE_TELEMETRY=0',
+    '--mount',
+    bindMountArg(spec.worktreeHostDir, CONTAINER_WORKSPACE, false),
   ];
 
   if (spec.cacheVolume) {
-    args.push('-v', `${spec.cacheVolume}:/jittest-cache:rw`);
+    args.push('--mount', `type=volume,source=${spec.cacheVolume},target=/jittest-cache`);
   }
 
-  args.push('-w', CONTAINER_WORKSPACE, spec.image, 'sh', '-c', installCmd);
+  args.push('-w', CONTAINER_WORKSPACE, spec.image, 'sh', '-c', buildInstallCommand(spec));
   return args;
 }
 
@@ -279,6 +359,31 @@ function defaultContainerUser(): string {
     if (uid !== 0) return `${uid}:${gid}`;
   }
   return '1000:1000';
+}
+
+/**
+ * When the host runs as root, worktrees are root-owned (`0755`) and the non-root container user
+ * cannot install into them; returns the `uid:gid` to `chown` them to, or `null` (B21).
+ */
+export function worktreeChownTarget(
+  hostUid: number | undefined,
+  containerUser: string,
+): { uid: number; gid: number } | null {
+  if (hostUid !== 0) return null;
+  const match = /^(\d+):(\d+)$/.exec(containerUser.trim());
+  if (!match) return null;
+  const uid = Number(match[1]);
+  const gid = Number(match[2]);
+  return uid === 0 ? null : { uid, gid };
+}
+
+async function chownRecursive(target: string, uid: number, gid: number): Promise<void> {
+  await fs.lchown(target, uid, gid);
+  const stat = await fs.lstat(target);
+  if (!stat.isDirectory()) return;
+  for (const entry of await fs.readdir(target)) {
+    await chownRecursive(path.join(target, entry), uid, gid);
+  }
 }
 
 function createDefaultDockerRunner(dockerBinary: string): DockerCommandRunner {
@@ -314,59 +419,64 @@ export async function isDockerAvailable(
   }
 }
 
-async function hashFileIfExists(filePath: string): Promise<string | null> {
-  try {
-    const raw = await fs.readFile(filePath, 'utf8');
-    return crypto.createHash('sha256').update(raw.replaceAll('\r\n', '\n'), 'utf8').digest('hex');
-  } catch {
-    return null;
-  }
-}
-
-async function findNearestVitestConfig(
-  worktreeRoot: string,
-  relPkg: string,
-  hint: string | undefined,
-): Promise<string | undefined> {
-  if (hint && (await pathExists(path.join(worktreeRoot, hint)))) return toPosix(hint);
-  let rel: string | null = relPkg;
-  while (rel !== null) {
-    const found = await findFirstExisting(path.join(worktreeRoot, rel), VITEST_CONFIG_FILENAMES);
-    if (found) return toPosix(path.relative(worktreeRoot, found));
-    rel = rel === '' ? null : rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : '';
-  }
-  return undefined;
-}
-
-async function resolveVitestRelPath(
-  pkgDir: string,
-  worktreeRoot: string,
-  fallbackRepoRoot?: string,
-): Promise<string | null> {
-  for (const root of fallbackRepoRoot ? [worktreeRoot, fallbackRepoRoot] : [worktreeRoot]) {
-    const relPkg = toPosix(path.relative(worktreeRoot, pkgDir));
-    let dir = relPkg ? path.join(root, relPkg) : root;
-    for (;;) {
-      const candidate = path.join(dir, 'node_modules', 'vitest', 'vitest.mjs');
-      if (await pathExists(candidate)) {
-        return toPosix(path.relative(root, candidate));
-      }
-      if (path.resolve(dir) === path.resolve(root)) break;
-      const parent = path.dirname(dir);
-      if (parent === dir) break;
-      dir = parent;
+/**
+ * Replaces head's package-manager config with base's (or removes it when base has none) so an
+ * untrusted PR cannot change registries, `yarnPath`, plugins, or pnpm hooks for its own install.
+ * Returns the repo-relative paths that differed (recorded in receipts).
+ */
+export async function alignPackageManagerConfig(
+  baseWorktreeDir: string,
+  headWorktreeDir: string,
+  paths: readonly string[] = PACKAGE_MANAGER_CONFIG_PATHS,
+): Promise<string[]> {
+  const replaced: string[] = [];
+  for (const rel of paths) {
+    const basePath = path.join(baseWorktreeDir, rel);
+    const headPath = path.join(headWorktreeDir, rel);
+    const [baseExists, headExists] = await Promise.all([
+      pathExists(basePath),
+      pathExists(headPath),
+    ]);
+    if (!baseExists && !headExists) continue;
+    if (baseExists && headExists && (await sameContent(basePath, headPath))) continue;
+    await fs.rm(headPath, { recursive: true, force: true });
+    if (baseExists) {
+      await fs.mkdir(path.dirname(headPath), { recursive: true });
+      await fs.cp(basePath, headPath, { recursive: true });
     }
+    replaced.push(rel);
   }
-  return null;
+  return replaced;
 }
 
-async function isWorkspaceRepo(worktreeRoot: string): Promise<boolean> {
-  if (await pathExists(path.join(worktreeRoot, 'pnpm-workspace.yaml'))) return true;
+async function sameContent(a: string, b: string): Promise<boolean> {
+  const [sa, sb] = await Promise.all([fs.stat(a), fs.stat(b)]);
+  if (sa.isDirectory() !== sb.isDirectory()) return false;
+  if (!sa.isDirectory()) {
+    const [ca, cb] = await Promise.all([fs.readFile(a), fs.readFile(b)]);
+    return ca.equals(cb);
+  }
+  const [ea, eb] = await Promise.all([fs.readdir(a), fs.readdir(b)]);
+  if (ea.length !== eb.length) return false;
+  const sortedB = [...eb].sort();
+  const sortedA = [...ea].sort();
+  for (let i = 0; i < sortedA.length; i += 1) {
+    if (sortedA[i] !== sortedB[i]) return false;
+    if (!(await sameContent(path.join(a, sortedA[i]!), path.join(b, sortedB[i]!)))) return false;
+  }
+  return true;
+}
+
+/** Yarn >= 2 is identified by `.yarnrc.yml` or a `packageManager: yarn@2+` field. */
+export async function isYarnBerry(worktreeDir: string): Promise<boolean> {
+  if (await pathExists(path.join(worktreeDir, '.yarnrc.yml'))) return true;
   try {
-    const pkg = JSON.parse(await fs.readFile(path.join(worktreeRoot, 'package.json'), 'utf8')) as {
-      workspaces?: unknown;
+    const pkg = JSON.parse(await fs.readFile(path.join(worktreeDir, 'package.json'), 'utf8')) as {
+      packageManager?: unknown;
     };
-    return pkg.workspaces !== undefined;
+    const match =
+      typeof pkg.packageManager === 'string' ? /^yarn@(\d+)/.exec(pkg.packageManager) : null;
+    return match !== null && Number(match[1]) >= 2;
   } catch {
     return false;
   }
@@ -388,7 +498,7 @@ function safeDockerName(raw: string): string {
 /**
  * Containerized SandboxBackend enforcing kernel-level isolation (`--network=none`, `--read-only`,
  * `--cap-drop=ALL`, `--security-opt=no-new-privileges:true`, non-root user, PID/RAM/CPU caps)
- * for untrusted PRs and CI environments (ADR-008, ADR-011).
+ * for untrusted PRs and CI environments (ADR-008, ADR-011, ADR-012).
  */
 export class DockerSandboxBackend implements SandboxBackend {
   readonly name = 'docker' as const;
@@ -427,34 +537,21 @@ export class DockerSandboxBackend implements SandboxBackend {
         `Linux-container Docker daemon is not reachable via "${this.dockerBinary} info". Start Docker with Linux containers enabled (or run with --sandbox local for trusted branches).`,
       );
     }
+    const sig = signal !== undefined ? { signal } : {};
+    const present =
+      (await this.execDocker(['image', 'inspect', this.image], { timeoutMs: 15_000, ...sig }))
+        .exitCode === 0;
 
     if (this.pullPolicy === 'never') {
-      const inspect = await this.execDocker(['image', 'inspect', this.image], {
-        timeoutMs: 15_000,
-        ...(signal !== undefined ? { signal } : {}),
-      });
-      if (inspect.exitCode !== 0) {
+      if (!present) {
         throw new Error(
           `Docker image "${this.image}" is not present locally and pullPolicy is "never". Pull it with \`docker pull ${this.image}\`.`,
         );
       }
       return;
     }
-
-    let needPull = this.pullPolicy === 'always';
-    if (!needPull) {
-      const inspect = await this.execDocker(['image', 'inspect', this.image], {
-        timeoutMs: 15_000,
-        ...(signal !== undefined ? { signal } : {}),
-      });
-      needPull = inspect.exitCode !== 0;
-    }
-
-    if (needPull) {
-      const pull = await this.execDocker(['pull', this.image], {
-        timeoutMs: 300_000,
-        ...(signal !== undefined ? { signal } : {}),
-      });
+    if (this.pullPolicy === 'always' || !present) {
+      const pull = await this.execDocker(['pull', this.image], { timeoutMs: 300_000, ...sig });
       if (pull.aborted) throwIfAborted(signal);
       if (pull.exitCode !== 0) {
         throw new Error(
@@ -464,181 +561,226 @@ export class DockerSandboxBackend implements SandboxBackend {
     }
   }
 
+  /**
+   * Resolves the image to an immutable reference for receipts (S11): its registry digest when
+   * known, else its local image ID, else the tag as given.
+   */
+  private async resolveImageReference(): Promise<string> {
+    const inspect = async (format: string): Promise<string> => {
+      const res = await this.execDocker(['image', 'inspect', '--format', format, this.image], {
+        timeoutMs: 15_000,
+      }).catch(() => undefined);
+      return res?.exitCode === 0 ? res.stdout.trim() : '';
+    };
+    const digest = await inspect('{{index .RepoDigests 0}}');
+    if (/@sha256:[0-9a-f]{64}$/.test(digest)) return digest;
+    const id = await inspect('{{.Id}}');
+    if (/^sha256:[0-9a-f]{64}$/.test(id)) return `${this.image} (image ${id})`;
+    return this.image;
+  }
+
   private async forceRemoveContainer(containerName: string): Promise<void> {
     await this.execDocker(['rm', '-f', containerName], { timeoutMs: 15_000 }).catch(
       () => undefined,
     );
   }
 
+  /** One frozen install, then (only when allowed) one recorded unfrozen fallback (B19). */
+  private async installRevision(
+    side: Revision,
+    worktreeDir: string,
+    spec: Omit<DockerInstallArgSpec, 'containerName' | 'worktreeHostDir' | 'frozen'>,
+    allowUnfrozen: boolean,
+    signal: AbortSignal | undefined,
+  ): Promise<'frozen-install' | 'unfrozen-install'> {
+    const attempt = async (frozen: boolean): Promise<DockerCommandResult> => {
+      const containerName = safeDockerName(
+        `jittest-install-${spec.runId}-${side}-${frozen ? 'f' : 'u'}`,
+      );
+      const res = await this.execDocker(
+        buildDockerInstallArgs({ ...spec, containerName, worktreeHostDir: worktreeDir, frozen }),
+        { timeoutMs: this.installTimeoutMs, ...(signal !== undefined ? { signal } : {}) },
+      );
+      if (res.timedOut || res.aborted) {
+        await this.forceRemoveContainer(containerName);
+        throwIfAborted(signal);
+        throw new Error(
+          `Container dependency install timed out after ${this.installTimeoutMs}ms (${side}).`,
+        );
+      }
+      return res;
+    };
+
+    const frozen = await attempt(true);
+    if (frozen.exitCode === 0) return 'frozen-install';
+    const describe = (r: DockerCommandResult): string =>
+      `(exit ${String(r.exitCode)}): ${(r.stderr || r.stdout).slice(0, 600)}`;
+    if (!allowUnfrozen) {
+      throw new Error(`Container dependency install failed for ${side} ${describe(frozen)}`);
+    }
+    const unfrozen = await attempt(false);
+    if (unfrozen.exitCode === 0) return 'unfrozen-install';
+    throw new Error(
+      `Container dependency install failed for ${side} (frozen ${describe(frozen)}; unfrozen ${describe(unfrozen)})`,
+    );
+  }
+
   async prepare(req: PrepareWorktreesRequest): Promise<PreparedRevisions> {
     throwIfAborted(req.signal);
     await this.ensureDockerAndImage(req.signal);
+    const imageRef = await this.resolveImageReference();
 
     const repoRoot = path.resolve(req.repoRoot);
-    const runId = `run-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
     const tempBase = req.tempBaseDir
       ? path.resolve(req.tempBaseDir)
       : path.join(os.tmpdir(), DOCKER_RUNS_DIR_NAME);
-    const tempRunDir = path.join(tempBase, runId);
-    const baseWorktreeDir = path.join(tempRunDir, 'base');
-    const headWorktreeDir = path.join(tempRunDir, 'head');
     const relPkg = trimSlashes(req.packageRelativeDir);
 
+    await DockerSandboxBackend.sweepStaleRuns(tempBase, this.dockerBinary, this.execDocker);
+    const layout = await createRunDirectory(tempBase, repoRoot);
     const state: DockerSandboxState = {
       backend: 'docker',
       image: this.image,
-      baseWorktreeDir,
-      headWorktreeDir,
-      tempRunDir,
-      volumes: { base: baseWorktreeDir, head: headWorktreeDir },
+      baseWorktreeDir: layout.baseWorktreeDir,
+      headWorktreeDir: layout.headWorktreeDir,
+      tempRunDir: layout.tempRunDir,
+      volumes: { base: layout.baseWorktreeDir, head: layout.headWorktreeDir },
     };
 
-    await DockerSandboxBackend.sweepStaleRuns(tempBase, this.dockerBinary, this.execDocker);
-    await fs.mkdir(tempRunDir, { recursive: true });
-    await fs.writeFile(
-      path.join(tempRunDir, OWNER_FILE),
-      JSON.stringify({ pid: process.pid, createdAt: Date.now(), repoRoot }),
-      'utf8',
-    );
-
     try {
-      await runGit(repoRoot, ['worktree', 'add', '--detach', baseWorktreeDir, req.baseSha], {
-        ...(req.signal !== undefined ? { signal: req.signal } : {}),
-      });
-      await runGit(repoRoot, ['worktree', 'add', '--detach', headWorktreeDir, req.headSha], {
-        ...(req.signal !== undefined ? { signal: req.signal } : {}),
-      });
-
-      // Pre-create ephemeral mountpoint dirs inside each worktree before mounting /workspace :ro.
-      for (const wt of [baseWorktreeDir, headWorktreeDir]) {
+      await addRevisionWorktrees(
+        repoRoot,
+        layout,
+        { base: req.baseSha, head: req.headSha },
+        req.signal,
+      );
+      for (const wt of [layout.baseWorktreeDir, layout.headWorktreeDir]) {
         const pkgDir = relPkg ? path.join(wt, relPkg) : wt;
         await fs.mkdir(path.join(pkgDir, EPHEMERAL_TEST_DIR), { recursive: true });
       }
 
-      const lockfiles = await Promise.all(
-        LOCKFILES.map(async ({ file }) =>
-          (await pathExists(path.join(headWorktreeDir, file))) ? file : null,
-        ),
-      );
-      const headLockfiles = new Set(lockfiles.filter((f): f is string => f !== null));
-      const detected = findLockfile((name) => headLockfiles.has(name));
-      const pm: PackageManager = detected?.pm ?? 'unknown';
-
-      let lockfileChanged = false;
-      let callerLockfileHash: string | null = null;
-      let baseLockfileHash: string | null = null;
-      let headLockfileHash: string | null = null;
-      if (detected) {
-        [callerLockfileHash, baseLockfileHash, headLockfileHash] = await Promise.all([
-          hashFileIfExists(path.join(repoRoot, detected.file)),
-          hashFileIfExists(path.join(baseWorktreeDir, detected.file)),
-          hashFileIfExists(path.join(headWorktreeDir, detected.file)),
-        ]);
-        lockfileChanged = baseLockfileHash !== headLockfileHash;
-      }
-
-      const changedDirs = (req.changedPackageDirs ?? []).map(trimSlashes);
-      const crossPackageWorkspaceChange =
-        changedDirs.some((d) => d !== relPkg) && (await isWorkspaceRepo(headWorktreeDir));
-
-      const callerRootNm = path.join(repoRoot, 'node_modules');
+      const facts = await detectLockfileFacts(repoRoot, layout, relPkg, req.changedPackageDirs);
+      const allowInstallScripts = req.allowInstallScripts ?? false;
+      const allowUnfrozen = req.allowUnfrozenInstall ?? true;
       const canReuseHostModules =
         this.reuseHostModules &&
         process.platform === 'linux' &&
         shouldUseFastNodeModulesLink({
           cleanInstall: req.cleanInstall ?? false,
-          callerHasNodeModules: await pathExists(callerRootNm),
-          callerLockfileHash,
-          baseLockfileHash,
-          headLockfileHash,
-          hasLockfile: detected !== undefined,
-          crossPackageWorkspaceChange,
+          callerHasNodeModules: await pathExists(path.join(repoRoot, 'node_modules')),
+          callerLockfileHash: facts.callerLockfileHash,
+          baseLockfileHash: facts.baseLockfileHash,
+          headLockfileHash: facts.headLockfileHash,
+          hasLockfile: facts.hasLockfile,
+          crossPackageWorkspaceChange: facts.crossPackageWorkspaceChange,
         });
 
       let installStrategy: InstallStrategy;
+      let packageManagerConfigFromBase: string[] = [];
       if (canReuseHostModules) {
         installStrategy = 'linked-node-modules';
         state.reuseHostModules = true;
       } else {
-        const allowUnfrozen = req.allowUnfrozenInstall ?? true;
-        const allowInstallScripts = req.allowInstallScripts ?? false;
-        const installOne = async (side: Revision, wt: string): Promise<void> => {
-          const containerName = safeDockerName(`jittest-install-${runId}-${side}`);
-          const args = buildDockerInstallArgs({
-            containerName,
-            runId,
-            image: this.image,
-            user: this.user,
-            memory: this.memory,
-            cpus: this.cpus,
-            worktreeHostDir: wt,
-            packageManager: pm,
-            allowInstallScripts,
-            allowUnfrozen,
-            ...(this.cacheVolume !== undefined ? { cacheVolume: this.cacheVolume } : {}),
-          });
-          const res = await this.execDocker(args, {
-            timeoutMs: this.installTimeoutMs,
-            ...(req.signal !== undefined ? { signal: req.signal } : {}),
-          });
-          if (res.timedOut || res.aborted) {
-            await this.forceRemoveContainer(containerName);
-            throwIfAborted(req.signal);
-            throw new Error(
-              `Container dependency install timed out after ${this.installTimeoutMs}ms (${side}).`,
-            );
-          }
-          if (res.exitCode !== 0) {
-            throw new Error(
-              `Container dependency install failed for ${side} (exit ${String(res.exitCode)}): ${(res.stderr || res.stdout).slice(0, 600)}`,
-            );
-          }
-        };
-
-        await installOne('base', baseWorktreeDir);
-        await installOne('head', headWorktreeDir);
-        // Pre-create `.vite-temp` mountpoints so Vite can bundle TS/ESM configs into a tmpfs
-        // while `/workspace` and `/workspace/node_modules` remain mounted read-only.
-        for (const wt of [baseWorktreeDir, headWorktreeDir]) {
-          if (await pathExists(path.join(wt, 'node_modules'))) {
-            await fs.mkdir(path.join(wt, 'node_modules', '.vite-temp'), { recursive: true });
-          }
-          if (relPkg && (await pathExists(path.join(wt, relPkg, 'node_modules')))) {
-            await fs.mkdir(path.join(wt, relPkg, 'node_modules', '.vite-temp'), {
-              recursive: true,
-            });
-          }
-        }
-        installStrategy = 'frozen-install';
+        installStrategy = await this.installBothRevisions(
+          layout,
+          facts.packageManager,
+          { allowInstallScripts, allowUnfrozen },
+          req.signal,
+          (replaced) => {
+            packageManagerConfigFromBase = replaced;
+          },
+        );
       }
       throwIfAborted(req.signal);
 
-      const [baseConfig, headConfig] = await Promise.all([
-        findNearestVitestConfig(baseWorktreeDir, relPkg, req.vitestConfigPath),
-        findNearestVitestConfig(headWorktreeDir, relPkg, req.vitestConfigPath),
-      ]);
-
       const isolation: SandboxIsolation = { ...DEFAULT_DOCKER_ISOLATION, ...req.isolation };
       return {
-        runId,
+        runId: layout.runId,
         repoRoot,
         baseSha: req.baseSha,
         headSha: req.headSha,
         packageRelativeDir: relPkg,
-        packageManager: pm,
-        vitestConfigPath: {
-          ...(baseConfig !== undefined ? { base: baseConfig } : {}),
-          ...(headConfig !== undefined ? { head: headConfig } : {}),
-        },
-        lockfileChanged,
+        packageManager: facts.packageManager,
+        vitestConfigPath: await resolveRevisionVitestConfigs(layout, relPkg, req.vitestConfigPath),
+        lockfileChanged: facts.lockfileChanged,
         installStrategy,
         isolation,
         backendState: state,
+        environmentDetails: {
+          image: imageRef,
+          ...(installStrategy !== 'linked-node-modules'
+            ? { allowInstallScripts, allowUnfrozenInstall: allowUnfrozen }
+            : {}),
+          ...(packageManagerConfigFromBase.length > 0 ? { packageManagerConfigFromBase } : {}),
+        },
       };
     } catch (err) {
-      await this.cleanupState(repoRoot, state, runId);
+      await this.cleanupState(repoRoot, state, layout.runId, relPkg);
       throw err;
     }
+  }
+
+  private async installBothRevisions(
+    layout: RunDirectoryLayout,
+    pm: PackageManager,
+    policy: { allowInstallScripts: boolean; allowUnfrozen: boolean },
+    signal: AbortSignal | undefined,
+    onConfigReplaced: (replaced: string[]) => void,
+  ): Promise<InstallStrategy> {
+    // Untrusted head installs use base's package-manager config (registries, yarnPath, hooks).
+    if (!policy.allowInstallScripts) {
+      onConfigReplaced(
+        await alignPackageManagerConfig(layout.baseWorktreeDir, layout.headWorktreeDir),
+      );
+    }
+
+    const chown = worktreeChownTarget(
+      typeof process.getuid === 'function' ? process.getuid() : undefined,
+      this.user,
+    );
+    if (chown) {
+      await Promise.all(
+        [layout.baseWorktreeDir, layout.headWorktreeDir].map((wt) =>
+          chownRecursive(wt, chown.uid, chown.gid),
+        ),
+      );
+    }
+
+    const [baseBerry, headBerry] = await Promise.all([
+      isYarnBerry(layout.baseWorktreeDir),
+      isYarnBerry(layout.headWorktreeDir),
+    ]);
+    const common = {
+      runId: layout.runId,
+      image: this.image,
+      user: this.user,
+      memory: this.memory,
+      cpus: this.cpus,
+      packageManager: pm,
+      allowInstallScripts: policy.allowInstallScripts,
+    };
+    // Base is trusted and may warm the shared cache; head always gets a private per-run cache.
+    const results = await Promise.all([
+      this.installRevision(
+        'base',
+        layout.baseWorktreeDir,
+        {
+          ...common,
+          yarnBerry: baseBerry,
+          ...(this.cacheVolume !== undefined ? { cacheVolume: this.cacheVolume } : {}),
+        },
+        policy.allowUnfrozen,
+        signal,
+      ),
+      this.installRevision(
+        'head',
+        layout.headWorktreeDir,
+        { ...common, yarnBerry: headBerry },
+        policy.allowUnfrozen,
+        signal,
+      ),
+    ]);
+    return results.includes('unfrozen-install') ? 'unfrozen-install' : 'frozen-install';
   }
 
   async runCandidate(req: RunCandidateRequest): Promise<RevisionExecutionReceipt> {
@@ -650,47 +792,31 @@ export class DockerSandboxBackend implements SandboxBackend {
     const relPkg = req.prepared.packageRelativeDir;
     const hostPkgDir = relPkg ? path.join(worktreeDir, relPkg) : worktreeDir;
 
-    const runStem = `${toSafeCandidateId(req.candidateId)}-r${req.runIndex}-${crypto.randomBytes(3).toString('hex')}`;
-    const stableStem = `${toSafeCandidateId(req.candidateId)}-r${req.runIndex}`;
+    const { runStem, stableStem } = candidateRunStems(req.candidateId, req.runIndex);
+    const names = stagedFileNames(runStem);
     const ephemeralHostDir = path.join(state.tempRunDir, 'ephemeral', `${revision}-${runStem}`);
     const reportOutHostDir = path.join(state.tempRunDir, 'out', `${revision}-${runStem}`);
+    // An empty `node_modules` beside the overlay makes Vite bundle configs into this writable
+    // mount (its nearest `node_modules/.vite-temp`) instead of the read-only workspace.
     await Promise.all([
-      fs.mkdir(ephemeralHostDir, { recursive: true }),
+      fs.mkdir(path.join(ephemeralHostDir, 'node_modules'), { recursive: true }),
       fs.mkdir(reportOutHostDir, { recursive: true }),
     ]);
 
     // Ensure non-root container user can write report outputs when running on root Linux CI hosts.
     if (typeof process.getuid === 'function' && process.getuid() === 0) {
-      await Promise.all([
-        fs.chmod(ephemeralHostDir, 0o777).catch(() => undefined),
-        fs.chmod(reportOutHostDir, 0o777).catch(() => undefined),
-      ]);
+      await Promise.all(
+        [ephemeralHostDir, path.join(ephemeralHostDir, 'node_modules'), reportOutHostDir].map((d) =>
+          fs.chmod(d, 0o777).catch(() => undefined),
+        ),
+      );
     }
 
     const pkgContainerDir = relPkg
       ? path.posix.join(CONTAINER_WORKSPACE, toPosix(relPkg))
       : CONTAINER_WORKSPACE;
     const ephemeralContainerDir = path.posix.join(pkgContainerDir, EPHEMERAL_TEST_DIR);
-
-    const candidateTestContainerPath = path.posix.join(ephemeralContainerDir, `${runStem}.test.ts`);
-    const networkGuardContainerPath = path.posix.join(
-      ephemeralContainerDir,
-      `${runStem}.guard.mjs`,
-    );
-    const reporterContainerPath = path.posix.join(ephemeralContainerDir, `${runStem}.reporter.mjs`);
-    const overlayContainerPath = path.posix.join(
-      ephemeralContainerDir,
-      `${runStem}.vitest.overlay.mts`,
-    );
-    const reportOutContainerPath = path.posix.join(CONTAINER_OUT_DIR, 'report.json');
-    const jsonReportOutContainerPath = path.posix.join(CONTAINER_OUT_DIR, 'vitest.json');
-
-    const candidateTestHostPath = path.join(ephemeralHostDir, `${runStem}.test.ts`);
-    const networkGuardHostPath = path.join(ephemeralHostDir, `${runStem}.guard.mjs`);
-    const reporterHostPath = path.join(ephemeralHostDir, `${runStem}.reporter.mjs`);
-    const overlayHostPath = path.join(ephemeralHostDir, `${runStem}.vitest.overlay.mts`);
-    const reportOutHostPath = path.join(reportOutHostDir, 'report.json');
-    const jsonReportOutHostPath = path.join(reportOutHostDir, 'vitest.json');
+    const inContainer = (name: string): string => path.posix.join(ephemeralContainerDir, name);
 
     const testTimeoutMs = req.testTimeoutMs ?? 10_000;
     const processTimeoutMs = req.processTimeoutMs ?? 30_000;
@@ -703,41 +829,32 @@ export class DockerSandboxBackend implements SandboxBackend {
         ? path.posix.join(CONTAINER_WORKSPACE, toPosix(configRel))
         : undefined;
 
-      await Promise.all([
-        fs.writeFile(candidateTestHostPath, req.candidateCode, 'utf8'),
-        fs.writeFile(
-          networkGuardHostPath,
-          generateNetworkGuardSetupSource({ allowLoopback: isolation.network !== 'none' }),
-          'utf8',
-        ),
-        fs.writeFile(reporterHostPath, generateStructuredReporterSource(), 'utf8'),
-        fs.writeFile(
-          overlayHostPath,
-          generateVitestOverlayConfigSource({
-            ...(targetConfigContainerPath !== undefined
-              ? { targetVitestConfigAbsPath: targetConfigContainerPath }
-              : {}),
-            candidateTestAbsPath: candidateTestContainerPath,
-            networkGuardAbsPath: networkGuardContainerPath,
-            reporterAbsPath: reporterContainerPath,
-            reporterOutputAbsPath: reportOutContainerPath,
-            jsonReportOutputAbsPath: jsonReportOutContainerPath,
-            packageRootAbsPath: pkgContainerDir,
-            worktreeRootAbsPath: CONTAINER_WORKSPACE,
-            callerRepoRootAbsPath: CONTAINER_WORKSPACE,
-            testTimeoutMs,
-          }),
-          'utf8',
-        ),
-      ]);
+      await writeStagedFiles(ephemeralHostDir, names, {
+        candidateCode: req.candidateCode,
+        allowLoopback: isolation.network !== 'none',
+        overlaySource: generateVitestOverlayConfigSource({
+          ...(targetConfigContainerPath !== undefined
+            ? { targetVitestConfigAbsPath: targetConfigContainerPath }
+            : {}),
+          candidateTestAbsPath: inContainer(names.test),
+          networkGuardAbsPath: inContainer(names.guard),
+          reporterAbsPath: inContainer(names.reporter),
+          reporterOutputAbsPath: path.posix.join(CONTAINER_OUT_DIR, 'report.json'),
+          jsonReportOutputAbsPath: path.posix.join(CONTAINER_OUT_DIR, 'vitest.json'),
+          packageRootAbsPath: pkgContainerDir,
+          worktreeRootAbsPath: CONTAINER_WORKSPACE,
+          callerRepoRootAbsPath: CONTAINER_WORKSPACE,
+          testTimeoutMs,
+        }),
+      });
 
       const baseClassification = {
         revision,
         sha,
         runIndex: req.runIndex,
         candidateCode: req.candidateCode,
-        candidateFileHint: `${EPHEMERAL_TEST_DIR}/${stableStem}.test.ts`,
-        strictFs: isolation.fsWrite === 'ephemeral-only',
+        candidateFileHint: candidateFileHint(stableStem),
+        sandboxErrorCodes: DOCKER_SANDBOX_ERROR_CODES,
         pathRedactions: [
           { path: CONTAINER_WORKSPACE, placeholder: '<worktree>' },
           { path: CONTAINER_OUT_DIR, placeholder: '<run>' },
@@ -745,12 +862,13 @@ export class DockerSandboxBackend implements SandboxBackend {
         ],
       };
 
-      const vitestRel = await resolveVitestRelPath(
-        hostPkgDir,
-        worktreeDir,
-        state.reuseHostModules ? req.prepared.repoRoot : undefined,
+      // With reused host modules, Vitest lives in the caller's tree mounted at /workspace.
+      const searchRoot = state.reuseHostModules ? req.prepared.repoRoot : worktreeDir;
+      const vitestHostPath = await findVitestEntrypoint(
+        state.reuseHostModules ? path.join(req.prepared.repoRoot, relPkg) : hostPkgDir,
+        searchRoot,
       );
-      if (!vitestRel) {
+      if (!vitestHostPath) {
         return classifyVitestExecution({
           ...baseClassification,
           exitCode: 1,
@@ -761,6 +879,7 @@ export class DockerSandboxBackend implements SandboxBackend {
           report: null,
         });
       }
+      const vitestRel = toPosix(path.relative(searchRoot, vitestHostPath));
 
       const extraRoMounts: [string, string][] = [];
       if (state.reuseHostModules) {
@@ -776,59 +895,36 @@ export class DockerSandboxBackend implements SandboxBackend {
         }
       }
 
-      const extraTmpfsMounts: string[] = [];
-      if (await pathExists(path.join(worktreeDir, 'node_modules', '.vite-temp'))) {
-        extraTmpfsMounts.push(`${CONTAINER_WORKSPACE}/node_modules/.vite-temp`);
-      }
-      if (
-        relPkg &&
-        (await pathExists(path.join(worktreeDir, relPkg, 'node_modules', '.vite-temp')))
-      ) {
-        extraTmpfsMounts.push(`${pkgContainerDir}/node_modules/.vite-temp`);
-      }
-
-      const dockerArgs = buildDockerRunArgs({
-        containerName,
-        runId: req.prepared.runId,
-        image: state.image,
-        user: this.user,
-        memory: this.memory,
-        cpus: this.cpus,
-        pidsLimit: this.pidsLimit,
-        tmpfsSizeMb: this.tmpfsSizeMb,
-        worktreeHostDir: worktreeDir,
-        ephemeralHostDir,
-        ephemeralContainerDir,
-        reportOutHostDir,
-        pkgContainerDir,
-        vitestContainerEntrypoint: path.posix.join(CONTAINER_WORKSPACE, vitestRel),
-        overlayContainerPath,
-        candidateRelPath: `${EPHEMERAL_TEST_DIR}/${runStem}.test.ts`,
-        ...(extraRoMounts.length > 0 ? { extraRoMounts } : {}),
-        ...(extraTmpfsMounts.length > 0 ? { extraTmpfsMounts } : {}),
-      });
-
-      const runRes = await this.execDocker(dockerArgs, {
-        timeoutMs: processTimeoutMs,
-        ...(req.signal !== undefined ? { signal: req.signal } : {}),
-      });
+      const runRes = await this.execDocker(
+        buildDockerRunArgs({
+          containerName,
+          runId: req.prepared.runId,
+          image: state.image,
+          user: this.user,
+          memory: this.memory,
+          cpus: this.cpus,
+          pidsLimit: this.pidsLimit,
+          tmpfsSizeMb: this.tmpfsSizeMb,
+          worktreeHostDir: worktreeDir,
+          ephemeralHostDir,
+          ephemeralContainerDir,
+          reportOutHostDir,
+          pkgContainerDir,
+          vitestContainerEntrypoint: path.posix.join(CONTAINER_WORKSPACE, vitestRel),
+          overlayContainerPath: inContainer(names.overlay),
+          candidateRelPath: `${EPHEMERAL_TEST_DIR}/${names.test}`,
+          ...(extraRoMounts.length > 0 ? { extraRoMounts } : {}),
+        }),
+        {
+          timeoutMs: processTimeoutMs,
+          ...(req.signal !== undefined ? { signal: req.signal } : {}),
+        },
+      );
 
       if (runRes.timedOut || runRes.aborted) {
         await this.forceRemoveContainer(containerName);
         if (runRes.aborted) throwIfAborted(req.signal);
       }
-
-      const readJson = async (file: string): Promise<unknown> => {
-        try {
-          return JSON.parse(await fs.readFile(file, 'utf8')) as unknown;
-        } catch {
-          return undefined;
-        }
-      };
-      const [structuredRaw, jsonRaw] = await Promise.all([
-        readJson(reportOutHostPath),
-        readJson(jsonReportOutHostPath),
-      ]);
 
       return classifyVitestExecution({
         ...baseClassification,
@@ -837,8 +933,10 @@ export class DockerSandboxBackend implements SandboxBackend {
         durationMs: runRes.durationMs,
         stdout: runRes.stdout,
         stderr: runRes.stderr,
-        report: isVitestJsonReport(jsonRaw) ? jsonRaw : null,
-        structured: isStructuredVitestReport(structuredRaw) ? structuredRaw : null,
+        ...(await readVitestReports(
+          path.join(reportOutHostDir, 'report.json'),
+          path.join(reportOutHostDir, 'vitest.json'),
+        )),
       });
     } finally {
       await Promise.all([
@@ -849,13 +947,19 @@ export class DockerSandboxBackend implements SandboxBackend {
   }
 
   async cleanup(prepared: PreparedRevisions): Promise<void> {
-    await this.cleanupState(prepared.repoRoot, dockerState(prepared), prepared.runId);
+    await this.cleanupState(
+      prepared.repoRoot,
+      dockerState(prepared),
+      prepared.runId,
+      prepared.packageRelativeDir,
+    );
   }
 
   private async cleanupState(
     repoRoot: string,
     state: DockerSandboxState,
     runId: string,
+    packageRelativeDir: string,
   ): Promise<void> {
     // Force-remove any lingering containers belonging to this run.
     const ps = await this.execDocker(['ps', '-aq', '--filter', `label=jittest.runId=${runId}`], {
@@ -868,21 +972,20 @@ export class DockerSandboxBackend implements SandboxBackend {
     if (ids && ids.length > 0) {
       await this.execDocker(['rm', '-f', ...ids], { timeoutMs: 15_000 }).catch(() => undefined);
     }
-
-    for (const wt of [state.baseWorktreeDir, state.headWorktreeDir]) {
-      if (await pathExists(wt)) {
-        await runGit(repoRoot, ['worktree', 'remove', '--force', wt]).catch(() => undefined);
-      }
-    }
-    await runGit(repoRoot, ['worktree', 'prune']).catch(() => undefined);
-    await fs.rm(state.tempRunDir, { recursive: true, force: true }).catch(() => undefined);
+    await removeRunDirectory(repoRoot, state, packageRelativeDir);
   }
 
-  /** Removes orphaned jittest containers from dead processes and sweeps stale host run dirs. */
+  /**
+   * Removes orphaned jittest containers and stale host run directories. A container is only
+   * swept when it was started on **this host** by a process that is gone; containers labelled
+   * with another host (a shared daemon) are left alone unless older than
+   * `FOREIGN_CONTAINER_SWEEP_AGE_MS` (B23).
+   */
   static async sweepStaleRuns(
     tempBase: string,
     dockerBinary = 'docker',
     execDocker?: DockerCommandRunner,
+    now = Date.now(),
   ): Promise<string[]> {
     const runner = execDocker ?? createDefaultDockerRunner(dockerBinary);
     try {
@@ -893,26 +996,12 @@ export class DockerSandboxBackend implements SandboxBackend {
           '--filter',
           'label=jittest.managed=true',
           '--format',
-          '{{.ID}} {{.Label "jittest.pid"}}',
+          '{{.ID}} {{.Label "jittest.pid"}} {{.Label "jittest.host"}} {{.Label "jittest.createdAt"}}',
         ],
         { timeoutMs: 10_000 },
       );
       if (ps.exitCode === 0) {
-        const staleIds: string[] = [];
-        for (const line of ps.stdout.split(/\r?\n/)) {
-          const [id, pidStr] = line.trim().split(/\s+/);
-          if (!id || !pidStr) continue;
-          const pid = Number.parseInt(pidStr, 10);
-          if (!Number.isFinite(pid) || pid === process.pid) continue;
-          let alive = false;
-          try {
-            process.kill(pid, 0);
-            alive = true;
-          } catch (err) {
-            alive = (err as NodeJS.ErrnoException).code === 'EPERM';
-          }
-          if (!alive) staleIds.push(id);
-        }
+        const staleIds = selectStaleContainers(ps.stdout, dockerHostLabel(), now);
         if (staleIds.length > 0) {
           await runner(['rm', '-f', ...staleIds], { timeoutMs: 15_000 }).catch(() => undefined);
         }
@@ -920,6 +1009,31 @@ export class DockerSandboxBackend implements SandboxBackend {
     } catch {
       // Best-effort container sweep
     }
-    return LocalWorktreeBackend.sweepStaleRuns(tempBase);
+    return sweepStaleRunDirectories(tempBase, now);
   }
+}
+
+/**
+ * Pure selection of sweepable containers from `docker ps` lines formatted as
+ * `<id> <pid> <host> <createdAtMs>` (missing labels render as `<no value>` or empty).
+ */
+export function selectStaleContainers(psOutput: string, hostLabel: string, now: number): string[] {
+  const stale: string[] = [];
+  for (const line of psOutput.split(/\r?\n/)) {
+    const [id, pidStr, host, createdStr] = line.trim().split(/\s+/);
+    if (!id) continue;
+    const createdAt = Number(createdStr);
+    const sameHost = host === hostLabel;
+    if (!sameHost) {
+      // Another host's (or a legacy unlabelled) container: only reap long-abandoned ones.
+      if (Number.isFinite(createdAt) && now - createdAt > FOREIGN_CONTAINER_SWEEP_AGE_MS) {
+        stale.push(id);
+      }
+      continue;
+    }
+    const pid = Number.parseInt(pidStr ?? '', 10);
+    if (!Number.isFinite(pid) || pid === process.pid) continue;
+    if (!isProcessAlive(pid)) stale.push(id);
+  }
+  return stale;
 }

@@ -265,6 +265,7 @@ export class LocalWorktreeBackend implements SandboxBackend {
         crossPackageWorkspaceChange: facts.crossPackageWorkspaceChange,
       });
 
+      const allowUnfrozen = req.allowUnfrozenInstall ?? true;
       let installStrategy: InstallStrategy;
       if (canUseFastLink) {
         installStrategy = 'linked-node-modules';
@@ -275,7 +276,6 @@ export class LocalWorktreeBackend implements SandboxBackend {
           }
         }
       } else {
-        const allowUnfrozen = req.allowUnfrozenInstall ?? true;
         const results = await Promise.all([
           runFrozenInstall(layout.baseWorktreeDir, facts.packageManager, allowUnfrozen),
           runFrozenInstall(layout.headWorktreeDir, facts.packageManager, allowUnfrozen),
@@ -299,6 +299,15 @@ export class LocalWorktreeBackend implements SandboxBackend {
         installStrategy,
         isolation,
         backendState: state,
+        ...(installStrategy !== 'linked-node-modules'
+          ? {
+              // The local backend never runs install scripts (always `--ignore-scripts`).
+              environmentDetails: {
+                allowInstallScripts: false,
+                allowUnfrozenInstall: allowUnfrozen,
+              },
+            }
+          : {}),
       };
 
       if (isolation.fsWrite === 'ephemeral-only') {
