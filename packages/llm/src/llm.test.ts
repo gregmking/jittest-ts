@@ -4,6 +4,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   AnthropicLlmClient,
+  anthropicApiBase,
   GeminiLlmClient,
   LlmRefusalError,
   MockLlmClient,
@@ -548,5 +549,32 @@ describe('current-generation model request shapes (v0.3 adapter fixes)', () => {
     const err = await safety.complete(req).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(LlmRefusalError);
     expect((err as LlmRefusalError).category).toBe('SAFETY');
+  });
+});
+
+describe('Anthropic base URL convention', () => {
+  it('accepts ANTHROPIC_BASE_URL with or without /v1, as the Anthropic SDKs do', async () => {
+    expect(anthropicApiBase('https://api.anthropic.com')).toBe('https://api.anthropic.com/v1');
+    expect(anthropicApiBase('https://api.anthropic.com/')).toBe('https://api.anthropic.com/v1');
+    expect(anthropicApiBase('https://api.anthropic.com/v1')).toBe('https://api.anthropic.com/v1');
+    expect(anthropicApiBase('https://gw.example.com/anthropic')).toBe(
+      'https://gw.example.com/anthropic/v1',
+    );
+
+    const urls: string[] = [];
+    const client = new AnthropicLlmClient({
+      apiKey: 'k',
+      defaultModel: 'claude-opus-5-5',
+      baseUrl: 'https://api.anthropic.com',
+      fetchImpl: async (url) => {
+        urls.push(String(url));
+        return new Response(
+          JSON.stringify({ content: [{ type: 'text', text: 'ok' }], stop_reason: 'end_turn' }),
+          { status: 200 },
+        );
+      },
+    });
+    await client.complete({ model: '', systemPrompt: 's', userPrompt: 'u' });
+    expect(urls).toEqual(['https://api.anthropic.com/v1/messages']);
   });
 });
