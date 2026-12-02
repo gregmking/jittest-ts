@@ -1,4 +1,3 @@
-import crypto from 'node:crypto';
 import { execFile } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -7,12 +6,9 @@ import { promisify } from 'node:util';
 import {
   DEFAULT_SANDBOX_ISOLATION,
   EPHEMERAL_TEST_DIR,
-  LOCKFILES,
-  VITEST_CONFIG_FILENAMES,
-  findLockfile,
+  NODE_ACCESS_DENIED_CODE,
   throwIfAborted,
   toPosix,
-  toSafeCandidateId,
   trimSlashes,
   type InstallStrategy,
   type LocalWorktreeState,
@@ -28,87 +24,33 @@ import {
 import {
   execErrorOutput,
   execPackageManager,
-  findFirstExisting,
   linkDirectory,
   pathExists,
-  runGit,
   spawnWithTimeout,
-  unlinkIfSymlink,
 } from '@jittest-ts/platform';
-import { buildSanitizedEnv, generateNetworkGuardSetupSource } from './env-guard.js';
+import {
+  candidateFileHint,
+  candidateRunStems,
+  readVitestReports,
+  stagedFileNames,
+  writeStagedFiles,
+} from './candidate-staging.js';
+import { buildSanitizedEnv } from './env-guard.js';
 import { generateVitestOverlayConfigSource } from './overlay-config.js';
+import { classifyVitestExecution, type PathRedaction } from './vitest-classifier.js';
 import {
-  generateStructuredReporterSource,
-  isStructuredVitestReport,
-} from './structured-reporter.js';
-import {
-  classifyVitestExecution,
-  isVitestJsonReport,
-  type PathRedaction,
-} from './vitest-classifier.js';
+  addRevisionWorktrees,
+  createRunDirectory,
+  detectLockfileFacts,
+  findVitestEntrypoint,
+  removeRunDirectory,
+  resolveRevisionVitestConfigs,
+  sweepStaleRunDirectories,
+} from './worktree-session.js';
 
 const execFileAsync = promisify(execFile);
 
 const RUNS_DIR_NAME = 'jittest-ts-runs';
-const OWNER_FILE = 'owner.json';
-/** Runs whose owning process is gone and that are older than this are swept on `prepare()`. */
-const STALE_RUN_MIN_AGE_MS = 10 * 60 * 1000;
-
-async function hashFileIfExists(filePath: string): Promise<string | null> {
-  try {
-    // Normalize CRLF -> LF so Windows core.autocrlf never causes spurious lockfile hash mismatches
-    const raw = await fs.readFile(filePath, 'utf8');
-    return crypto.createHash('sha256').update(raw.replaceAll('\r\n', '\n'), 'utf8').digest('hex');
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Finds the nearest Vitest/Vite config by walking from the package directory up to the
- * worktree root, honoring Vitest's filename precedence within each directory.
- */
-async function findNearestVitestConfig(
-  worktreeRoot: string,
-  relPkg: string,
-  hint: string | undefined,
-): Promise<string | undefined> {
-  if (hint && (await pathExists(path.join(worktreeRoot, hint)))) return toPosix(hint);
-  let rel: string | null = relPkg;
-  while (rel !== null) {
-    const found = await findFirstExisting(path.join(worktreeRoot, rel), VITEST_CONFIG_FILENAMES);
-    if (found) return toPosix(path.relative(worktreeRoot, found));
-    rel = rel === '' ? null : rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : '';
-  }
-  return undefined;
-}
-
-async function resolveVitestEntrypoint(
-  pkgDir: string,
-  worktreeRoot: string,
-): Promise<string | null> {
-  let dir = pkgDir;
-  for (;;) {
-    const candidate = path.join(dir, 'node_modules', 'vitest', 'vitest.mjs');
-    if (await pathExists(candidate)) return candidate;
-    if (path.resolve(dir) === path.resolve(worktreeRoot)) return null;
-    const parent = path.dirname(dir);
-    if (parent === dir) return null;
-    dir = parent;
-  }
-}
-
-async function isWorkspaceRepo(worktreeRoot: string): Promise<boolean> {
-  if (await pathExists(path.join(worktreeRoot, 'pnpm-workspace.yaml'))) return true;
-  try {
-    const pkg = JSON.parse(await fs.readFile(path.join(worktreeRoot, 'package.json'), 'utf8')) as {
-      workspaces?: unknown;
-    };
-    return pkg.workspaces !== undefined;
-  } catch {
-    return false;
-  }
-}
 
 export interface FastLinkDecisionInput {
   cleanInstall: boolean;
@@ -235,42 +177,6 @@ export async function buildPermissionExecArgv(writableDirs: readonly string[]): 
   ];
 }
 
-function isProcessAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (err) {
-    return (err as NodeJS.ErrnoException).code === 'EPERM';
-  }
-}
-
-interface RunOwnerRecord {
-  pid: number;
-  createdAt: number;
-  repoRoot: string;
-}
-
-/** Run directories prepared (and not yet cleaned up) by this process. */
-const ACTIVE_RUN_DIRS = new Set<string>();
-
-async function readOwnerRecord(runDir: string): Promise<RunOwnerRecord | undefined> {
-  try {
-    const parsed = JSON.parse(await fs.readFile(path.join(runDir, OWNER_FILE), 'utf8')) as Partial<
-      Record<keyof RunOwnerRecord, unknown>
-    >;
-    if (
-      typeof parsed.pid === 'number' &&
-      typeof parsed.createdAt === 'number' &&
-      typeof parsed.repoRoot === 'string'
-    ) {
-      return { pid: parsed.pid, createdAt: parsed.createdAt, repoRoot: parsed.repoRoot };
-    }
-  } catch {
-    // Missing or malformed owner record
-  }
-  return undefined;
-}
-
 /**
  * Adds realpath spellings of each redacted path (e.g. macOS `/var` -> `/private/var`), since
  * Vite reports resolved paths in stack traces.
@@ -324,77 +230,45 @@ export class LocalWorktreeBackend implements SandboxBackend {
   async prepare(req: PrepareWorktreesRequest): Promise<PreparedRevisions> {
     throwIfAborted(req.signal);
     const repoRoot = path.resolve(req.repoRoot);
-    const runId = `run-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
     const tempBase = req.tempBaseDir
       ? path.resolve(req.tempBaseDir)
       : path.join(os.tmpdir(), RUNS_DIR_NAME);
-    const tempRunDir = path.join(tempBase, runId);
-    const baseWorktreeDir = path.join(tempRunDir, 'base');
-    const headWorktreeDir = path.join(tempRunDir, 'head');
     const relPkg = trimSlashes(req.packageRelativeDir);
-    const state: LocalWorktreeState = {
-      backend: 'local-worktree',
-      baseWorktreeDir,
-      headWorktreeDir,
-      tempRunDir,
-    };
 
     await LocalWorktreeBackend.sweepStaleRuns(tempBase);
-    await fs.mkdir(tempRunDir, { recursive: true });
-    ACTIVE_RUN_DIRS.add(path.resolve(tempRunDir));
-    const owner: RunOwnerRecord = { pid: process.pid, createdAt: Date.now(), repoRoot };
-    await fs.writeFile(path.join(tempRunDir, OWNER_FILE), JSON.stringify(owner), 'utf8');
+    const layout = await createRunDirectory(tempBase, repoRoot);
+    const state: LocalWorktreeState = {
+      backend: 'local-worktree',
+      baseWorktreeDir: layout.baseWorktreeDir,
+      headWorktreeDir: layout.headWorktreeDir,
+      tempRunDir: layout.tempRunDir,
+    };
 
     try {
-      await runGit(repoRoot, ['worktree', 'add', '--detach', baseWorktreeDir, req.baseSha], {
-        ...(req.signal ? { signal: req.signal } : {}),
-      });
-      await runGit(repoRoot, ['worktree', 'add', '--detach', headWorktreeDir, req.headSha], {
-        ...(req.signal ? { signal: req.signal } : {}),
-      });
-
-      const lockfiles = await Promise.all(
-        LOCKFILES.map(async ({ file }) =>
-          (await pathExists(path.join(headWorktreeDir, file))) ? file : null,
-        ),
+      await addRevisionWorktrees(
+        repoRoot,
+        layout,
+        { base: req.baseSha, head: req.headSha },
+        req.signal,
       );
-      const headLockfiles = new Set(lockfiles.filter((f): f is string => f !== null));
-      const detected = findLockfile((name) => headLockfiles.has(name));
-      const pm: PackageManager = detected?.pm ?? 'unknown';
-
-      let lockfileChanged = false;
-      let callerLockfileHash: string | null = null;
-      let baseLockfileHash: string | null = null;
-      let headLockfileHash: string | null = null;
-      if (detected) {
-        [callerLockfileHash, baseLockfileHash, headLockfileHash] = await Promise.all([
-          hashFileIfExists(path.join(repoRoot, detected.file)),
-          hashFileIfExists(path.join(baseWorktreeDir, detected.file)),
-          hashFileIfExists(path.join(headWorktreeDir, detected.file)),
-        ]);
-        lockfileChanged = baseLockfileHash !== headLockfileHash;
-      }
-
-      const changedDirs = (req.changedPackageDirs ?? []).map(trimSlashes);
-      const crossPackageWorkspaceChange =
-        changedDirs.some((d) => d !== relPkg) && (await isWorkspaceRepo(headWorktreeDir));
+      const facts = await detectLockfileFacts(repoRoot, layout, relPkg, req.changedPackageDirs);
 
       const callerRootNm = path.join(repoRoot, 'node_modules');
       const callerPkgNm = relPkg ? path.join(repoRoot, relPkg, 'node_modules') : null;
       const canUseFastLink = shouldUseFastNodeModulesLink({
         cleanInstall: req.cleanInstall ?? false,
         callerHasNodeModules: await pathExists(callerRootNm),
-        callerLockfileHash,
-        baseLockfileHash,
-        headLockfileHash,
-        hasLockfile: detected !== undefined,
-        crossPackageWorkspaceChange,
+        callerLockfileHash: facts.callerLockfileHash,
+        baseLockfileHash: facts.baseLockfileHash,
+        headLockfileHash: facts.headLockfileHash,
+        hasLockfile: facts.hasLockfile,
+        crossPackageWorkspaceChange: facts.crossPackageWorkspaceChange,
       });
 
       let installStrategy: InstallStrategy;
       if (canUseFastLink) {
         installStrategy = 'linked-node-modules';
-        for (const wt of [baseWorktreeDir, headWorktreeDir]) {
+        for (const wt of [layout.baseWorktreeDir, layout.headWorktreeDir]) {
           await linkDirectory(callerRootNm, path.join(wt, 'node_modules'));
           if (callerPkgNm && (await pathExists(callerPkgNm))) {
             await linkDirectory(callerPkgNm, path.join(wt, relPkg, 'node_modules'));
@@ -403,8 +277,8 @@ export class LocalWorktreeBackend implements SandboxBackend {
       } else {
         const allowUnfrozen = req.allowUnfrozenInstall ?? true;
         const results = await Promise.all([
-          runFrozenInstall(baseWorktreeDir, pm, allowUnfrozen),
-          runFrozenInstall(headWorktreeDir, pm, allowUnfrozen),
+          runFrozenInstall(layout.baseWorktreeDir, facts.packageManager, allowUnfrozen),
+          runFrozenInstall(layout.headWorktreeDir, facts.packageManager, allowUnfrozen),
         ]);
         installStrategy = results.includes('unfrozen-install')
           ? 'unfrozen-install'
@@ -412,24 +286,16 @@ export class LocalWorktreeBackend implements SandboxBackend {
       }
       throwIfAborted(req.signal);
 
-      const [baseConfig, headConfig] = await Promise.all([
-        findNearestVitestConfig(baseWorktreeDir, relPkg, req.vitestConfigPath),
-        findNearestVitestConfig(headWorktreeDir, relPkg, req.vitestConfigPath),
-      ]);
-
       const isolation: SandboxIsolation = { ...DEFAULT_SANDBOX_ISOLATION, ...req.isolation };
       const prepared: PreparedRevisions = {
-        runId,
+        runId: layout.runId,
         repoRoot,
         baseSha: req.baseSha,
         headSha: req.headSha,
         packageRelativeDir: relPkg,
-        packageManager: pm,
-        vitestConfigPath: {
-          ...(baseConfig !== undefined ? { base: baseConfig } : {}),
-          ...(headConfig !== undefined ? { head: headConfig } : {}),
-        },
-        lockfileChanged,
+        packageManager: facts.packageManager,
+        vitestConfigPath: await resolveRevisionVitestConfigs(layout, relPkg, req.vitestConfigPath),
+        lockfileChanged: facts.lockfileChanged,
         installStrategy,
         isolation,
         backendState: state,
@@ -441,7 +307,7 @@ export class LocalWorktreeBackend implements SandboxBackend {
       return prepared;
     } catch (err) {
       // Ensure partial worktrees are cleaned up if prepare fails midway
-      await this.cleanupState(repoRoot, state, relPkg);
+      await removeRunDirectory(repoRoot, layout, relPkg);
       throw err;
     }
   }
@@ -456,7 +322,8 @@ export class LocalWorktreeBackend implements SandboxBackend {
       ? path.join(worktreeDir, req.prepared.packageRelativeDir)
       : worktreeDir;
 
-    const runStem = `${toSafeCandidateId(req.candidateId)}-r${req.runIndex}-${crypto.randomBytes(3).toString('hex')}`;
+    const { runStem, stableStem } = candidateRunStems(req.candidateId, req.runIndex);
+    const names = stagedFileNames(runStem);
     const ephemeralRoot = path.join(pkgDir, EPHEMERAL_TEST_DIR);
     const runTmpDir = path.join(state.tempRunDir, 'tmp', `${revision}-${runStem}`);
     await Promise.all([
@@ -464,64 +331,51 @@ export class LocalWorktreeBackend implements SandboxBackend {
       fs.mkdir(runTmpDir, { recursive: true }),
     ]);
 
-    const candidateTestAbsPath = path.join(ephemeralRoot, `${runStem}.test.ts`);
-    const networkGuardAbsPath = path.join(ephemeralRoot, `${runStem}.guard.mjs`);
-    const reporterAbsPath = path.join(ephemeralRoot, `${runStem}.reporter.mjs`);
-    const overlayConfigAbsPath = path.join(ephemeralRoot, `${runStem}.vitest.overlay.mts`);
+    const candidateTestAbsPath = path.join(ephemeralRoot, names.test);
     const reportOutAbsPath = path.join(state.tempRunDir, `report-${revision}-${runStem}.json`);
     const jsonReportOutAbsPath = path.join(state.tempRunDir, `vitest-${revision}-${runStem}.json`);
-
     const testTimeoutMs = req.testTimeoutMs ?? 10_000;
     const processTimeoutMs = req.processTimeoutMs ?? 30_000;
     const { isolation } = req.prepared;
+    const strictFs = isolation.fsWrite === 'ephemeral-only';
+    let stagedPaths: string[] = [];
 
     try {
       const configRel = req.prepared.vitestConfigPath[revision];
       const targetConfigAbsPath = configRel ? path.join(worktreeDir, configRel) : undefined;
-      const workerExecArgv =
-        isolation.fsWrite === 'ephemeral-only'
-          ? await buildPermissionExecArgv([ephemeralRoot, runTmpDir])
-          : [];
+      const workerExecArgv = strictFs
+        ? await buildPermissionExecArgv([ephemeralRoot, runTmpDir])
+        : [];
 
-      await Promise.all([
-        fs.writeFile(candidateTestAbsPath, req.candidateCode, 'utf8'),
-        fs.writeFile(
-          networkGuardAbsPath,
-          generateNetworkGuardSetupSource({ allowLoopback: isolation.network !== 'none' }),
-          'utf8',
-        ),
-        fs.writeFile(reporterAbsPath, generateStructuredReporterSource(), 'utf8'),
-        fs.writeFile(
-          overlayConfigAbsPath,
-          generateVitestOverlayConfigSource({
-            ...(targetConfigAbsPath !== undefined
-              ? { targetVitestConfigAbsPath: targetConfigAbsPath }
-              : {}),
-            candidateTestAbsPath,
-            networkGuardAbsPath,
-            reporterAbsPath,
-            reporterOutputAbsPath: reportOutAbsPath,
-            jsonReportOutputAbsPath: jsonReportOutAbsPath,
-            packageRootAbsPath: pkgDir,
-            worktreeRootAbsPath: worktreeDir,
-            callerRepoRootAbsPath: req.prepared.repoRoot,
-            testTimeoutMs,
-            workerExecArgv,
-          }),
-          'utf8',
-        ),
-      ]);
+      stagedPaths = await writeStagedFiles(ephemeralRoot, names, {
+        candidateCode: req.candidateCode,
+        allowLoopback: isolation.network !== 'none',
+        overlaySource: generateVitestOverlayConfigSource({
+          ...(targetConfigAbsPath !== undefined
+            ? { targetVitestConfigAbsPath: targetConfigAbsPath }
+            : {}),
+          candidateTestAbsPath,
+          networkGuardAbsPath: path.join(ephemeralRoot, names.guard),
+          reporterAbsPath: path.join(ephemeralRoot, names.reporter),
+          reporterOutputAbsPath: reportOutAbsPath,
+          jsonReportOutputAbsPath: jsonReportOutAbsPath,
+          packageRootAbsPath: pkgDir,
+          worktreeRootAbsPath: worktreeDir,
+          callerRepoRootAbsPath: req.prepared.repoRoot,
+          testTimeoutMs,
+          workerExecArgv,
+        }),
+      });
 
       // Run-specific paths and nonces are replaced with stable placeholders so receipts (and the
       // prompts built from them) are identical across runs, which keyed LLM replay relies on.
-      const stableStem = `${toSafeCandidateId(req.candidateId)}-r${req.runIndex}`;
       const baseClassification = {
         revision,
         sha,
         runIndex: req.runIndex,
         candidateCode: req.candidateCode,
-        candidateFileHint: `${EPHEMERAL_TEST_DIR}/${stableStem}.test.ts`,
-        strictFs: isolation.fsWrite === 'ephemeral-only',
+        candidateFileHint: candidateFileHint(stableStem),
+        sandboxErrorCodes: strictFs ? [NODE_ACCESS_DENIED_CODE] : [],
         pathRedactions: await withRealpathVariants([
           { path: worktreeDir, placeholder: '<worktree>' },
           { path: state.tempRunDir, placeholder: '<run>' },
@@ -530,7 +384,7 @@ export class LocalWorktreeBackend implements SandboxBackend {
         ]),
       };
 
-      const vitestEntrypoint = await resolveVitestEntrypoint(pkgDir, worktreeDir);
+      const vitestEntrypoint = await findVitestEntrypoint(pkgDir, worktreeDir);
       if (!vitestEntrypoint) {
         return classifyVitestExecution({
           ...baseClassification,
@@ -554,7 +408,7 @@ export class LocalWorktreeBackend implements SandboxBackend {
           vitestEntrypoint,
           'run',
           '--config',
-          overlayConfigAbsPath,
+          path.join(ephemeralRoot, names.overlay),
           toPosix(path.relative(pkgDir, candidateTestAbsPath)),
         ],
         {
@@ -566,16 +420,6 @@ export class LocalWorktreeBackend implements SandboxBackend {
       );
       if (spawnRes.aborted) throwIfAborted(req.signal);
 
-      const readJson = async (file: string): Promise<unknown> => {
-        try {
-          return JSON.parse(await fs.readFile(file, 'utf8')) as unknown;
-        } catch {
-          return undefined;
-        }
-      };
-      const structuredRaw = await readJson(reportOutAbsPath);
-      const jsonRaw = await readJson(jsonReportOutAbsPath);
-
       return classifyVitestExecution({
         ...baseClassification,
         exitCode: spawnRes.exitCode,
@@ -583,20 +427,13 @@ export class LocalWorktreeBackend implements SandboxBackend {
         durationMs: spawnRes.durationMs,
         stdout: spawnRes.stdout,
         stderr: spawnRes.stderr,
-        // Built-in JSON report is the fallback when the structured reporter produced nothing.
-        report: isVitestJsonReport(jsonRaw) ? jsonRaw : null,
-        structured: isStructuredVitestReport(structuredRaw) ? structuredRaw : null,
+        ...(await readVitestReports(reportOutAbsPath, jsonReportOutAbsPath)),
       });
     } finally {
       await Promise.all(
-        [
-          candidateTestAbsPath,
-          networkGuardAbsPath,
-          reporterAbsPath,
-          overlayConfigAbsPath,
-          reportOutAbsPath,
-          jsonReportOutAbsPath,
-        ].map((p) => fs.rm(p, { force: true }).catch(() => undefined)),
+        [...stagedPaths, reportOutAbsPath, jsonReportOutAbsPath].map((p) =>
+          fs.rm(p, { force: true }).catch(() => undefined),
+        ),
       );
       await fs.rm(runTmpDir, { recursive: true, force: true }).catch(() => undefined);
     }
@@ -630,75 +467,14 @@ export class LocalWorktreeBackend implements SandboxBackend {
   }
 
   async cleanup(prepared: PreparedRevisions): Promise<void> {
-    await this.cleanupState(prepared.repoRoot, localState(prepared), prepared.packageRelativeDir);
-  }
-
-  private async cleanupState(
-    repoRoot: string,
-    state: LocalWorktreeState,
-    packageRelativeDir: string,
-  ): Promise<void> {
-    const relPkg = trimSlashes(packageRelativeDir);
-
-    // Explicitly unlink junctioned/symlinked node_modules BEFORE removing worktrees so
-    // caller node_modules is never touched.
-    for (const wt of [state.baseWorktreeDir, state.headWorktreeDir]) {
-      await unlinkIfSymlink(path.join(wt, 'node_modules'));
-      if (relPkg) {
-        await unlinkIfSymlink(path.join(wt, relPkg, 'node_modules'));
-      }
-      if (await pathExists(wt)) {
-        await runGit(repoRoot, ['worktree', 'remove', '--force', wt]).catch(() => undefined);
-      }
-    }
-
-    await runGit(repoRoot, ['worktree', 'prune']).catch(() => undefined);
-    await fs.rm(state.tempRunDir, { recursive: true, force: true }).catch(() => undefined);
-    ACTIVE_RUN_DIRS.delete(path.resolve(state.tempRunDir));
+    await removeRunDirectory(prepared.repoRoot, localState(prepared), prepared.packageRelativeDir);
   }
 
   /**
    * Removes run directories (and their git worktree registrations) left behind by crashed or
-   * interrupted processes. Only directories carrying a valid jittest `owner.json` are ever
-   * touched, and only when the run is older than a safety margin and is not live: its owning
-   * process is gone, or (on PID reuse by this process) it is not one of this process's runs.
+   * interrupted processes. See `sweepStaleRunDirectories` for the safety rules.
    */
   static async sweepStaleRuns(tempBase: string, now = Date.now()): Promise<string[]> {
-    let entries: string[];
-    try {
-      entries = await fs.readdir(tempBase);
-    } catch {
-      return [];
-    }
-    const removed: string[] = [];
-    for (const entry of entries) {
-      if (!entry.startsWith('run-')) continue;
-      const runDir = path.join(tempBase, entry);
-      const owner = await readOwnerRecord(runDir);
-      if (!owner) continue; // Not created by jittest-ts (or unreadable): never delete.
-      if (now - owner.createdAt < STALE_RUN_MIN_AGE_MS) continue;
-      const live =
-        owner.pid === process.pid
-          ? ACTIVE_RUN_DIRS.has(path.resolve(runDir))
-          : isProcessAlive(owner.pid);
-      if (live) continue;
-
-      const repoExists = await pathExists(owner.repoRoot);
-      for (const side of ['base', 'head']) {
-        const wt = path.join(runDir, side);
-        await unlinkIfSymlink(path.join(wt, 'node_modules'));
-        if (repoExists) {
-          await runGit(owner.repoRoot, ['worktree', 'remove', '--force', wt]).catch(
-            () => undefined,
-          );
-        }
-      }
-      if (repoExists) {
-        await runGit(owner.repoRoot, ['worktree', 'prune']).catch(() => undefined);
-      }
-      await fs.rm(runDir, { recursive: true, force: true }).catch(() => undefined);
-      removed.push(runDir);
-    }
-    return removed;
+    return sweepStaleRunDirectories(tempBase, now);
   }
 }

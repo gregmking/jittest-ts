@@ -62,13 +62,23 @@ function extractErrorNameAndMessage(raw: string): { name: string; message: strin
 }
 
 /**
- * Sandbox-violation markers in raw text. `ERR_ACCESS_DENIED` only counts while strict filesystem
- * isolation is active; otherwise it is ordinary SUT behavior (e.g. an auth library error code).
+ * Error codes that mean "the sandbox refused this", supplied by the backend that ran the
+ * candidate: `ERR_ACCESS_DENIED` under local strict-fs, `EROFS` for Docker's read-only workspace,
+ * `ENETUNREACH`/`EAI_AGAIN` under Docker `--network=none`. They only count for the backend that
+ * enforces them; elsewhere they are ordinary SUT behavior (e.g. an auth library's error code).
  */
-function isSandboxViolationText(text: string, strictFs: boolean): boolean {
-  return (
-    text.includes(SANDBOX_NET_BLOCKED_CODE) || (strictFs && text.includes(NODE_ACCESS_DENIED_CODE))
+type SandboxCodes = readonly string[];
+
+function matchedSandboxCode(text: string, codes: SandboxCodes): string | undefined {
+  if (text.includes(SANDBOX_NET_BLOCKED_CODE)) return SANDBOX_NET_BLOCKED_CODE;
+  // Codes are upper-case identifiers (`EROFS`, `ERR_ACCESS_DENIED`): match whole words only.
+  return codes.find((code) =>
+    new RegExp(String.raw`(^|[^A-Z0-9_])${code}([^A-Z0-9_]|$)`).test(text),
   );
+}
+
+function isSandboxViolationText(text: string, codes: SandboxCodes): boolean {
+  return matchedSandboxCode(text, codes) !== undefined;
 }
 
 /**
@@ -118,8 +128,11 @@ function finalizeError(
 export function classifyStructuredError(
   err: StructuredTestError,
   candidateFileHint?: string,
-  strictFs = false,
+  /** Backend sandbox error codes, or `true` as shorthand for local strict-fs (`ERR_ACCESS_DENIED`). */
+  sandbox: SandboxCodes | boolean = [],
 ): ClassifiedError {
+  const sandboxCodes: SandboxCodes =
+    typeof sandbox === 'boolean' ? (sandbox ? [NODE_ACCESS_DENIED_CODE] : []) : sandbox;
   const message = err.message ?? '';
   const stack = err.stack ?? (message ? `${err.name ?? 'Error'}: ${message}` : '');
   const name = err.name ?? extractErrorNameAndMessage(stack).name;
@@ -130,9 +143,9 @@ export function classifyStructuredError(
 
   if (
     err.code === SANDBOX_NET_BLOCKED_CODE ||
-    (strictFs && err.code === NODE_ACCESS_DENIED_CODE) ||
+    (err.code !== undefined && sandboxCodes.includes(err.code)) ||
     name === 'SandboxNetworkBlockedError' ||
-    isSandboxViolationText(message, strictFs)
+    isSandboxViolationText(message, sandboxCodes)
   ) {
     return finalizeError(name, message, 'SANDBOX_VIOLATION', extras, stack);
   }
@@ -151,10 +164,10 @@ export function classifyStructuredError(
 function classifyFailureMessage(
   rawMessage: string,
   candidateFileHint: string | undefined,
-  strictFs: boolean,
+  sandboxCodes: SandboxCodes,
 ): ClassifiedError {
   const { name, message } = extractErrorNameAndMessage(rawMessage);
-  if (isSandboxViolationText(rawMessage, strictFs) || name === 'SandboxNetworkBlockedError') {
+  if (isSandboxViolationText(rawMessage, sandboxCodes) || name === 'SandboxNetworkBlockedError') {
     return finalizeError(name, message, 'SANDBOX_VIOLATION', {}, rawMessage);
   }
   const topUserFrame = findTopUserFrame(rawMessage, candidateFileHint);
@@ -166,8 +179,8 @@ function classifyFailureMessage(
   return finalizeError(name, message, classification, frameExtra, rawMessage);
 }
 
-function suiteLevelError(text: string, strictFs: boolean): ClassifiedError {
-  const sandbox = isSandboxViolationText(text, strictFs);
+function suiteLevelError(text: string, sandboxCodes: SandboxCodes): ClassifiedError {
+  const sandbox = isSandboxViolationText(text, sandboxCodes);
   return finalizeError(
     sandbox ? 'SandboxNetworkBlockedError' : 'CollectionOrSetupError',
     text,
@@ -195,7 +208,12 @@ export interface ClassifyVitestExecutionInput {
   candidateFileHint?: string;
   /** Run-specific absolute paths to replace with stable placeholders before classification. */
   pathRedactions?: readonly PathRedaction[];
-  /** True when strict filesystem isolation was active (enables `ERR_ACCESS_DENIED` detection). */
+  /**
+   * Error codes the executing backend enforces as sandbox refusals (see `SandboxCodes`); a
+   * matching error is classified `SANDBOX_VIOLATION`, never as a SUT crash or assertion.
+   */
+  sandboxErrorCodes?: readonly string[];
+  /** Shorthand for including `ERR_ACCESS_DENIED` (local strict-fs) in `sandboxErrorCodes`. */
   strictFs?: boolean;
 }
 
@@ -278,11 +296,11 @@ interface CollectedFailures {
 function collectFromStructured(
   structured: StructuredVitestReport,
   hint: string | undefined,
-  strictFs: boolean,
+  sandboxCodes: SandboxCodes,
 ): CollectedFailures {
   const errors: ClassifiedError[] = [];
   for (const e of structured.suiteErrors) {
-    const classified = classifyStructuredError(e, hint, strictFs);
+    const classified = classifyStructuredError(e, hint, sandboxCodes);
     errors.push(
       classified.classification === 'SANDBOX_VIOLATION'
         ? classified
@@ -290,7 +308,7 @@ function collectFromStructured(
     );
   }
   for (const e of structured.unhandledErrors) {
-    errors.push(classifyStructuredError(e, hint, strictFs));
+    errors.push(classifyStructuredError(e, hint, sandboxCodes));
   }
   for (const t of structured.tests) {
     if (t.state !== 'fail') continue;
@@ -306,7 +324,7 @@ function collectFromStructured(
       );
       continue;
     }
-    for (const e of t.errors) errors.push(classifyStructuredError(e, hint, strictFs));
+    for (const e of t.errors) errors.push(classifyStructuredError(e, hint, sandboxCodes));
   }
   return {
     numTotalTests: structured.tests.length,
@@ -323,7 +341,7 @@ function collectFromStructured(
 function collectFromJson(
   report: VitestJsonReport,
   hint: string | undefined,
-  strictFs: boolean,
+  sandboxCodes: SandboxCodes,
 ): CollectedFailures {
   const errors: ClassifiedError[] = [];
   let hasSuiteLevelError = false;
@@ -337,7 +355,7 @@ function collectFromJson(
       errors.push(
         suiteLevelError(
           suiteResult.message ?? 'Suite failed during collection or lifecycle hook.',
-          strictFs,
+          sandboxCodes,
         ),
       );
       continue;
@@ -357,7 +375,7 @@ function collectFromJson(
         );
         continue;
       }
-      for (const m of messages) errors.push(classifyFailureMessage(m, hint, strictFs));
+      for (const m of messages) errors.push(classifyFailureMessage(m, hint, sandboxCodes));
     }
   }
 
@@ -379,7 +397,10 @@ export function classifyVitestExecution(
   rawInput: ClassifyVitestExecutionInput,
 ): RevisionExecutionReceipt {
   const input = redactExecutionInput(rawInput);
-  const strictFs = input.strictFs ?? false;
+  const sandboxCodes: SandboxCodes = [
+    ...(input.sandboxErrorCodes ?? []),
+    ...(input.strictFs ? [NODE_ACCESS_DENIED_CODE] : []),
+  ];
   const stdoutExcerpt = truncate(input.stdout, LIMITS.processOutputExcerpt);
   const stderrExcerpt = truncate(input.stderr, LIMITS.processOutputExcerpt);
 
@@ -404,9 +425,9 @@ export function classifyVitestExecution(
     });
 
   const collected: CollectedFailures | null = input.structured
-    ? collectFromStructured(input.structured, input.candidateFileHint, strictFs)
+    ? collectFromStructured(input.structured, input.candidateFileHint, sandboxCodes)
     : input.report
-      ? collectFromJson(input.report, input.candidateFileHint, strictFs)
+      ? collectFromJson(input.report, input.candidateFileHint, sandboxCodes)
       : null;
   const counts = {
     numTotalTests: collected?.numTotalTests ?? 0,
@@ -416,12 +437,15 @@ export function classifyVitestExecution(
 
   // 1. Hard timeout or a sandbox guard trigger (network or filesystem) always yields SANDBOX_VIOLATION.
   const combinedLogs = `${input.stdout}\n${input.stderr}`;
-  if (input.timedOut || isSandboxViolationText(combinedLogs, strictFs)) {
+  const logCode = matchedSandboxCode(combinedLogs, sandboxCodes);
+  if (input.timedOut || logCode !== undefined) {
     const reason = input.timedOut
       ? 'Candidate process exceeded hard timeout and was terminated.'
-      : strictFs && combinedLogs.includes(NODE_ACCESS_DENIED_CODE)
-        ? 'Candidate attempted filesystem or process access denied by the sandbox permission model.'
-        : 'Candidate attempted blocked outbound network access.';
+      : logCode === SANDBOX_NET_BLOCKED_CODE
+        ? 'Candidate attempted blocked outbound network access.'
+        : logCode === NODE_ACCESS_DENIED_CODE
+          ? 'Candidate attempted filesystem or process access denied by the sandbox permission model.'
+          : `Execution hit a sandbox restriction (${logCode}); the failure is caused by isolation, not by the change under test.`;
     return build(
       'SANDBOX_VIOLATION',
       [
@@ -444,7 +468,7 @@ export function classifyVitestExecution(
       stderrExcerpt ||
       stdoutExcerpt ||
       'Vitest did not collect or execute any tests.';
-    return build('COLLECTION_OR_SETUP_ERROR', [suiteLevelError(suiteMsg, strictFs)], {
+    return build('COLLECTION_OR_SETUP_ERROR', [suiteLevelError(suiteMsg, sandboxCodes)], {
       numTotalTests: 0,
       numPassedTests: 0,
       numFailedTests: 0,
