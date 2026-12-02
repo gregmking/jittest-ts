@@ -5,52 +5,67 @@ branding:
   icon: 'shield'
   color: 'blue'
 
+# Tunable inputs default to '' and are only forwarded when set, so the precedence is:
+# explicit input > jittest.config.json committed at the PR base > built-in CLI default (B24).
 inputs:
   generator-model:
-    description: 'Generator model spec "<provider>:<model>" (e.g. openai:gpt-5, anthropic:claude-sonnet-4-5, openrouter:deepseek/deepseek-v4.1-flash-1017).'
-    required: true
+    description: 'Generator model spec "<provider>:<model>" (e.g. openai:gpt-5). Optional when jittest.config.json sets generatorModel.'
+    required: false
+    default: ''
   judges:
-    description: 'Optional comma- or newline-separated list of judge model specs "<provider>:<model>" (or "none"). Defaults to generator-model.'
+    description: 'Optional comma- or newline-separated judge specs "<provider>:<model>" (or "none"). Default: config, else the generator.'
     required: false
     default: ''
   sandbox:
-    description: 'Sandbox backend: "docker" (recommended on Linux for untrusted PRs) or "local".'
+    description: 'Sandbox backend: "docker" or "local". Default: config, else docker on Linux runners and local elsewhere.'
     required: false
-    default: 'docker'
+    default: ''
   docker-image:
-    description: 'Container image for --sandbox docker.'
+    description: 'Container image for the docker sandbox (default: config, else node:22-bookworm-slim). Pin a digest for reproducible receipts.'
     required: false
-    default: 'node:22-bookworm-slim'
+    default: ''
   max-candidates:
-    description: 'Maximum candidate tests generated per PR.'
+    description: 'Maximum candidate tests generated per PR (default: config, else 6).'
     required: false
-    default: '4'
+    default: ''
   confirm:
-    description: 'Additional confirmation runs per revision after initial catch.'
+    description: 'Additional confirmation runs per revision after an initial catch (default: config, else 2).'
     required: false
-    default: '2'
+    default: ''
   strategy:
-    description: 'Generation strategy: dodgy-diff | intent-aware | both.'
+    description: 'Generation strategy: dodgy-diff | intent-aware | both (default: config, else both).'
     required: false
-    default: 'both'
+    default: ''
+  allow-install-scripts:
+    description: 'Allow package-manager install scripts inside the Docker install container. Only for trusted repositories.'
+    required: false
+    default: 'false'
   fail-on-catch:
     description: 'Fail the workflow step (exit code 2) when any likely regression is surfaced.'
     required: false
     default: 'false'
   post-comment:
-    description: 'Post or update a pull-request comment using GITHUB_TOKEN (must be provided via env).'
+    description: 'Post or update a pull-request comment using GITHUB_TOKEN (provide it via env). Failures only warn unless require-comment is true.'
     required: false
     default: 'true'
   comment-mode:
     description: 'PR comment mode: sticky | new | none.'
     required: false
     default: 'sticky'
+  require-comment:
+    description: 'Fail the step when the PR comment cannot be posted (default: warn and continue).'
+    required: false
+    default: 'false'
   config:
-    description: 'Optional explicit path to jittest.config.json (default: read from --base commit).'
+    description: 'Optional explicit path to jittest.config.json (default: read from the --base commit).'
     required: false
     default: ''
   replay:
     description: 'Optional path to a JSONL LLM recording for deterministic offline replay.'
+    required: false
+    default: ''
+  event-path:
+    description: 'Optional pull_request event JSON (default: GITHUB_EVENT_PATH). Use with workflow_run to verify a PR from a downloaded event artifact.'
     required: false
     default: ''
   base:
@@ -90,21 +105,33 @@ outputs:
 runs:
   using: 'composite'
   steps:
-    - name: Ensure jittest-ts CLI is built
+    - name: Locate or build the jittest-ts CLI
+      id: cli
       shell: bash
       env:
         ACTION_PATH: ${{ github.action_path }}
       run: |
         set -euo pipefail
+        # Release tags ship a self-contained bundle (scripts/bundle-action.mjs): Node.js only.
+        if [ -f "$ACTION_PATH/dist/action/jittest.mjs" ]; then
+          echo "entry=$ACTION_PATH/dist/action/jittest.mjs" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        # Source checkouts (branches, SHAs) are built once; corepack provides the pinned pnpm.
         if [ ! -f "$ACTION_PATH/packages/cli/dist/bin.js" ]; then
+          if ! command -v pnpm >/dev/null 2>&1; then
+            corepack enable --install-directory "$RUNNER_TEMP/jittest-bin"
+            export PATH="$RUNNER_TEMP/jittest-bin:$PATH"
+          fi
           (cd "$ACTION_PATH" && pnpm install --frozen-lockfile --ignore-scripts && pnpm build)
         fi
+        echo "entry=$ACTION_PATH/packages/cli/dist/bin.js" >> "$GITHUB_OUTPUT"
 
     - name: Run jittest-ts verification
       id: run
       shell: bash
       env:
-        ACTION_PATH: ${{ github.action_path }}
+        CLI_ENTRY: ${{ steps.cli.outputs.entry }}
         INPUT_GENERATOR_MODEL: ${{ inputs.generator-model }}
         INPUT_JUDGES: ${{ inputs.judges }}
         INPUT_SANDBOX: ${{ inputs.sandbox }}
@@ -112,11 +139,14 @@ runs:
         INPUT_MAX_CANDIDATES: ${{ inputs.max-candidates }}
         INPUT_CONFIRM: ${{ inputs.confirm }}
         INPUT_STRATEGY: ${{ inputs.strategy }}
+        INPUT_ALLOW_INSTALL_SCRIPTS: ${{ inputs.allow-install-scripts }}
         INPUT_FAIL_ON_CATCH: ${{ inputs.fail-on-catch }}
         INPUT_POST_COMMENT: ${{ inputs.post-comment }}
         INPUT_COMMENT_MODE: ${{ inputs.comment-mode }}
+        INPUT_REQUIRE_COMMENT: ${{ inputs.require-comment }}
         INPUT_CONFIG: ${{ inputs.config }}
         INPUT_REPLAY: ${{ inputs.replay }}
+        INPUT_EVENT_PATH: ${{ inputs.event-path }}
         INPUT_BASE: ${{ inputs.base }}
         INPUT_HEAD: ${{ inputs.head }}
         INPUT_WORKING_DIRECTORY: ${{ inputs.working-directory }}
@@ -130,21 +160,34 @@ runs:
         ARGS=(
           run
           --repo "$INPUT_WORKING_DIRECTORY"
-          --generator-model "$INPUT_GENERATOR_MODEL"
-          --sandbox "$INPUT_SANDBOX"
-          --docker-image "$INPUT_DOCKER_IMAGE"
-          --max-candidates "$INPUT_MAX_CANDIDATES"
-          --confirm "$INPUT_CONFIRM"
-          --strategy "$INPUT_STRATEGY"
           --out "$REPORT_JSON"
           --html-out "$REPORT_HTML"
           --format markdown
         )
+        # Forward a tunable only when it was set, so jittest.config.json (from base) wins.
+        add_opt() { if [ -n "$2" ]; then ARGS+=("$1" "$2"); fi; }
+        add_opt --generator-model "$INPUT_GENERATOR_MODEL"
+        add_opt --docker-image "$INPUT_DOCKER_IMAGE"
+        add_opt --max-candidates "$INPUT_MAX_CANDIDATES"
+        add_opt --confirm "$INPUT_CONFIRM"
+        add_opt --strategy "$INPUT_STRATEGY"
+        add_opt --config "$INPUT_CONFIG"
+        add_opt --replay "$INPUT_REPLAY"
 
+        if [ -n "$INPUT_SANDBOX" ]; then
+          ARGS+=(--sandbox "$INPUT_SANDBOX")
+        elif [ "$RUNNER_OS" = "Linux" ]; then
+          # Docker unless the base config chooses; hosted macOS/Windows runners have no Linux
+          # Docker daemon, so they fall back to the config or local (R17).
+          ARGS+=(--sandbox-default docker)
+        fi
+
+        EVENT_FILE="${INPUT_EVENT_PATH:-${GITHUB_EVENT_PATH:-}}"
+        if [ -n "$EVENT_FILE" ] && [ -f "$EVENT_FILE" ] && grep -q '"pull_request"' "$EVENT_FILE"; then
+          ARGS+=(--github-event "$EVENT_FILE")
+        fi
         if [ -n "$INPUT_BASE" ] && [ -n "$INPUT_HEAD" ]; then
           ARGS+=(--base "$INPUT_BASE" --head "$INPUT_HEAD")
-        elif [ -n "${GITHUB_EVENT_PATH:-}" ] && [ -f "${GITHUB_EVENT_PATH:-}" ]; then
-          ARGS+=(--github-event "$GITHUB_EVENT_PATH")
         fi
 
         if [ -n "$INPUT_JUDGES" ]; then
@@ -156,21 +199,21 @@ runs:
           done < <(printf '%s\n' "$INPUT_JUDGES" | tr ',' '\n')
         fi
 
-        if [ -n "$INPUT_CONFIG" ]; then
-          ARGS+=(--config "$INPUT_CONFIG")
-        fi
-        if [ -n "$INPUT_REPLAY" ]; then
-          ARGS+=(--replay "$INPUT_REPLAY")
+        if [ "$INPUT_ALLOW_INSTALL_SCRIPTS" = "true" ]; then
+          ARGS+=(--allow-install-scripts)
         fi
         if [ "$INPUT_FAIL_ON_CATCH" = "true" ]; then
           ARGS+=(--fail-on-catch)
         fi
         if [ "$INPUT_POST_COMMENT" = "true" ] && [ "$INPUT_COMMENT_MODE" != "none" ]; then
           ARGS+=(--post-comment --comment-mode "$INPUT_COMMENT_MODE")
+          if [ "$INPUT_REQUIRE_COMMENT" = "true" ]; then
+            ARGS+=(--require-comment)
+          fi
         fi
 
         set +e
-        node "$ACTION_PATH/packages/cli/dist/bin.js" "${ARGS[@]}"
+        node "$CLI_ENTRY" "${ARGS[@]}"
         EXIT_CODE=$?
         set -e
 

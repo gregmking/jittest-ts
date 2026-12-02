@@ -66,25 +66,33 @@ jobs:
           JITTEST_REQUIRE_DOCKER: ${{ runner.os == 'Linux' && '1' || '0' }}
 
   action-smoke:
-    name: action smoke (offline replay)
+    name: action smoke (${{ matrix.variant }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # source: clean checkout, the action builds itself (no pre-build, pnpm via corepack).
+        # bundle: the release bundle (dist/action) that tagged releases ship.
+        variant: [source, bundle]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - name: Setup Node.js 22
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
-          cache: 'pnpm'
 
-      - name: Install & Build
-        run: pnpm install --frozen-lockfile && pnpm build
+      - name: Build the release bundle
+        if: matrix.variant == 'bundle'
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm bundle:action
+          # The action must resolve the bundle, not a source build.
+          rm -rf packages/cli/dist
 
-      - name: Prepare minimal fixture repo with no source changes
+      - name: Prepare minimal fixture repo, PR event, and stub GitHub API
         id: fixture
         shell: bash
         run: |
@@ -94,28 +102,45 @@ jobs:
           git -C "$DIR" config user.name "CI"
           git -C "$DIR" config user.email "ci@example.com"
           echo "hello" > "$DIR/README.md"
+          printf '{ "maxCandidates": 1, "generatorModel": "openai:gpt-5" }\n' > "$DIR/jittest.config.json"
           git -C "$DIR" add -A && git -C "$DIR" commit -m "base"
           BASE="$(git -C "$DIR" rev-parse HEAD)"
           echo "world" >> "$DIR/README.md"
           git -C "$DIR" add -A && git -C "$DIR" commit -m "head"
           HEAD="$(git -C "$DIR" rev-parse HEAD)"
           : > "$DIR/empty.jsonl"
+          printf '{"number":7,"repository":{"full_name":"org/repo"},"pull_request":{"number":7,"title":"t","base":{"sha":"%s"},"head":{"sha":"%s"}}}\n' "$BASE" "$HEAD" > "$DIR/event.json"
+          node .github/scripts/stub-github-api.mjs 8787 "$DIR/stub-log.jsonl" &
           printf 'dir=%s\nbase=%s\nhead=%s\n' "$DIR" "$BASE" "$HEAD" >> "$GITHUB_OUTPUT"
 
-      - name: Exercise root composite action.yml offline
+      - name: Exercise root composite action.yml offline (first run creates the comment)
         id: action
         uses: ./
+        env:
+          GITHUB_TOKEN: dummy-token
+          JITTEST_GITHUB_API_URL: http://127.0.0.1:8787
         with:
-          generator-model: openai:gpt-5
           sandbox: local
           replay: ${{ steps.fixture.outputs.dir }}/empty.jsonl
           working-directory: ${{ steps.fixture.outputs.dir }}
-          base: ${{ steps.fixture.outputs.base }}
-          head: ${{ steps.fixture.outputs.head }}
-          post-comment: 'false'
+          event-path: ${{ steps.fixture.outputs.dir }}/event.json
+          require-comment: 'true'
           output-dir: ${{ steps.fixture.outputs.dir }}/out
 
-      - name: Verify action outputs and HTML artifact
+      - name: Second run updates the sticky comment in place
+        uses: ./
+        env:
+          GITHUB_TOKEN: dummy-token
+          JITTEST_GITHUB_API_URL: http://127.0.0.1:8787
+        with:
+          sandbox: local
+          replay: ${{ steps.fixture.outputs.dir }}/empty.jsonl
+          working-directory: ${{ steps.fixture.outputs.dir }}
+          event-path: ${{ steps.fixture.outputs.dir }}/event.json
+          require-comment: 'true'
+          output-dir: ${{ steps.fixture.outputs.dir }}/out2
+
+      - name: Verify outputs, base-config precedence, HTML artifact, and comment upsert
         shell: bash
         run: |
           set -euo pipefail
@@ -124,3 +149,8 @@ jobs:
           test -f "${{ steps.action.outputs.report-json-path }}"
           test -f "${{ steps.action.outputs.report-html-path }}"
           grep -q "<!doctype html>" "${{ steps.action.outputs.report-html-path }}"
+          # jittest.config.json committed at base must win over action defaults (B24).
+          node -e "const r=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')); if (r.provenance.config.maxCandidates !== 1) { console.error(r.provenance.config); process.exit(1); }" "${{ steps.action.outputs.report-json-path }}"
+          LOG="${{ steps.fixture.outputs.dir }}/stub-log.jsonl"
+          test "$(grep -c '"method":"POST"' "$LOG")" = "1"
+          test "$(grep -c '"method":"PATCH"' "$LOG")" = "1"

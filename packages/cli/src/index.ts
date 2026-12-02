@@ -41,8 +41,12 @@ const DEFAULT_IO: CliIo = {
   stderr: (s) => process.stderr.write(s),
 };
 
-/** Version of the CLI package (read from its package.json next to `src/` or `dist/`). */
+/** Injected by `scripts/bundle-action.mjs` when the CLI is bundled for the GitHub Action. */
+declare const __JITTEST_VERSION__: string | undefined;
+
+/** Version of the CLI package (bundle-injected, else read from its package.json). */
 export function cliVersion(): string {
+  if (typeof __JITTEST_VERSION__ === 'string') return __JITTEST_VERSION__;
   try {
     const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
       version?: unknown;

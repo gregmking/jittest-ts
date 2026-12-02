@@ -25,6 +25,8 @@ export const JittestConfigSchema = z
     maxSurfaced: nonNegInt.optional(),
     surfaceThreshold: unit.optional(),
     borderlineThreshold: unit.optional(),
+    disagreementPenalty: unit.optional(),
+    disagreementThreshold: unit.optional(),
     rubfakeWeight: unit.optional(),
     allowRubFakeOnlySurfacing: z.boolean().optional(),
     confirm: nonNegInt.optional(),
@@ -43,6 +45,10 @@ export const JittestConfigSchema = z
     dockerMemory: z.string().min(1).optional(),
     dockerCpus: z.string().min(1).optional(),
     dockerPidsLimit: posInt.optional(),
+    dockerPullPolicy: z.enum(['missing', 'never', 'always']).optional(),
+    dockerCacheVolume: z.string().min(1).optional(),
+    dockerReuseHostModules: z.boolean().optional(),
+    dockerInstallTimeoutMs: z.number().int().min(10_000).optional(),
     rubfake: z
       .object({
         weights: z.record(RubFakeRuleIdSchema, z.number()).optional(),

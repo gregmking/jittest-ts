@@ -362,7 +362,20 @@ function makeMinimalReport(): PrVerificationReport {
 describe('Phase 5: GitHub comments, report re-rendering, and local receipt viewer', () => {
   it('upserts sticky PR comments (creates when absent, patches in place when marker exists)', async () => {
     const calls: { url: string; method: string; body?: string }[] = [];
-    const comments: { id: number; body: string; html_url: string }[] = [];
+    const comments: {
+      id: number;
+      body: string;
+      html_url: string;
+      user: { login: string; type: string };
+    }[] = [
+      // A contributor pasting the marker must never be mistaken for the bot's comment (B25).
+      {
+        id: 5,
+        body: `${STICKY_COMMENT_MARKER} spoof`,
+        html_url: 'https://github.com/o/r/pull/7#issuecomment-5',
+        user: { login: 'mallory', type: 'User' },
+      },
+    ];
 
     const mockFetch: typeof fetch = async (input, init) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
@@ -370,8 +383,19 @@ describe('Phase 5: GitHub comments, report re-rendering, and local receipt viewe
       const bodyStr = typeof init?.body === 'string' ? init.body : undefined;
       calls.push({ url, method, ...(bodyStr !== undefined ? { body: bodyStr } : {}) });
 
+      if (method === 'GET' && url.endsWith('/user')) {
+        return new Response('Resource not accessible by integration', { status: 403 });
+      }
       if (method === 'GET') {
-        return new Response(JSON.stringify(comments), { status: 200 });
+        // Two pages: the bot's comment (once created) lives on page 2.
+        const page2 = url.includes('page=2');
+        const pageItems = page2 ? comments.slice(1) : comments.slice(0, 1);
+        const headers = page2
+          ? {}
+          : {
+              link: '<https://api.github.com/repos/org/repo/issues/7/comments?per_page=100&page=2>; rel="next"',
+            };
+        return new Response(JSON.stringify(pageItems), { status: 200, headers });
       }
       if (method === 'POST') {
         const parsed = JSON.parse(bodyStr ?? '{}') as { body: string };
@@ -379,14 +403,16 @@ describe('Phase 5: GitHub comments, report re-rendering, and local receipt viewe
           id: 101,
           body: parsed.body,
           html_url: 'https://github.com/o/r/pull/7#issuecomment-101',
+          user: { login: 'github-actions[bot]', type: 'Bot' },
         };
         comments.push(created);
         return new Response(JSON.stringify(created), { status: 201 });
       }
       if (method === 'PATCH') {
         const parsed = JSON.parse(bodyStr ?? '{}') as { body: string };
-        comments[0]!.body = parsed.body;
-        return new Response(JSON.stringify(comments[0]), { status: 200 });
+        const target = comments.find((c) => url.endsWith(`/comments/${c.id}`))!;
+        target.body = parsed.body;
+        return new Response(JSON.stringify(target), { status: 200 });
       }
       return new Response('err', { status: 500 });
     };
@@ -401,7 +427,7 @@ describe('Phase 5: GitHub comments, report re-rendering, and local receipt viewe
     });
     expect(first.action).toBe('created');
     expect(first.commentId).toBe(101);
-    expect(comments[0]?.body).toContain(STICKY_COMMENT_MARKER);
+    expect(comments[1]?.body).toContain(STICKY_COMMENT_MARKER);
 
     const second = await upsertGitHubPrComment({
       repository: 'org/repo',
@@ -413,8 +439,10 @@ describe('Phase 5: GitHub comments, report re-rendering, and local receipt viewe
     });
     expect(second.action).toBe('updated');
     expect(second.commentId).toBe(101);
-    expect(comments).toHaveLength(1);
-    expect(comments[0]?.body).toContain('## updated run');
+    expect(comments).toHaveLength(2);
+    expect(comments[1]?.body).toContain('## updated run');
+    expect(comments[0]?.body).toBe(`${STICKY_COMMENT_MARKER} spoof`);
+    expect(calls.some((c) => c.method === 'GET' && c.url.includes('page=2'))).toBe(true);
 
     const skipped = await upsertGitHubPrComment({
       repository: 'org/repo',

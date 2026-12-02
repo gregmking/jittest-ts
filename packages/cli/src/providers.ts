@@ -11,6 +11,36 @@ export interface ResolvedModelSpec {
   provider: string;
   model: string;
   client: LlmClient;
+  /**
+   * Provider request settings that change model behavior (e.g. OpenRouter `reasoning`), echoed
+   * into report provenance so runs under different settings are never silently mixed (V4).
+   */
+  requestSettings?: Record<string, unknown>;
+}
+
+const OPENROUTER_REASONING_EFFORTS = new Set(['minimal', 'low', 'medium', 'high']);
+
+/**
+ * Resolves OpenRouter's `reasoning` request object from `OPENROUTER_REASONING_EFFORT`
+ * (`minimal|low|medium|high|none|off`) or `OPENROUTER_REASONING_MAX_TOKENS`; defaults to
+ * `{ effort: 'low' }`. Unknown effort values are rejected rather than silently forwarded.
+ */
+export function resolveOpenRouterReasoning(env: NodeJS.ProcessEnv): Record<string, unknown> {
+  const effort = env.OPENROUTER_REASONING_EFFORT?.trim().toLowerCase();
+  if (effort === 'none' || effort === 'off') return { enabled: false };
+  if (effort) {
+    if (!OPENROUTER_REASONING_EFFORTS.has(effort)) {
+      throw new Error(
+        `Invalid OPENROUTER_REASONING_EFFORT "${effort}". Expected minimal, low, medium, high, none, or off.`,
+      );
+    }
+    return { effort };
+  }
+  const maxTokensRaw = env.OPENROUTER_REASONING_MAX_TOKENS?.trim();
+  const parsedMaxTokens = maxTokensRaw ? Number.parseInt(maxTokensRaw, 10) : Number.NaN;
+  return Number.isFinite(parsedMaxTokens) && parsedMaxTokens > 0
+    ? { max_tokens: parsedMaxTokens }
+    : { effort: 'low' };
 }
 
 export interface ClientFactoryOptions {
@@ -29,6 +59,8 @@ interface ProviderDefinition {
     env: NodeJS.ProcessEnv;
     common: ClientFactoryOptions;
   }): LlmClient;
+  /** Behavior-changing request settings derived from the environment (for provenance). */
+  requestSettings?(env: NodeJS.ProcessEnv): Record<string, unknown>;
 }
 
 const common = (o: ClientFactoryOptions) => ({
@@ -53,18 +85,9 @@ export const PROVIDERS: Readonly<Record<string, ProviderDefinition>> = {
   openrouter: {
     apiKeyEnv: ['OPENROUTER_API_KEY'],
     baseUrlEnv: 'OPENROUTER_BASE_URL',
+    requestSettings: (env) => ({ reasoning: resolveOpenRouterReasoning(env) }),
     create: ({ apiKey, model, baseUrl, env, common: c }) => {
-      const effort = env.OPENROUTER_REASONING_EFFORT?.trim().toLowerCase();
-      const maxTokensRaw = env.OPENROUTER_REASONING_MAX_TOKENS?.trim();
-      const parsedMaxTokens = maxTokensRaw ? Number.parseInt(maxTokensRaw, 10) : Number.NaN;
-      const reasoning =
-        effort === 'none' || effort === 'off'
-          ? { enabled: false }
-          : effort
-            ? { effort }
-            : Number.isFinite(parsedMaxTokens) && parsedMaxTokens > 0
-              ? { max_tokens: parsedMaxTokens }
-              : { effort: 'low' };
+      const reasoning = resolveOpenRouterReasoning(env);
       return new OpenAiCompatibleLlmClient({
         apiKey,
         defaultModel: model,
@@ -154,10 +177,12 @@ export function createLlmClientFromSpec(
     );
   }
 
+  const requestSettings = def.requestSettings?.(env);
   return {
     judgeId: `${provider}:${model}`,
     provider,
     model,
     client: def.create({ apiKey, model, baseUrl: env[def.baseUrlEnv], env, common: options }),
+    ...(requestSettings !== undefined ? { requestSettings } : {}),
   };
 }
