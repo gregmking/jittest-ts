@@ -89,3 +89,4 @@ export {
   type MinedSkip,
   type MinedTitleMode,
 } from './mining.js';
+export { rebaseRelativeImports } from './ground-truth.js';

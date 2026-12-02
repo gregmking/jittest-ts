@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { openSandboxSession } from '@jittest-ts/core';
+import { EPHEMERAL_TEST_DIR, openSandboxSession } from '@jittest-ts/core';
 import {
   calibrateFusion,
   loadBenchmarkManifest,
@@ -9,6 +9,7 @@ import {
   MINE_DEFAULTS,
   mergeMinedCases,
   mineBenchmarkCases,
+  rebaseRelativeImports,
   renderAblationMarkdown,
   renderAblationText,
   renderCalibrationMarkdown,
@@ -126,7 +127,12 @@ async function runValidate(args: readonly string[], ctx: CommandContext): Promis
               backend: session.backend,
               prepared: session.prepared,
               candidateId: `gt-${c.id}`,
-              candidateCode: testCode,
+              // The test runs from <package>/__ephemeral_catch__/, so re-point its relative imports.
+              candidateCode: rebaseRelativeImports(
+                testCode,
+                c.groundTruthTestPath,
+                path.posix.join(pkgDir, EPHEMERAL_TEST_DIR),
+              ),
               confirmationRuns: 0,
             });
             if (receipt.verdict !== 'VERIFIED_WEAK_CATCH') {
