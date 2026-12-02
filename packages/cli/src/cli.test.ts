@@ -729,3 +729,59 @@ describe('shared sandbox settings and best-effort PR comments (post-Phase-5 revi
     expect(await runCli([...args, '--require-comment'], hard.io, deps)).toBe(1);
   });
 });
+
+describe('model effort settings and check-models (v0.3)', () => {
+  it('records effort in request settings per provider and rejects unsupported combinations', () => {
+    const env = { ANTHROPIC_API_KEY: 'a', OPENROUTER_API_KEY: 'o' };
+    expect(
+      createLlmClientFromSpec('anthropic:claude-opus-5-5', env, { effort: 'high' }).requestSettings,
+    ).toEqual({ effort: 'high' });
+    // OpenRouter maps effort into its reasoning object, overriding the env default.
+    expect(
+      createLlmClientFromSpec('openrouter:moonshotai/kimi-k3.1-pro', env, { effort: 'medium' })
+        .requestSettings,
+    ).toEqual({ reasoning: { effort: 'medium' } });
+    expect(() => createLlmClientFromSpec('ollama:qwen3.8', env, { effort: 'low' })).toThrow(
+      /does not support a reasoning-effort setting/,
+    );
+  });
+
+  it('rejects unknown effort values with a usage error', async () => {
+    const c = capture();
+    expect(
+      await runCli(
+        ['run', '--base', 'HEAD', '--head', 'HEAD', '--generator-effort', 'extreme'],
+        c.io,
+      ),
+    ).toBe(1);
+  });
+
+  it('check-models reports each model and exits 1 when any fails', async () => {
+    const ok = new MockLlmClient(() => '{"ok": true}', { provider: 'mock', defaultModel: 'gen' });
+    const bad = new MockLlmClient(
+      () => {
+        throw new Error('HTTP 400: unsupported parameter temperature');
+      },
+      { provider: 'mock', defaultModel: 'judge-b' },
+    );
+    const pass = capture();
+    expect(
+      await runCli(['check-models'], pass.io, {
+        generatorClient: ok,
+        judges: [{ judgeId: 'mock:judge-a', client: ok }],
+      }),
+    ).toBe(0);
+    expect(pass.out.stdout).toContain('Model check: 2/2 OK');
+
+    const fail = capture();
+    expect(
+      await runCli(['check-models', '--format', 'json'], fail.io, {
+        generatorClient: ok,
+        judges: [{ judgeId: 'mock:judge-b', client: bad }],
+      }),
+    ).toBe(1);
+    const results = JSON.parse(fail.out.stdout) as { ok: boolean; error?: string }[];
+    expect(results.map((r) => r.ok)).toEqual([true, false]);
+    expect(results[1]?.error).toContain('unsupported parameter temperature');
+  });
+});

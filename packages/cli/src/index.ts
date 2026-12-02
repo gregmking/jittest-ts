@@ -25,6 +25,7 @@ export {
   type UpsertGitHubPrCommentResult,
 } from './github-comment.js';
 export { CliUsageError } from './options.js';
+export { checkModel, type ModelCheckResult } from './check-models.js';
 export { RUN_DEFAULTS } from './defaults.js';
 export { resolveModelClients, type ResolvedModelClients } from './models.js';
 export {

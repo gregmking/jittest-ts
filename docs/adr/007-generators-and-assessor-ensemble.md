@@ -161,3 +161,21 @@ Add `jittest-ts run --repo <path> --base <ref> --head <ref> [options]` composing
 - **Degraded-mode policy:** if every configured judge fails, the RubFake prior alone caps at `BORDERLINE_REVIEW` unless `allowRubFakeOnlySurfacing` is set; the explicit zero-judge ablation (`--judge none`) still ranks on the prior. RubFake/receipt-gated candidates report `ensembleStatus: 'GATED'`.
 - **Concurrency:** judge calls share a bounded limiter (`llmConcurrency`, default 4).
 - **Trust boundary:** untrusted inputs are fenced per [ADR-009](009-llm-trust-boundary.md).
+
+## Addendum (2026-12-01, current-generation models)
+
+Required before the [live pilot](../benchmarks/pilot-and-v2-study-plan.md) can use the November 2026 model releases:
+
+- **No sampling parameters on reasoning models.** Claude Opus 4.7+ / Sonnet 5+ / Haiku 5+ / Fable / Mythos, OpenAI GPT-5+ (including GPT-6.2), and Gemini 3+/4 reject or ignore `temperature`. Each adapter infers this from the model id (`inferAnthropicCapabilities`, `inferOpenAiCapabilities`, `inferGeminiCapabilities`) and omits it. Older models still receive the requested temperature.
+- **Determinism comes from recordings, not `temperature: 0`.** The generator and judge temperatures in this ADR now only apply to models that accept them. Reproducibility for current models comes from keyed record/replay (`--record` / `--replay`, benchmark `recordings/`), and published studies ship their recordings.
+- **Reasoning effort is explicit and recorded.** `--generator-effort` / `--judge-effort` (and `generatorEffort` / `judgeEffort` in `jittest.config.json`) take `low | medium | high | xhigh | max` and map to:
+  - Anthropic `output_config.effort`;
+  - OpenAI `reasoning_effort`;
+  - Gemini 4 `thinkingConfig.thinkingLevel` (`max` unsupported);
+  - OpenRouter `reasoning.effort`.
+
+  The setting appears in `provenance.llm.*.requestSettings` and in benchmark checkpoint fingerprints. Unset means each model's own default, and those differ (Claude Opus 5.5 defaults to `medium`).
+
+- **Refusals are typed.** Anthropic `stop_reason: "refusal"`, OpenAI `message.refusal`, and Gemini safety finish reasons raise `LlmRefusalError` (with the provider's category). A refusing judge becomes a fallback vote whose rationale names the refusal, and a refusing generator becomes a strategy error, instead of a confusing parse failure.
+- **Gemini thinking tokens are counted.** `thoughtsTokenCount` is billed as output but reported separately, and it is now added to output usage, so costs aren't under-reported.
+- **`jittest-ts check-models`** sends one tiny JSON request through the exact adapter, model id, and effort a run would use, and exits 1 on any failure. Run it before any benchmark or pilot.

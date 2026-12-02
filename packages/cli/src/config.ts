@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { RubFakeRuleIdSchema } from '@jittest-ts/core';
 import { getFileAtRevision } from '@jittest-ts/diff-context';
+import { REASONING_EFFORTS } from '@jittest-ts/llm';
 import { z } from 'zod';
 
 /** Default config file looked up in the repository root when `--config` is not given. */
@@ -33,6 +34,8 @@ export const JittestConfigSchema = z
     timeoutMs: z.number().int().min(1000).optional(),
     llmTimeoutMs: z.number().int().min(1000).optional(),
     llmConcurrency: posInt.optional(),
+    generatorEffort: z.enum(REASONING_EFFORTS).optional(),
+    judgeEffort: z.enum(REASONING_EFFORTS).optional(),
     generationMaxTokens: posInt.optional(),
     repairMaxTokens: posInt.optional(),
     judgeMaxTokens: posInt.optional(),

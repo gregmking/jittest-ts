@@ -1,6 +1,6 @@
 import type { LlmClient } from '@jittest-ts/core';
 import type { JudgeSpec } from '@jittest-ts/assessor';
-import { RecordingLlmClient, type LlmRecordingEntry } from '@jittest-ts/llm';
+import { RecordingLlmClient, type LlmRecordingEntry, type ReasoningEffort } from '@jittest-ts/llm';
 import type { CliDeps } from './commands.js';
 import { CliUsageError } from './options.js';
 import { createLlmClientFromSpec, parseModelSpec } from './providers.js';
@@ -28,6 +28,10 @@ export interface ResolveModelClientsInput {
   /** Judge specs; `['none']` means zero judges, empty/undefined defaults to the generator. */
   judgeSpecs?: readonly string[] | undefined;
   llmTimeoutMs?: number | undefined;
+  /** Reasoning effort for the generator (and its base-only repairs). */
+  generatorEffort?: ReasoningEffort | undefined;
+  /** Reasoning effort applied to every judge. */
+  judgeEffort?: ReasoningEffort | undefined;
   deps?: Pick<CliDeps, 'generatorClient' | 'generatorModel' | 'judges'>;
   /** Serve every completion from this client (offline replay); no provider clients are built. */
   replayClient?: LlmClient | undefined;
@@ -54,9 +58,13 @@ function isNoJudges(specs: readonly string[] | undefined): boolean {
 
 export function resolveModelClients(input: ResolveModelClientsInput): ResolvedModelClients {
   const deps = input.deps ?? {};
-  const factory = {
+  const factory = (effort: ReasoningEffort | undefined) => ({
     ...(input.llmTimeoutMs !== undefined ? { defaultTimeoutMs: input.llmTimeoutMs } : {}),
-  };
+    ...(effort !== undefined ? { effort } : {}),
+  });
+  // Replayed runs keep the recorded effort in provenance, so fingerprints match the capture.
+  const replaySettings = (effort: ReasoningEffort | undefined) =>
+    effort !== undefined ? { requestSettings: { effort } } : {};
   const wrap = (client: LlmClient): LlmClient =>
     input.replayClient ??
     (input.recordSink ? new RecordingLlmClient(client, input.recordSink) : client);
@@ -76,9 +84,13 @@ export function resolveModelClients(input: ResolveModelClientsInput): ResolvedMo
     generatorModel = parsed.model;
     if (input.replayClient) {
       generatorClient = input.replayClient;
-      generatorLabel = parsed;
+      generatorLabel = { ...parsed, ...replaySettings(input.generatorEffort) };
     } else {
-      const resolved = createLlmClientFromSpec(input.generatorSpec, input.env, factory);
+      const resolved = createLlmClientFromSpec(
+        input.generatorSpec,
+        input.env,
+        factory(input.generatorEffort),
+      );
       generatorClient = wrap(resolved.client);
       generatorLabel = {
         provider: resolved.provider,
@@ -105,10 +117,10 @@ export function resolveModelClients(input: ResolveModelClientsInput): ResolvedMo
     if (input.replayClient) {
       return {
         judge: { judgeId, client: input.replayClient, model: parsed.model },
-        label: { judgeId, ...parsed },
+        label: { judgeId, ...parsed, ...replaySettings(input.judgeEffort) },
       };
     }
-    const resolved = createLlmClientFromSpec(spec, input.env, factory);
+    const resolved = createLlmClientFromSpec(spec, input.env, factory(input.judgeEffort));
     return {
       judge: { judgeId, client: wrap(resolved.client), model: resolved.model },
       label: {

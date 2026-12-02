@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { REASONING_EFFORTS, isReasoningEffort, type ReasoningEffort } from '@jittest-ts/llm';
 
 /** A user-facing argument error (printed without a stack, exit code 1). */
 export class CliUsageError extends Error {
@@ -28,6 +29,21 @@ export function parseUnitOption(name: string, raw: string | undefined, fallback:
   const value = Number(raw);
   if (!Number.isFinite(value) || value < 0 || value > 1) {
     throw new CliUsageError(`invalid --${name} "${raw}". Expected a number in [0, 1].`);
+  }
+  return value;
+}
+
+/** Parses a `--*-effort` flag (low | medium | high | xhigh | max). */
+export function parseEffortOption(
+  name: string,
+  raw: string | undefined,
+): ReasoningEffort | undefined {
+  if (raw === undefined) return undefined;
+  const value = raw.trim().toLowerCase();
+  if (!isReasoningEffort(value)) {
+    throw new CliUsageError(
+      `invalid --${name} "${raw}". Expected one of: ${REASONING_EFFORTS.join(', ')}.`,
+    );
   }
   return value;
 }

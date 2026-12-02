@@ -10,7 +10,19 @@ export interface ModelCapabilities {
   supportsJsonMode: boolean;
 }
 
-const OPENAI_REASONING_MODEL_RE = /^(?:o\d+(?:-|$)|gpt-5)/i;
+/**
+ * Reasoning depth, mapped per provider: Anthropic `output_config.effort`, OpenAI
+ * `reasoning_effort`, Gemini 4 `thinkingConfig.thinkingLevel`, OpenRouter `reasoning.effort`.
+ */
+export const REASONING_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
+export type ReasoningEffort = (typeof REASONING_EFFORTS)[number];
+
+export function isReasoningEffort(value: string): value is ReasoningEffort {
+  return (REASONING_EFFORTS as readonly string[]).includes(value);
+}
+
+/** OpenAI o-series and GPT-5+ (GPT-6.x, ...) are reasoning models: no sampling params. */
+const OPENAI_REASONING_MODEL_RE = /^(?:o\d+(?:-|$)|gpt-(?:[5-9]|\d{2,})(?:\.|-|$))/i;
 
 /** Conservative defaults for OpenAI-compatible endpoints, inferred from the model id. */
 export function inferOpenAiCapabilities(model: string): ModelCapabilities {
@@ -23,6 +35,32 @@ export function inferOpenAiCapabilities(model: string): ModelCapabilities {
     };
   }
   return { supportsTemperature: true, tokenLimitParam: 'max_tokens', supportsJsonMode: true };
+}
+
+/**
+ * Claude Opus 4.7+, Sonnet 5+, Haiku 5+, and every Fable/Mythos model reject `temperature`
+ * (HTTP 400); older Claude models still accept it.
+ */
+const ANTHROPIC_NO_SAMPLING_RE =
+  /^claude-(?:fable|mythos)|^claude-(?:opus|sonnet|haiku)-(?:[5-9]|4-(?:[7-9]|\d{2,}))/i;
+
+export function inferAnthropicCapabilities(model: string): ModelCapabilities {
+  return {
+    supportsTemperature: !ANTHROPIC_NO_SAMPLING_RE.test(model),
+    tokenLimitParam: 'max_tokens',
+    supportsJsonMode: false,
+  };
+}
+
+/** Gemini 3+ guidance is to leave sampling at defaults; Gemini 4 ignores or rejects it. */
+const GEMINI_NO_SAMPLING_RE = /^gemini-(?:[3-9]|\d{2,})(?:\.|-|$)/i;
+
+export function inferGeminiCapabilities(model: string): ModelCapabilities {
+  return {
+    supportsTemperature: !GEMINI_NO_SAMPLING_RE.test(model),
+    tokenLimitParam: 'max_tokens',
+    supportsJsonMode: true,
+  };
 }
 
 export function resolveCapabilities(

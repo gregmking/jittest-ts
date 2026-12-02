@@ -48,6 +48,7 @@ import {
   OUTPUT_OPTIONS,
   REVISION_OPTIONS,
   SANDBOX_OPTIONS,
+  parseEffortOption,
   parseIntOption,
   parseUnitOption,
   resolveFormat,
@@ -59,6 +60,7 @@ import { resolveModelClients } from './models.js';
 import { runPrVerificationPipeline } from './pipeline.js';
 import { SANDBOX_HELP, createSandboxBackend, resolveSandboxSettings } from './sandbox-settings.js';
 import { benchmarkCommand } from './benchmark-command.js';
+import { checkModelsCommand } from './check-models.js';
 import { openUrlInBrowser, startReceiptViewerServer } from './viewer.js';
 
 export interface CliIo {
@@ -141,6 +143,8 @@ const RUN_OPTIONS = {
   'disagreement-penalty': { type: 'string' },
   'llm-timeout-ms': { type: 'string' },
   'llm-concurrency': { type: 'string' },
+  'generator-effort': { type: 'string' },
+  'judge-effort': { type: 'string' },
   record: { type: 'string' },
   replay: { type: 'string' },
   'html-out': { type: 'string' },
@@ -161,6 +165,8 @@ const runCommand: CommandDefinition = {
   --pr-body <text>          PR description metadata (or --pr-body-file <file>)
   --generator-model <spec>  Generator model "<provider>:<model>" (openai|anthropic|gemini|openrouter|ollama)
   --judge <spec>            Repeatable judge model "<provider>:<model>" or "none" (default: generator)
+  --generator-effort <lvl>  Reasoning effort for the generator: low | medium | high | xhigh | max
+  --judge-effort <lvl>      Reasoning effort for every judge (default: each provider's model default)
   --strategy <mode>         dodgy-diff | intent-aware | both (default: ${D.strategy})
   --max-candidates <n>      Max candidates generated per PR (default: ${D.maxCandidates})
   --max-base-repairs <n>    Max base-only compile repair attempts (default: ${D.maxBaseRepairs})
@@ -287,11 +293,17 @@ ${SANDBOX_HELP}
     const prTitle = values['pr-title'] ?? event?.title;
 
     const env = ctx.deps.env ?? process.env;
+    const generatorEffort =
+      parseEffortOption('generator-effort', values['generator-effort']) ?? config.generatorEffort;
+    const judgeEffort =
+      parseEffortOption('judge-effort', values['judge-effort']) ?? config.judgeEffort;
     const models = resolveModelClients({
       env,
       generatorSpec: values['generator-model'] ?? config.generatorModel,
       judgeSpecs: values.judge ?? config.judges,
       llmTimeoutMs: settings.llmTimeoutMs,
+      generatorEffort,
+      judgeEffort,
       deps: ctx.deps,
       replayClient: values.replay
         ? ReplayLlmClient.fromRecording(loadLlmRecording(path.resolve(values.replay)))
@@ -350,6 +362,8 @@ ${SANDBOX_HELP}
         toolVersion: ctx.version,
         config: {
           ...settings,
+          ...(generatorEffort !== undefined ? { generatorEffort } : {}),
+          ...(judgeEffort !== undefined ? { judgeEffort } : {}),
           ...(config.rubfake !== undefined ? { rubfake: config.rubfake } : {}),
         },
         replay: values.replay !== undefined,
@@ -747,6 +761,7 @@ export const COMMANDS: Readonly<Record<string, CommandDefinition>> = {
   report: reportCommand,
   view: viewCommand,
   benchmark: benchmarkCommand,
+  'check-models': checkModelsCommand,
 };
 
 export function renderGlobalHelp(version: string): string {

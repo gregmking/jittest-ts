@@ -5,11 +5,14 @@ import { describe, expect, it } from 'vitest';
 import {
   AnthropicLlmClient,
   GeminiLlmClient,
+  LlmRefusalError,
   MockLlmClient,
   OpenAiCompatibleLlmClient,
   RecordingLlmClient,
   ReplayLlmClient,
   createJsonlRecordingSink,
+  inferAnthropicCapabilities,
+  inferGeminiCapabilities,
   inferOpenAiCapabilities,
   llmRequestKey,
   loadLlmRecording,
@@ -376,5 +379,174 @@ describe('cancellation during retry backoff', () => {
       /^\[openai:gpt-4o\] LLM request failed after \d+ms: cancelled by user/,
     );
     expect((err as Error).name).toBe('AbortError');
+  });
+});
+
+describe('current-generation model request shapes (v0.3 adapter fixes)', () => {
+  /** Captures the JSON body of each request and answers with `reply`. */
+  function capture(reply: unknown): { bodies: Record<string, unknown>[]; fetchImpl: typeof fetch } {
+    const bodies: Record<string, unknown>[] = [];
+    return {
+      bodies,
+      fetchImpl: async (_url, init) => {
+        bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+        return new Response(JSON.stringify(reply), { status: 200 });
+      },
+    };
+  }
+  // An empty model falls back to the client's default model.
+  const req = { model: '', systemPrompt: 's', userPrompt: 'u', temperature: 0, maxTokens: 1000 };
+  const claudeOk = {
+    model: 'm',
+    content: [
+      { type: 'thinking', thinking: '' },
+      { type: 'text', text: '{"ok":true}' },
+    ],
+    stop_reason: 'end_turn',
+    usage: { input_tokens: 5, output_tokens: 7 },
+  };
+
+  it('infers which models reject sampling parameters', () => {
+    for (const m of [
+      'claude-opus-5-5',
+      'claude-fable-5-2',
+      'claude-sonnet-5-5',
+      'claude-haiku-5-5',
+      'claude-opus-4-7',
+      'claude-mythos-5-2',
+    ]) {
+      expect(inferAnthropicCapabilities(m).supportsTemperature, m).toBe(false);
+    }
+    for (const m of ['claude-opus-4-6', 'claude-sonnet-4-6', 'claude-haiku-4-5']) {
+      expect(inferAnthropicCapabilities(m).supportsTemperature, m).toBe(true);
+    }
+    for (const m of ['gpt-6.2-sol', 'gpt-6.2-astra', 'gpt-5', 'openai/gpt-6.2-sol']) {
+      expect(inferOpenAiCapabilities(m), m).toMatchObject({
+        supportsTemperature: false,
+        tokenLimitParam: 'max_completion_tokens',
+      });
+    }
+    expect(inferOpenAiCapabilities('gpt-4.1').supportsTemperature).toBe(true);
+    expect(inferGeminiCapabilities('gemini-4-neon').supportsTemperature).toBe(false);
+    expect(inferGeminiCapabilities('gemini-2.5-flash-lite').supportsTemperature).toBe(true);
+  });
+
+  it('sends effort and no temperature to current Claude models; keeps temperature on older ones', async () => {
+    const { bodies, fetchImpl } = capture(claudeOk);
+    const opus = new AnthropicLlmClient({
+      apiKey: 'k',
+      defaultModel: 'claude-opus-5-5',
+      effort: 'high',
+      fetchImpl,
+    });
+    const res = await opus.complete({ ...req, model: 'claude-opus-5-5' });
+    expect(res.content).toBe('{"ok":true}');
+    expect(bodies[0]).not.toHaveProperty('temperature');
+    expect(bodies[0]).toMatchObject({ output_config: { effort: 'high' } });
+
+    const haiku45 = new AnthropicLlmClient({
+      apiKey: 'k',
+      defaultModel: 'claude-haiku-4-5',
+      fetchImpl,
+    });
+    await haiku45.complete({ ...req, model: 'claude-haiku-4-5' });
+    expect(bodies[1]).toMatchObject({ temperature: 0 });
+    expect(bodies[1]).not.toHaveProperty('output_config');
+  });
+
+  it('turns a Claude refusal into a typed LlmRefusalError with its category', async () => {
+    const { fetchImpl } = capture({
+      content: [],
+      stop_reason: 'refusal',
+      stop_details: { category: 'cyber', explanation: 'declined' },
+    });
+    const client = new AnthropicLlmClient({
+      apiKey: 'k',
+      defaultModel: 'claude-opus-5-5',
+      fetchImpl,
+    });
+    const err = await client.complete(req).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(LlmRefusalError);
+    expect((err as LlmRefusalError).category).toBe('cyber');
+  });
+
+  it('sends reasoning_effort and max_completion_tokens to GPT-6.2, and surfaces refusals', async () => {
+    const { bodies, fetchImpl } = capture({
+      choices: [{ message: { content: '{"ok":true}' }, finish_reason: 'stop' }],
+    });
+    const sol = new OpenAiCompatibleLlmClient({
+      apiKey: 'k',
+      defaultModel: 'gpt-6.2-sol',
+      effort: 'medium',
+      fetchImpl,
+    });
+    await sol.complete({ ...req, model: 'gpt-6.2-sol' });
+    expect(bodies[0]).toMatchObject({ reasoning_effort: 'medium', max_completion_tokens: 1000 });
+    expect(bodies[0]).not.toHaveProperty('temperature');
+    expect(bodies[0]).not.toHaveProperty('max_tokens');
+
+    // OpenRouter carries effort in `reasoning`, never `reasoning_effort`.
+    const router = new OpenAiCompatibleLlmClient({
+      apiKey: 'k',
+      defaultModel: 'x',
+      providerName: 'openrouter',
+      effort: 'high',
+      extraBody: { reasoning: { effort: 'high' } },
+      fetchImpl,
+    });
+    await router.complete({ ...req, model: 'moonshotai/kimi-k3.1-pro' });
+    expect(bodies[1]).not.toHaveProperty('reasoning_effort');
+    expect(bodies[1]).toMatchObject({ reasoning: { effort: 'high' } });
+
+    const refused = capture({
+      choices: [{ message: { content: null, refusal: 'I cannot help' } }],
+    });
+    const client = new OpenAiCompatibleLlmClient({
+      apiKey: 'k',
+      defaultModel: 'gpt-6.2-sol',
+      fetchImpl: refused.fetchImpl,
+    });
+    await expect(client.complete(req)).rejects.toBeInstanceOf(LlmRefusalError);
+  });
+
+  it('sends Gemini 4 thinking levels without temperature and bills thinking tokens as output', async () => {
+    const { bodies, fetchImpl } = capture({
+      candidates: [{ content: { parts: [{ text: '{"ok":true}' }] }, finishReason: 'STOP' }],
+      usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 4, thoughtsTokenCount: 30 },
+    });
+    const neon = new GeminiLlmClient({
+      apiKey: 'k',
+      defaultModel: 'gemini-4-neon',
+      effort: 'xhigh',
+      fetchImpl,
+    });
+    const res = await neon.complete({ ...req, model: 'gemini-4-neon' });
+    expect(res.usage).toEqual({ inputTokens: 10, outputTokens: 34 });
+    const config = bodies[0]?.generationConfig as Record<string, unknown>;
+    expect(config).toMatchObject({
+      thinkingConfig: { thinkingLevel: 'XHIGH' },
+      maxOutputTokens: 1000,
+    });
+    expect(config).not.toHaveProperty('temperature');
+
+    const maxEffort = new GeminiLlmClient({
+      apiKey: 'k',
+      defaultModel: 'gemini-4-neon',
+      effort: 'max',
+      fetchImpl,
+    });
+    await expect(maxEffort.complete(req)).rejects.toThrow(
+      /not supported by Gemini thinking levels/,
+    );
+
+    const blocked = capture({ candidates: [{ finishReason: 'SAFETY' }] });
+    const safety = new GeminiLlmClient({
+      apiKey: 'k',
+      defaultModel: 'gemini-4-neon',
+      fetchImpl: blocked.fetchImpl,
+    });
+    const err = await safety.complete(req).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(LlmRefusalError);
+    expect((err as LlmRefusalError).category).toBe('SAFETY');
   });
 });

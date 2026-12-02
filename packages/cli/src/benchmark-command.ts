@@ -32,6 +32,7 @@ import {
   CliUsageError,
   OUTPUT_OPTIONS,
   SANDBOX_OPTIONS,
+  parseEffortOption,
   parseIntOption,
   parseUnitOption,
   resolveFormat,
@@ -166,6 +167,8 @@ Options:
   --confirm <n>             Confirmation runs per revision (default: ${RUN_DEFAULTS.confirm})
   --concurrency <n>         Concurrent cases across distinct repos (default: ${RUN_DEFAULTS.benchmarkConcurrency})
   --llm-timeout-ms <ms>     HTTP timeout per LLM request attempt (default: ${RUN_DEFAULTS.llmTimeoutMs})
+  --generator-effort <lvl>  Generator reasoning effort: low | medium | high | xhigh | max
+  --judge-effort <lvl>      Reasoning effort for every judge
   --assess-killed           Record judge votes for RubFake-KILLed candidates (unbiased ablations)
   --split <dev|eval|all>    Cases to run (default: all)
   --filter <text>           Substring filter on case id/repo/label/method
@@ -188,6 +191,8 @@ async function runExecute(args: readonly string[], ctx: CommandContext): Promise
       judge: { type: 'string', multiple: true },
       'max-candidates': { type: 'string' },
       'llm-timeout-ms': { type: 'string' },
+      'generator-effort': { type: 'string' },
+      'judge-effort': { type: 'string' },
       concurrency: { type: 'string' },
       'assess-killed': { type: 'boolean' },
       split: { type: 'string' },
@@ -228,6 +233,8 @@ async function runExecute(args: readonly string[], ctx: CommandContext): Promise
     1000,
   );
   const assessKilled = values['assess-killed'] ?? false;
+  const generatorEffort = parseEffortOption('generator-effort', values['generator-effort']);
+  const judgeEffort = parseEffortOption('judge-effort', values['judge-effort']);
   const sandbox = resolveSandboxSettings(values, {}, ctx.io.stderr);
   const env = ctx.deps.env ?? process.env;
   const isReplay = values['replay-dir'] !== undefined;
@@ -246,11 +253,15 @@ async function runExecute(args: readonly string[], ctx: CommandContext): Promise
         generatorSpec,
         judgeSpecs: values.judge,
         llmTimeoutMs,
+        generatorEffort,
+        judgeEffort,
         deps: ctx.deps,
         warn: ctx.io.stderr,
       });
 
   const runConfig = {
+    ...(generatorEffort !== undefined ? { generatorEffort } : {}),
+    ...(judgeEffort !== undefined ? { judgeEffort } : {}),
     maxCandidates,
     confirmationRuns,
     assessKilledCandidatesForAblation: assessKilled,
@@ -264,6 +275,7 @@ async function runExecute(args: readonly string[], ctx: CommandContext): Promise
         JSON.stringify({
           case: spec,
           runConfig,
+          effort: { generator: generatorEffort ?? null, judges: judgeEffort ?? null },
           toolVersion: ctx.version,
           generator: live?.generatorLabel ?? generatorSpec ?? 'replay',
           judges: live?.judgeLabels ?? values.judge ?? [],
@@ -297,6 +309,8 @@ async function runExecute(args: readonly string[], ctx: CommandContext): Promise
           env,
           generatorSpec,
           judgeSpecs: values.judge,
+          generatorEffort,
+          judgeEffort,
           deps: ctx.deps.judges !== undefined ? { judges: ctx.deps.judges } : {},
           replayClient: ReplayLlmClient.fromRecording(entries, {
             provider: label?.provider ?? entries[0]?.response.provider ?? 'replay',
