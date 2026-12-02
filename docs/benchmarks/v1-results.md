@@ -5,6 +5,16 @@
 **Tool / Harness:** `@jittest-ts/benchmark` ([ADR-010](../adr/010-benchmark-and-ablations.md)), `jittest-ts` `v0.1.0` + commit `7eb19d8`  
 **Configuration:** Single-model budget baseline — `openrouter:deepseek/deepseek-v4.1-flash-1017` as both generator and judge (`--max-candidates 4 --confirm 1 --concurrency 4 --assess-killed`)
 
+> **Status note (post-Phase-5 review, 2026-12-01):** these numbers were produced before the
+> [V1–V5 validity fixes](../reviews/2026-12-01-post-phase5-code-review.md#8-benchmark--statistical-validity-phase-4).
+> Precision, recall, FPR, and the confusion matrices are unaffected by V1 (costs) and V5 (labels);
+> the **per-arm token/cost columns in §3 are full-run copies** (V1), **LORO deltas mix rule removal
+> with package-scope drift** (V2), and the corpus was captured under **three OpenRouter reasoning
+> settings** (§2, V4). The captured run directory is not committed to this repository; regenerate
+> §3 offline with `jittest-ts benchmark ablate --manifest benchmarks/v1/manifest.json --run-dir <run>`
+> (no LLM calls) once it is available. Reports from that run predate schema 1.2, so token columns
+> will stay marked as full-run totals until the corpus is re-captured.
+
 ---
 
 ## 1. Executive Summary

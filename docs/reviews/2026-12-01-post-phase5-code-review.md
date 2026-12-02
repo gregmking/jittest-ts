@@ -3,7 +3,18 @@
 - **Date:** 2026-12-01
 - **Scope:** Every tracked file at `b5a44f8` (`main`): 11 packages (~16k lines of source, ~8k lines of tests), `action.yml`, CI, ADR-001…011, `SECURITY.md`, `README.md`, `docs/ci-github-actions.md`, `docs/benchmarks/v1-results.md`, `benchmarks/v1/manifest.json`
 - **Focus:** Everything that landed after the first review was merged (`dafd0e9`): `@jittest-ts/benchmark` (Phase 4), `DockerSandboxBackend`, the composite GitHub Action, the PR-comment helper, the HTML receipt renderer and local viewer (Phase 5), plus the follow-up fixes to the overlay, RubFake, generators and assessor. I also re-checked the earlier packages for regressions.
-- **Status:** Proposed. No code was changed for this review.
+- **Status:** Implemented on branch `refactor/post-phase5-remediation` (WS-A0 through WS-F), following the recommendations in §12. Deviations are noted below.
+
+> **Implementation notes (deviations from the plan):**
+>
+> - **B27:** instead of loading configs through Vite's runner, an empty `node_modules/` in the writable ephemeral mount makes Vite's own nearest-`node_modules` lookup put `.vite-temp` there. This replaces the tmpfs mounts for every install mode.
+> - **S7 step 3** (egress-allowlisted install network) is deferred as a follow-up per Decision 1 and recorded as residual risk in ADR-012 and `SECURITY.md`.
+> - **R18/F10:** the bundle vendors TypeScript verbatim rather than inlining it. Inlining changed type-analysis output (verified by diffing `extract-context` between bundled and unbundled builds); vendoring is byte-identical. The release workflow attaches a SHA-256 but no build-provenance attestation, because that action is not yet SHA-pinned in this repository.
+> - **R17:** the Action passes a new `--sandbox-default docker` on Linux runners, so `sandbox` in the base config still wins.
+> - **T10:** the stub GitHub API is a small Node script (`.github/scripts/stub-github-api.mjs`); the CLI honors `JITTEST_GITHUB_API_URL` because Actions does not let steps override `GITHUB_API_URL`. A new `event-path` input feeds the event payload (also needed for the `workflow_run` pattern).
+> - **V1–V5 regeneration of `v1-results.md`** could not be done here: the captured v1 run directory is not in the repository. The results now carry a status note listing which columns are affected and the exact offline command to regenerate them.
+> - **Docker paths are verified by unit tests with a mocked Docker CLI and by the extended real-container integration suite, which runs (and must not skip) on Linux CI.** There was no Linux Docker daemon on the development host.
+
 - **Numbering:** IDs continue from the first review ([2026-12-01-full-code-review.md](2026-12-01-full-code-review.md)), so every ID stays unique across both documents (B19+, S7+, R14+, D19+, T8+, F8+). The new **V** series covers benchmark and statistical validity.
 
 ---

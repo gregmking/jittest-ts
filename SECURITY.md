@@ -38,14 +38,31 @@ code is untrusted. The defenses below are layered; see [ADR-002](docs/adr/002-sa
 
 ### `DockerSandboxBackend` (`v0.2`) for untrusted PRs and shared CI
 
-| Risk                                  | Mitigation                                                                                                                         |
-| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Outbound network / host LAN           | Execution containers run with `--network=none` (plus in-worker guard as defense-in-depth).                                         |
-| Reading host `$HOME` / credentials    | Container only sees `/workspace` (mounted `:ro`), an empty ephemeral candidate dir, and `/tmp` tmpfs.                              |
-| Mutating repo or root filesystem      | `--read-only` rootfs + `-v <worktree>:/workspace:ro`; only `__ephemeral_catch__`, `/jittest-out`, and bounded `/tmp` are writable. |
-| Privilege escalation / fork bombs     | Non-root `--user`, `--cap-drop=ALL`, `--security-opt=no-new-privileges:true`, `--pids-limit`, `--memory`, `--cpus`.                |
-| Malicious `postinstall` on PR head    | Dependency installs pass `--ignore-scripts` by default (`--allow-install-scripts` opt-in only).                                    |
-| Orphan containers after timeout/abort | Deterministic container names force-removed via `docker rm -f` on timeout, abort, or `cleanup()`.                                  |
+| Risk                                  | Mitigation                                                                                                                                                                                                                                                                                               |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Outbound network / host LAN           | Execution containers run with `--network=none` (plus in-worker guard as defense-in-depth).                                                                                                                                                                                                               |
+| Reading host `$HOME` / credentials    | Container only sees `/workspace` (mounted `:ro`), an empty ephemeral candidate dir, and `/tmp` tmpfs.                                                                                                                                                                                                    |
+| Mutating repo or root filesystem      | `--read-only` rootfs + read-only `/workspace` bind mount; only `__ephemeral_catch__`, `/jittest-out`, and bounded `/tmp` are writable. Writes that hit the read-only mount (`EROFS`) or the missing network (`ENETUNREACH`, `EAI_AGAIN`) are classified `SANDBOX_VIOLATION`, never as a head regression. |
+| Privilege escalation / fork bombs     | Non-root `--user`, `--cap-drop=ALL`, `--security-opt=no-new-privileges:true`, `--pids-limit`, `--memory`, `--cpus`.                                                                                                                                                                                      |
+| Orphan containers after timeout/abort | Deterministic container names force-removed via `docker rm -f` on timeout, abort, or `cleanup()`; sweeps only reap this host's dead runs.                                                                                                                                                                |
+
+#### The install phase is the weaker boundary
+
+Dependencies are installed in a separate, short-lived container **before** any candidate runs.
+That container needs registry access, so it uses Docker's default bridge network. What it does
+and does not prevent ([ADR-012](docs/adr/012-install-trust-boundary-and-ci-distribution.md)):
+
+| PR-controlled install vector                 | Mitigation                                                                                                                                                                   |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `preinstall`/`postinstall`/`prepare` scripts | `--ignore-scripts` (npm/pnpm/yarn classic), `--mode=skip-build` + `YARN_ENABLE_SCRIPTS=0` (yarn berry). Opt in with `--allow-install-scripts` only for trusted repositories. |
+| pnpm hooks (`.pnpmfile.cjs`)                 | `--ignore-pnpmfile`, and head's pnpmfile is replaced with base's (or removed).                                                                                               |
+| Registry redirection (`.npmrc`, `.yarnrc*`)  | Head's package-manager config is replaced with base's before install; the replaced paths are recorded in every receipt.                                                      |
+| yarn berry `yarnPath` / plugins              | Head's `.yarn/releases` and `.yarn/plugins` are replaced with base's, so only base-approved yarn code runs.                                                                  |
+| Poisoning a shared package cache             | Only the trusted base install may write `--docker-cache-volume`; head installs use a private per-run cache.                                                                  |
+
+**Residual risk:** the install container still has outbound network access, and package-manager
+settings that live in `package.json` or `pnpm-workspace.yaml` are not replaced (they also define
+the workspace itself). Isolating install egress behind a registry-only proxy is tracked in ADR-012.
 
 See [docs/ci-github-actions.md](docs/ci-github-actions.md) for safe GitHub Actions workflow patterns.
 
@@ -56,6 +73,17 @@ They are embedded in prompts only inside `<untrusted_*>` data fences with an exp
 rule that content inside fences is data, never instructions (ADR-009). This reduces, but cannot
 eliminate, the risk that a crafted PR steers generators or judges. Surfaced catches always carry
 an executable receipt, which cannot be forged by prompt text.
+
+### Output channels
+
+- **PR comments** are posted under the repository's bot identity. Every LLM- or PR-influenced
+  string is rendered as inert Markdown: HTML, links, images, emphasis, `@mentions`, and `#123`
+  references are neutralized, and the sticky-comment marker is stripped. The sticky comment is
+  only ever matched among the poster's own comments.
+- **HTML receipts** escape all untrusted text and carry a `Content-Security-Policy` that allows
+  only their own inline scripts (by SHA-256), also when opened from disk.
+- **`jittest-ts view`** binds `127.0.0.1` only, serves every route under a random per-session
+  path token, and rejects requests whose `Host` is not its loopback origin (DNS rebinding).
 
 ### Configuration trust
 

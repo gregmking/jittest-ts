@@ -9,7 +9,7 @@ Grounded in Meta's FSE 2026 architecture (_Just-in-Time Catching Test Generation
 - **Executable proof over prose review:** Every surfaced PR finding carries a reproducible `base=PASS / head=FAIL` execution receipt verified across repeated runs.
 - **Deterministic core first:** Diff/symbol extraction, dual-revision execution, 5-state error classification, flake elimination, and false-positive filtering (`RubFake`) are built and verified without any LLM calls.
 - **Target-native execution:** Invokes the target repository's own Vitest installation via a `mergeConfig` overlay (with determinism-preserving overrides) to avoid runner/plugin version skew across real TypeScript monorepos.
-- **Explicit threat model:** `LocalWorktreeBackend` prevents accidental side effects (non-loopback network/DNS/UDP, secret env leakage, working-tree mutation, hangs, and—opt-in—`--strict-fs`). For untrusted pull requests and shared CI, `DockerSandboxBackend` (`--sandbox docker`) enforces kernel-level isolation (`--network=none`, `--read-only`, `--cap-drop=ALL`, non-root user, read-only `/workspace`, `--ignore-scripts`). See [SECURITY.md](SECURITY.md) and [docs/ci-github-actions.md](docs/ci-github-actions.md).
+- **Explicit threat model:** `LocalWorktreeBackend` prevents accidental side effects (non-loopback network/DNS/UDP, secret env leakage, working-tree mutation, hangs, and—opt-in—`--strict-fs`). For untrusted pull requests and shared CI, `DockerSandboxBackend` (`--sandbox docker`) enforces kernel-level isolation (`--network=none`, `--read-only`, `--cap-drop=ALL`, non-root user, read-only `/workspace`), and installs PR dependencies with base's package-manager configuration and no install-time scripts or hooks (the install container still has network access; see [ADR-012](docs/adr/012-install-trust-boundary-and-ci-distribution.md)). See [SECURITY.md](SECURITY.md) and [docs/ci-github-actions.md](docs/ci-github-actions.md).
 - **Reproducible runs:** Reports carry provenance (tool/Node versions, effective config, models), receipts are free of run-specific paths, and LLM traffic can be recorded and replayed offline.
 
 ## Repository Layout
@@ -59,7 +59,7 @@ jittest-ts view report.json
 jittest-ts report report.json --format markdown --sticky-marker
 ```
 
-API keys are read from environment variables only (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`/`GOOGLE_API_KEY`, `OPENROUTER_API_KEY`). Non-secret settings can live in `jittest.config.json` at the repository root. It is read **as committed at `--base`** (never from the PR's working tree, so a PR cannot relax its own verification), or from an explicit `--config <file>`. Precedence: defaults < config file < CLI flags.
+API keys are read from environment variables only (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`/`GOOGLE_API_KEY`, `OPENROUTER_API_KEY`). Non-secret settings can live in `jittest.config.json` at the repository root. It is read **as committed at `--base`** (never from the PR's working tree, so a PR cannot relax its own verification), or from an explicit `--config <file>`. Precedence: defaults < config file < CLI flags. The GitHub Action only forwards inputs you set, so the base config also wins over Action defaults ([docs/ci-github-actions.md](docs/ci-github-actions.md)).
 
 ```json
 {
@@ -82,6 +82,7 @@ Run `jittest-ts <command> --help` for every option. Exit codes: `0` success, `1`
 - **Phase 3 (Complete — `v0.1`):** Pluggable Dodgy-Diff & Intent-Aware generators, multi-model judge ensemble, model-agnostic `LlmClient` adapters (`ADR-007`), and end-to-end `jittest-ts run` CLI pipeline.
 - **Review remediation (Complete):** All findings of the [2026-12-01 full review](docs/reviews/2026-12-01-full-code-review.md), including the Phase 4/5 foundations (keyed record/replay, RubFake weight/ablation config, report provenance, backend-neutral sandbox contract, Markdown reporting).
 - **Phase 4 (Complete):** `@jittest-ts/benchmark` reproducible benchmark runner, offline ablation matrix (strategy, RubFake/LORO, single-judge vs ensemble), statistical significance (Wilson 95% CIs, exact McNemar), `dev`→`eval` fusion calibration (`ADR-010`), 52-PR balanced OSS corpus ([benchmarks/v1/manifest.json](benchmarks/v1/manifest.json)), and audited single-model baseline report ([docs/benchmarks/v1-results.md](docs/benchmarks/v1-results.md): **100.0% precision**, **74.1% recall**, **F1 0.851**, **0.0% FPR**).
+- **Post-Phase-5 remediation (Complete):** All findings of the [post-Phase-5 review](docs/reviews/2026-12-01-post-phase5-code-review.md): Docker install trust boundary and sandbox-error classification, bundled Action releases, sanitized PR comments, DNS-rebinding-safe viewer, report schema 1.2 (per-role usage), and benchmark validity fixes ([ADR-012](docs/adr/012-install-trust-boundary-and-ci-distribution.md)).
 - **Phase 5 (Complete — `v0.2`):** `DockerSandboxBackend` (`--sandbox docker`), composite GitHub Action ([action.yml](action.yml)) with sticky PR comment upserts & `$GITHUB_STEP_SUMMARY`, self-contained offline HTML export (`--format html` / `jittest-ts report`), and local loopback receipt viewer (`jittest-ts view`) ([ADR-011](docs/adr/011-phase5-docker-ci-and-receipt-viewer.md)).
 
 ## Development
@@ -93,7 +94,8 @@ pnpm typecheck
 pnpm lint
 pnpm format:check
 pnpm test:unit          # fast, with `pnpm test:coverage` for the coverage floor
-pnpm test:integration   # real git worktrees + target-native Vitest
+pnpm test:integration   # real git worktrees + target-native Vitest (Docker suite on Linux)
+pnpm bundle:action      # self-contained GitHub Action bundle in dist/action/
 ```
 
 Set `JITTEST_DEBUG=1` to print stack traces for unexpected CLI errors.
