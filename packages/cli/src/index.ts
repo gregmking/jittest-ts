@@ -30,6 +30,7 @@ export { PROVIDERS, createLlmClientFromSpec, parseModelSpec } from './providers.
 export type { ResolvedModelSpec } from './providers.js';
 export {
   VIEWER_CSP_HEADER,
+  isAllowedViewerHost,
   openUrlInBrowser,
   startReceiptViewerServer,
   type RunningReceiptViewer,

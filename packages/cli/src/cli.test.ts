@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -8,6 +9,7 @@ import {
   cliVersion,
   createLlmClientFromSpec,
   inferCandidatePackage,
+  isAllowedViewerHost,
   loadJittestConfig,
   readGitHubPullRequestEvent,
   runCli,
@@ -505,6 +507,24 @@ describe('Phase 5: GitHub comments, report re-rendering, and local receipt viewe
       const jsonRes = await fetch(`${single.url}api/report.json`);
       expect(jsonRes.status).toBe(200);
       expect(((await jsonRes.json()) as PrVerificationReport).baseSha).toBe('aaaa1111aaaa1111');
+
+      // S9: the secret path token is required, and a rebinding Host header is refused.
+      expect(single.url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/[A-Za-z0-9_-]{22}\/$/);
+      const origin = `http://127.0.0.1:${single.port}`;
+      expect((await fetch(`${origin}/api/report.json`)).status).toBe(404);
+      const rebound = await new Promise<number>((resolve, reject) => {
+        const req = http.get(
+          `${single.url}api/report.json`,
+          { headers: { host: `attacker.example:${single.port}` } },
+          (r) => {
+            r.resume();
+            resolve(r.statusCode ?? 0);
+          },
+        );
+        req.on('error', reject);
+      });
+      expect(rebound).toBe(421);
+      expect(isAllowedViewerHost(`localhost:${single.port}`, single.port)).toBe(true);
     } finally {
       await single.close();
     }
