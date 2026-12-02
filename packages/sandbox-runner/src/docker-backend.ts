@@ -111,6 +111,8 @@ export interface DockerRunArgSpec {
   candidateRelPath: string;
   /** Optional read-only host `node_modules` bind mounts (`[hostPath, containerPath]`). */
   extraRoMounts?: readonly [string, string][];
+  /** Container paths needing an ephemeral writable tmpfs (e.g. Vite's `node_modules/.vite-temp`). */
+  extraTmpfsMounts?: readonly string[];
 }
 
 /**
@@ -135,7 +137,7 @@ export function buildDockerRunArgs(spec: DockerRunArgSpec): string[] {
     '--network=none',
     '--read-only',
     '--tmpfs',
-    `/tmp:rw,nosuid,nodev,size=${spec.tmpfsSizeMb}m`,
+    `/tmp:rw,nosuid,nodev,mode=1777,size=${spec.tmpfsSizeMb}m`,
     '--cap-drop=ALL',
     '--security-opt=no-new-privileges:true',
     '--user',
@@ -161,6 +163,10 @@ export function buildDockerRunArgs(spec: DockerRunArgSpec): string[] {
 
   for (const [hostPath, containerPath] of spec.extraRoMounts ?? []) {
     args.push('-v', `${hostPath}:${containerPath}:ro`);
+  }
+
+  for (const tmpfsPath of spec.extraTmpfsMounts ?? []) {
+    args.push('--tmpfs', `${tmpfsPath}:rw,nosuid,nodev,mode=1777,size=64m`);
   }
 
   args.push(
@@ -591,6 +597,18 @@ export class DockerSandboxBackend implements SandboxBackend {
 
         await installOne('base', baseWorktreeDir);
         await installOne('head', headWorktreeDir);
+        // Pre-create `.vite-temp` mountpoints so Vite can bundle TS/ESM configs into a tmpfs
+        // while `/workspace` and `/workspace/node_modules` remain mounted read-only.
+        for (const wt of [baseWorktreeDir, headWorktreeDir]) {
+          if (await pathExists(path.join(wt, 'node_modules'))) {
+            await fs.mkdir(path.join(wt, 'node_modules', '.vite-temp'), { recursive: true });
+          }
+          if (relPkg && (await pathExists(path.join(wt, relPkg, 'node_modules')))) {
+            await fs.mkdir(path.join(wt, relPkg, 'node_modules', '.vite-temp'), {
+              recursive: true,
+            });
+          }
+        }
         installStrategy = 'frozen-install';
       }
       throwIfAborted(req.signal);
@@ -758,6 +776,17 @@ export class DockerSandboxBackend implements SandboxBackend {
         }
       }
 
+      const extraTmpfsMounts: string[] = [];
+      if (await pathExists(path.join(worktreeDir, 'node_modules', '.vite-temp'))) {
+        extraTmpfsMounts.push(`${CONTAINER_WORKSPACE}/node_modules/.vite-temp`);
+      }
+      if (
+        relPkg &&
+        (await pathExists(path.join(worktreeDir, relPkg, 'node_modules', '.vite-temp')))
+      ) {
+        extraTmpfsMounts.push(`${pkgContainerDir}/node_modules/.vite-temp`);
+      }
+
       const dockerArgs = buildDockerRunArgs({
         containerName,
         runId: req.prepared.runId,
@@ -776,6 +805,7 @@ export class DockerSandboxBackend implements SandboxBackend {
         overlayContainerPath,
         candidateRelPath: `${EPHEMERAL_TEST_DIR}/${runStem}.test.ts`,
         ...(extraRoMounts.length > 0 ? { extraRoMounts } : {}),
+        ...(extraTmpfsMounts.length > 0 ? { extraTmpfsMounts } : {}),
       });
 
       const runRes = await this.execDocker(dockerArgs, {

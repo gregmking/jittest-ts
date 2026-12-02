@@ -61,7 +61,7 @@ describe('DockerSandboxBackend argument builders & security flags', () => {
     expect(args).toContain('--memory=2g');
     expect(args).toContain('--cpus=2');
     expect(args).toContain('1000:1000');
-    expect(args).toContain('/tmp:rw,nosuid,nodev,size=256m');
+    expect(args).toContain('/tmp:rw,nosuid,nodev,mode=1777,size=256m');
     expect(args).toContain('/host/wt:/workspace:ro');
     expect(args).toContain('/host/ephemeral:/workspace/pkg/__ephemeral_catch__:rw');
     expect(args).toContain('/host/out:/jittest-out:rw');
@@ -268,6 +268,13 @@ describe('DockerSandboxBackend lifecycle (mocked docker CLI)', () => {
     });
     expect(receipt.outcome).toBe('PASS');
     expect(receipt.numPassedTests).toBe(1);
+    expect(
+      calls.some(
+        (c) =>
+          c[0] === 'run' &&
+          c.includes('/workspace/node_modules/.vite-temp:rw,nosuid,nodev,mode=1777,size=64m'),
+      ),
+    ).toBe(true);
 
     // Timeout triggers explicit `docker rm -f <containerName>` and SANDBOX_VIOLATION
     simulateTimeout = true;
