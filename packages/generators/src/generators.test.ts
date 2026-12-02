@@ -453,3 +453,48 @@ describe('@jittest-ts/generators', () => {
     ).rejects.toThrow();
   });
 });
+
+describe('base-only repair error handling (B28)', () => {
+  const candidate: GeneratedCandidate = {
+    schemaVersion: '1.0',
+    candidateId: 'cand-repair-err',
+    strategy: 'dodgy-diff',
+    provider: 'mock',
+    model: 'mock-v1',
+    title: 't',
+    hypothesis: 'h',
+    code: "import { it } from 'vitest';\nit('x', () => {});",
+    repairAttempts: 0,
+    generatedAt: '2026-12-01T12:00:00.000Z',
+  };
+  const broken = async () =>
+    makeReceipt('COLLECTION_OR_SETUP_ERROR', undefined, 'Cannot find module "x"');
+
+  it('keeps the original receipt and records why when the LLM call fails', async () => {
+    const client = new MockLlmClient(() => {
+      throw new Error('[mock:m] LLM request failed after 5ms: HTTP 503');
+    });
+    const res = await verifyCandidateWithBaseRepair({
+      candidate,
+      client,
+      importHints: [],
+      verify: broken,
+    });
+    expect(res.repaired).toBe(false);
+    expect(res.repairError).toContain('HTTP 503');
+  });
+
+  it('records adapter bugs with their error type instead of aborting the whole run', async () => {
+    const client = new MockLlmClient(() => {
+      throw new TypeError('Cannot read properties of undefined');
+    });
+    const res = await verifyCandidateWithBaseRepair({
+      candidate,
+      client,
+      importHints: [],
+      verify: broken,
+    });
+    expect(res.repaired).toBe(false);
+    expect(res.repairError).toBe('TypeError: Cannot read properties of undefined');
+  });
+});

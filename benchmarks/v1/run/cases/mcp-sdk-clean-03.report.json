@@ -1,0 +1,1329 @@
+{
+  "schemaVersion": "1.1",
+  "provenance": {
+    "toolVersion": "0.1.0",
+    "nodeVersion": "v26.13.1",
+    "platform": "win32-arm64",
+    "config": {
+      "benchmarkCaseId": "mcp-sdk-clean-03",
+      "maxCandidates": 4,
+      "confirmationRuns": 1,
+      "assessKilledCandidatesForAblation": true
+    },
+    "llm": {
+      "generator": {
+        "provider": "openrouter",
+        "model": "deepseek/deepseek-v4.1-flash-1017"
+      },
+      "judges": [
+        {
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017"
+        }
+      ],
+      "judgeIsGenerator": true
+    },
+    "replay": false
+  },
+  "repoRoot": "<capture-tmp>\\jittest-bench-repos\\mcp-sdk",
+  "baseSha": "600f69da6fcf2003e7c8da6fbac32f19c1888e0c",
+  "headSha": "5ee54ee30ddc00a914a3d981880f87fdce0e6246",
+  "diffContext": {
+    "schemaVersion": "1.0",
+    "repoRoot": "<capture-tmp>\\jittest-bench-repos\\mcp-sdk",
+    "baseSha": "600f69da6fcf2003e7c8da6fbac32f19c1888e0c",
+    "headSha": "5ee54ee30ddc00a914a3d981880f87fdce0e6246",
+    "extractedAt": "2026-12-01T22:40:09.627Z",
+    "changeMetadata": {
+      "commitMessages": [
+        "feat(server): send structuredContent as JSON text when a tool omits content (#3153)"
+      ],
+      "prTitle": "feat(server): send structuredContent as JSON text when a tool omits content (#3153)",
+      "prBody": "Original upstream commit 5ee54ee3: feat(server): send structuredContent as JSON text when a tool omits content (#3153)"
+    },
+    "owningPackages": [
+      {
+        "name": "@modelcontextprotocol/server",
+        "rootDir": "<capture-tmp>\\jittest-bench-repos\\mcp-sdk\\packages\\server",
+        "relativeRootDir": "packages/server",
+        "packageManager": "pnpm",
+        "tsconfigPath": "packages/server/tsconfig.json",
+        "vitestConfigPath": "packages/server/vitest.config.js"
+      }
+    ],
+    "changedFiles": [
+      {
+        "path": ".changeset/register-tool-output-typing.md",
+        "status": "modified",
+        "category": "other",
+        "hunks": [
+          {
+            "oldStart": 5,
+            "oldCount": 1,
+            "newStart": 5,
+            "newCount": 1,
+            "addedLines": [
+              "`McpServer.registerTool` now type-checks a callback's successful result against the tool's `outputSchema`, for Standard Schema and deprecated raw-shape schemas. A successful result must include `structuredContent` that matches the schema and is not `undefined`; `isError: true` results, input-required results, tools without an `outputSchema`, and tools whose schema has an `unknown` output type (such as an untyped `fromJsonSchema(...)`) are unchanged. Runtime output validation is unchanged."
+            ],
+            "removedLines": [
+              "`McpServer.registerTool` now type-checks a callback's successful result against the tool's `outputSchema`, for Standard Schema and deprecated raw-shape schemas. A successful result must include `structuredContent` that matches the schema and is not `undefined`; `isError: true` results, input-required results and tools without an `outputSchema` are unchanged. Runtime output validation is unchanged."
+            ]
+          },
+          {
+            "oldStart": 9,
+            "oldCount": 1,
+            "newStart": 9,
+            "newCount": 1,
+            "addedLines": [
+              "Code that compiled before can now fail to compile, for a tool with a typed `outputSchema`, when the callback:"
+            ],
+            "removedLines": [
+              "Code that compiled before can now fail to compile, for a tool with an `outputSchema`, when the callback:"
+            ]
+          },
+          {
+            "oldStart": 14,
+            "oldCount": 1,
+            "newStart": 14,
+            "newCount": 1,
+            "addedLines": [
+              "- is registered with a typed `outputSchema` that may be `undefined`, which is checked as if present."
+            ],
+            "removedLines": [
+              "- is registered with an `outputSchema` typed `S | undefined`, which is checked as if present."
+            ]
+          }
+        ]
+      },
+      {
+        "path": ".changeset/tool-structured-content-text.md",
+        "status": "added",
+        "category": "other",
+        "hunks": [
+          {
+            "oldStart": 0,
+            "oldCount": 0,
+            "newStart": 1,
+            "newCount": 5,
+            "addedLines": [
+              "---",
+              "'@modelcontextprotocol/server': minor",
+              "---",
+              "",
+              "A `McpServer` tool result with `structuredContent` and no `content` now gets a text block holding the serialized JSON of `structuredContent`, as the tools spec recommends, instead of `content: []`. This applies to every tool result, with or without an `outputSchema` or `isError`. A result that supplies `content`, even an empty array, is handled as before. To match, successful results of a tool with a typed `outputSchema` may omit `content` in TypeScript, both in `registerTool` and in `RegisteredTool.update({ callback })`."
+            ],
+            "removedLines": []
+          }
+        ]
+      },
+      {
+        "path": "docs/servers/tools.md",
+        "status": "modified",
+        "category": "other",
+        "hunks": [
+          {
+            "oldStart": 119,
+            "oldCount": 1,
+            "newStart": 119,
+            "newCount": 1,
+            "addedLines": [
+              "TypeScript checks the callback against `outputSchema`: in this example, returning a string, leaving out `price`, or returning `price: '24'` is a compile error, and so is a successful result with no `structuredContent`. Results with `isError: true` and [input-required results](input-required.md) are exempt. `structuredContent: undefined` counts as missing; `null` is fine when the schema allows it. A schema with no static output type, such as an untyped `fromJsonSchema(...)`, is not checked at compile time."
+            ],
+            "removedLines": [
+              "TypeScript checks the callback against `outputSchema`: in this example, returning a string, leaving out `price`, or returning `price: '24'` is a compile error, and so is a successful result with no `structuredContent`. Results with `isError: true` and [input-required results](input-required.md) are exempt. `structuredContent: undefined` counts as missing; `null` is fine when the schema allows it."
+            ]
+          },
+          {
+            "oldStart": 124,
+            "oldCount": 0,
+            "newStart": 125,
+            "newCount": 2,
+            "addedLines": [
+              "With a typed `outputSchema` you may leave out `content`; the server then sends the JSON of `structuredContent` as a single text block, so clients that ignore `structuredContent` still see the result. Supply your own `content` to control that text.",
+              ""
+            ],
+            "removedLines": []
+          }
+        ]
+      },
+      {
+        "path": "packages/server/src/server/mcp.ts",
+        "status": "modified",
+        "category": "source",
+        "hunks": [
+          {
+            "oldStart": 44,
+            "oldCount": 0,
+            "newStart": 45,
+            "newCount": 1,
+            "addedLines": [
+              "    TOOL_RESULT_FOREIGN_FAMILY_KEYS,"
+            ],
+            "removedLines": []
+          },
+          {
+            "oldStart": 344,
+            "oldCount": 0,
+            "newStart": 346,
+            "newCount": 1,
+            "addedLines": [
+              "                const completed = withStructuredContentText(result);"
+            ],
+            "removedLines": []
+          },
+          {
+            "oldStart": 350,
+            "oldCount": 1,
+            "newStart": 352,
+            "newCount": 1,
+            "addedLines": [
+              "                return this.server.projectCallToolResult(completed, tool.outputSchemaJson);"
+            ],
+            "removedLines": [
+              "                return this.server.projectCallToolResult(result, tool.outputSchemaJson);"
+            ]
+          },
+          {
+            "oldStart": 1038,
+            "oldCount": 1,
+            "newStart": 1039,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "                    registeredTool.handler = updates.callback;"
+            ]
+          },
+          {
+            "oldStart": 1039,
+            "oldCount": 0,
+            "newStart": 1041,
+            "newCount": 1,
+            "addedLines": [
+              "                    registeredTool.handler = currentHandler;"
+            ],
+            "removedLines": []
+          },
+          {
+            "oldStart": 1376,
+            "oldCount": 0,
+            "newStart": 1379,
+            "newCount": 12,
+            "addedLines": [
+              "// Mirrors `structuredContent` as JSON text when a tool result omits `content`; other result families are left to fail validation.",
+              "function withStructuredContentText(result: CallToolResult): CallToolResult {",
+              "    if (",
+              "        (result as { content?: unknown }).content !== undefined ||",
+              "        result.structuredContent === undefined ||",
+              "        TOOL_RESULT_FOREIGN_FAMILY_KEYS.some(key => key in result)",
+              "    ) {",
+              "        return result;",
+              "    }",
+              "    return { ...result, content: [{ type: 'text', text: JSON.stringify(result.structuredContent) }] };",
+              "}",
+              ""
+            ],
+            "removedLines": []
+          },
+          {
+            "oldStart": 1397,
+            "oldCount": 2,
+            "newStart": 1410,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              " * When the schema's output type is `unknown` (an untyped `fromJsonSchema(...)`, `z.unknown()`),",
+              " * any value is accepted, so forwarded `unknown` values type-check; the key is still required."
+            ]
+          },
+          {
+            "oldStart": 1399,
+            "oldCount": 0,
+            "newStart": 1412,
+            "newCount": 2,
+            "addedLines": [
+              " * For a schema whose output type is `unknown` this is `unknown`, and `registerTool` does not",
+              " * check the result at compile time (see {@linkcode ToolResultFor})."
+            ],
+            "removedLines": []
+          },
+          {
+            "oldStart": 1417,
+            "oldCount": 1,
+            "newStart": 1431,
+            "newCount": 1,
+            "addedLines": [
+              " * The successful result of a tool that declares a typed `outputSchema`: `structuredContent` is"
+            ],
+            "removedLines": [
+              " * The successful result of a tool that declares an `outputSchema`: `structuredContent` is"
+            ]
+          },
+          {
+            "oldStart": 1418,
+            "oldCount": 0,
+            "newStart": 1433,
+            "newCount": 4,
+            "addedLines": [
+              " *",
+              " * `content` is optional here: when it is omitted, the server sends the JSON of",
+              " * `structuredContent` as a single text block. Supply your own `content` to control what",
+              " * clients that ignore `structuredContent` see."
+            ],
+            "removedLines": []
+          },
+          {
+            "oldStart": 1424,
+            "oldCount": 1,
+            "newStart": 1442,
+            "newCount": 1,
+            "addedLines": [
+              "    content?: CallToolResult['content'];"
+            ],
+            "removedLines": [
+              "    content: CallToolResult['content'];"
+            ]
+          },
+          {
+            "oldStart": 1435,
+            "oldCount": 1,
+            "newStart": 1453,
+            "newCount": 1,
+            "addedLines": [
+              " * With a typed `outputSchema`, a successful result must carry matching `structuredContent`"
+            ],
+            "removedLines": [
+              " * With an `outputSchema`, a successful result must carry matching `structuredContent`"
+            ]
+          },
+          {
+            "oldStart": 1437,
+            "oldCount": 3,
+            "newStart": 1455,
+            "newCount": 4,
+            "addedLines": [
+              " * Without one, or with one whose output type is `unknown` (such as an untyped",
+              " * `fromJsonSchema(...)`), any {@link CallToolResult} is allowed. A schema typed `S | undefined`",
+              " * also allows any result here, but `registerTool`'s optional `outputSchema` property drops the",
+              " * `undefined` when inferring, so a forwarded optional typed schema is checked as if present."
+            ],
+            "removedLines": [
+              " * Without one, any {@link CallToolResult} is allowed. A schema typed `S | undefined` also allows",
+              " * any result here, but `registerTool`'s optional `outputSchema` property drops the `undefined`",
+              " * when inferring, so a forwarded optional schema is checked as if present."
+            ]
+          },
+          {
+            "oldStart": 1447,
+            "oldCount": 1,
+            "newStart": 1466,
+            "newCount": 3,
+            "addedLines": [
+              "    ? unknown extends ToolStructuredContent<Output>",
+              "        ? CallToolResult",
+              "        : ToolResultWithStructuredContent<ToolStructuredContent<Output>> | ToolErrorResult"
+            ],
+            "removedLines": [
+              "    ? ToolResultWithStructuredContent<ToolStructuredContent<Output>> | ToolErrorResult"
+            ]
+          },
+          {
+            "oldStart": 1489,
+            "oldCount": 2,
+            "newStart": 1510,
+            "newCount": 2,
+            "addedLines": [
+              " * `registerTool` passes the tool's `outputSchema` as `Output`, so for a typed schema a successful",
+              " * result's `structuredContent` is checked at compile time (see {@linkcode ToolResultFor})."
+            ],
+            "removedLines": [
+              " * `registerTool` passes the tool's `outputSchema` as `Output`, so a successful result's",
+              " * `structuredContent` is checked against the schema at compile time (see {@linkcode ToolResultFor})."
+            ]
+          },
+          {
+            "oldStart": 1549,
+            "oldCount": 1,
+            "newStart": 1570,
+            "newCount": 5,
+            "addedLines": [
+              "        callback?: BaseToolCallback<",
+              "            CallToolResult | ToolResultWithStructuredContent<unknown> | InputRequiredResult,",
+              "            ServerContext,",
+              "            StandardSchemaWithJSON",
+              "        >;"
+            ],
+            "removedLines": [
+              "        callback?: ToolCallback<StandardSchemaWithJSON>;"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "packages/server/test/server/registerToolOutputTyping.test.ts",
+        "status": "modified",
+        "category": "test",
+        "hunks": [
+          {
+            "oldStart": 4,
+            "oldCount": 3,
+            "newStart": 4,
+            "newCount": 3,
+            "addedLines": [
+              " * Mostly type-level tests: every `@ts-expect-error` line must fail to compile and every other",
+              " * registration must compile; `pnpm typecheck` enforces both. The last describe block covers the",
+              " * runtime text block for results that omit `content`."
+            ],
+            "removedLines": [
+              " * These are type-level tests: every `@ts-expect-error` line must fail to compile and every",
+              " * other registration must compile. `pnpm typecheck` enforces both. The runtime assertions only",
+              " * pin the authoring affordances the types rely on (content auto-fill)."
+            ]
+          },
+          {
+            "oldStart": 12,
+            "oldCount": 1,
+            "newStart": 12,
+            "newCount": 1,
+            "addedLines": [
+              "import { describe, expectTypeOf, it } from 'vitest';"
+            ],
+            "removedLines": [
+              "import { describe, expect, expectTypeOf, it } from 'vitest';"
+            ]
+          },
+          {
+            "oldStart": 16,
+            "oldCount": 0,
+            "newStart": 17,
+            "newCount": 1,
+            "addedLines": [
+              "import { invoke } from '../../src/server/invoke';"
+            ],
+            "removedLines": []
+          },
+          {
+            "oldStart": 83,
+            "oldCount": 3,
+            "newStart": 83,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "        // An unknown output accepts any value, so forwarded `unknown` values type-check. The cost: a",
+              "        // literal `undefined` here is left to the runtime \"no structured content\" check.",
+              "        expectTypeOf<ToolStructuredContent<z.ZodUnknown>>().toEqualTypeOf<unknown>();"
+            ]
+          },
+          {
+            "oldStart": 128,
+            "oldCount": 1,
+            "newStart": 126,
+            "newCount": 1,
+            "addedLines": [
+              "    it('lets typed successes omit content (the server sends structuredContent as JSON text)', () => {"
+            ],
+            "removedLines": [
+              "    it('requires content on every result, typed or not', () => {"
+            ]
+          },
+          {
+            "oldStart": 130,
+            "oldCount": 1,
+            "newStart": 127,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "        // @ts-expect-error content is required on typed successes too"
+            ]
+          },
+          {
+            "oldStart": 133,
+            "oldCount": 2,
+            "newStart": 130,
+            "newCount": 2,
+            "addedLines": [
+              "        server.registerTool('meta', { outputSchema }, () => ({ _meta: { trace: 'abc' }, structuredContent: { data: 'x' } }));",
+              "        // @ts-expect-error content blocks are still checked when supplied"
+            ],
+            "removedLines": [
+              "        server.registerTool('meta', { outputSchema }, () => ({ content: [], _meta: { trace: 'abc' }, structuredContent: { data: 'x' } }));",
+              "        // @ts-expect-error content blocks are still checked"
+            ]
+          },
+          {
+            "oldStart": 135,
+            "oldCount": 0,
+            "newStart": 133,
+            "newCount": 1,
+            "addedLines": [
+              "        // Schema-less and error results keep the CallToolResult contract (content required)."
+            ],
+            "removedLines": []
+          },
+          {
+            "oldStart": 139,
+            "oldCount": 0,
+            "newStart": 138,
+            "newCount": 8,
+            "addedLines": [
+              "",
+              "        // update({ callback }) accepts the same content-less typed result.",
+              "        const tool = server.registerTool('updatable', { outputSchema }, () => ({ structuredContent: { data: 'x' } }));",
+              "        tool.update({ callback: () => ({ structuredContent: { data: 'y' } }) });",
+              "        const typed = (): ToolResultFor<typeof outputSchema> => ({ structuredContent: { data: 'z' } });",
+              "        tool.update({ callback: typed });",
+              "        // @ts-expect-error update still requires content when there is no structuredContent",
+              "        tool.update({ callback: () => ({}) });"
+            ],
+            "removedLines": []
+          },
+          {
+            "oldStart": 163,
+            "oldCount": 5,
+            "newStart": 168,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "",
+              "        const unknownOut = {} as StandardSchemaWithJSON<unknown, unknown>;",
+              "        server.registerTool('std-unknown', { outputSchema: unknownOut }, () => ({ content: [], structuredContent: { any: 'thing' } }));",
+              "        // @ts-expect-error unknown output still needs a defined structuredContent",
+              "        server.registerTool('std-unknown-missing', { outputSchema: unknownOut }, () => ({ content: [] }));"
+            ]
+          },
+          {
+            "oldStart": 235,
+            "oldCount": 8,
+            "newStart": 236,
+            "newCount": 15,
+            "addedLines": [
+              "    it('leaves the result untyped when the schema output is unknown (runtime validation only)', () => {",
+              "        expectTypeOf<ToolResultFor<StandardSchemaWithJSON<unknown, unknown>>>().toEqualTypeOf<CallToolResult>();",
+              "        expectTypeOf<ToolResultFor<z.ZodUnknown>>().toEqualTypeOf<CallToolResult>();",
+              "",
+              "        // A proxy mirroring an upstream tool: untyped, possibly absent schema.",
+              "        const upstream = {} as { outputSchema?: Record<string, unknown>; result: CallToolResult };",
+              "        server.registerTool(",
+              "            'proxy',",
+              "            { outputSchema: upstream.outputSchema ? fromJsonSchema(upstream.outputSchema) : undefined },",
+              "            async () => upstream.result",
+              "        );",
+              "        // A typed fromJsonSchema<T> is checked like any other schema.",
+              "        const typed = fromJsonSchema<{ a: number }>({ type: 'object' });",
+              "        // @ts-expect-error typed JSON Schema output: wrong field type",
+              "        server.registerTool('json-typed-bad', { outputSchema: typed }, () => ({ content: [], structuredContent: { a: 'x' } }));"
+            ],
+            "removedLines": [
+              "    it('accepts an unknown-typed value for an untyped fromJsonSchema output', () => {",
+              "        const forwarded: unknown = JSON.parse('{\"a\":1}');",
+              "        server.registerTool('json-out', { outputSchema: fromJsonSchema({ type: 'object' }) }, () => ({",
+              "            content: [],",
+              "            structuredContent: forwarded",
+              "        }));",
+              "        // @ts-expect-error structuredContent is still required on success",
+              "        server.registerTool('json-out-missing', { outputSchema: fromJsonSchema({ type: 'object' }) }, () => ({ content: [] }));"
+            ]
+          },
+          {
+            "oldStart": 268,
+            "oldCount": 0,
+            "newStart": 277,
+            "newCount": 63,
+            "addedLines": [
+              "",
+              "describe('registerTool: runtime content for typed successes', () => {",
+              "    const call = async (s: McpServer, name: string): Promise<CallToolResult> => {",
+              "        const response = await invoke(",
+              "            s,",
+              "            { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: {} } },",
+              "            { classification: { era: 'legacy' } }",
+              "        );",
+              "        return ((await response.json()) as { result: CallToolResult }).result;",
+              "    };",
+              "",
+              "    it('sends structuredContent as a JSON text block when content is omitted', async () => {",
+              "        const s = new McpServer({ name: 's', version: '1' });",
+              "        s.registerTool('obj', { outputSchema: z.object({ data: z.string() }) }, () => ({ structuredContent: { data: 'x' } }));",
+              "        s.registerTool('arr', { outputSchema: z.array(z.number()) }, () => ({ structuredContent: [1, 2] }));",
+              "        s.registerTool('empty', { outputSchema: z.object({ data: z.string() }) }, () => ({",
+              "            content: [],",
+              "            structuredContent: { data: 'x' }",
+              "        }));",
+              "",
+              "        const obj = await call(s, 'obj');",
+              "        expect(obj.isError).toBeUndefined();",
+              "        expect(obj.content).toEqual([{ type: 'text', text: '{\"data\":\"x\"}' }]);",
+              "        expect(obj.structuredContent).toEqual({ data: 'x' });",
+              "",
+              "        const arr = await call(s, 'arr');",
+              "        expect(arr.content).toEqual([{ type: 'text', text: '[1,2]' }]);",
+              "",
+              "        // Explicit content, even empty, is left alone.",
+              "        expect((await call(s, 'empty')).content).toEqual([]);",
+              "    });",
+              "",
+              "    it('applies to schema-less tools, error results and callbacks swapped in with update()', async () => {",
+              "        const s = new McpServer({ name: 's', version: '1' });",
+              "        s.registerTool('schemaless', {}, (() => ({ structuredContent: { a: 1 } })) as never);",
+              "        s.registerTool('error', {}, (() => ({ isError: true, structuredContent: { why: 'x' } })) as never);",
+              "        const tool = s.registerTool('updated', { outputSchema: z.object({ n: z.number() }) }, () => ({ structuredContent: { n: 1 } }));",
+              "        tool.update({ callback: () => ({ structuredContent: { n: 2 } }) });",
+              "",
+              "        expect((await call(s, 'schemaless')).content).toEqual([{ type: 'text', text: '{\"a\":1}' }]);",
+              "        const error = await call(s, 'error');",
+              "        expect(error.isError).toBe(true);",
+              "        expect(error.content).toEqual([{ type: 'text', text: '{\"why\":\"x\"}' }]);",
+              "        expect((await call(s, 'updated')).content).toEqual([{ type: 'text', text: '{\"n\":2}' }]);",
+              "    });",
+              "",
+              "    it('does not turn a content-less result carrying another result family into a success', async () => {",
+              "        const s = new McpServer({ name: 's', version: '1' });",
+              "        for (const key of ['task', 'inputRequests', 'requestState']) {",
+              "            s.registerTool(key, {}, (() => ({ structuredContent: { a: 1 }, [key]: {} })) as never);",
+              "        }",
+              "        for (const key of ['task', 'inputRequests', 'requestState']) {",
+              "            const response = await invoke(",
+              "                s,",
+              "                { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: key, arguments: {} } },",
+              "                { classification: { era: 'legacy' } }",
+              "            );",
+              "            const body = (await response.json()) as { result?: CallToolResult; error?: { code: number } };",
+              "            expect(body.result?.content, key).toBeUndefined();",
+              "            expect(body.error?.code, key).toBe(-32602);",
+              "        }",
+              "    });",
+              "});"
+            ],
+            "removedLines": []
+          }
+        ]
+      },
+      {
+        "path": "skills/mcp-typescript-sdk-upgrade-to-v2/references/behavioral-changes.md",
+        "status": "modified",
+        "category": "other",
+        "hunks": [
+          {
+            "oldStart": 200,
+            "oldCount": 7,
+            "newStart": 200,
+            "newCount": 10,
+            "addedLines": [
+              "  era-independent: the TypeScript surface requires `content` on handler results, except",
+              "  successful results of a `registerTool` tool with a typed `outputSchema`, which may omit it.",
+              "  `McpServer` gives any content-less tool result that carries `structuredContent` a JSON",
+              "  text block of that value; a content-less result without `structuredContent` is",
+              "  normalized to `content: []` before it reaches the wire. One sharpening remains: a",
+              "  content-less body carrying another result family's vocabulary (a task handle or an",
+              "  `input_required` round) is still rejected loudly — tolerance never turns a different",
+              "  result kind into a silent empty success. A body whose only foreign key was",
+              "  `resultType` strips to an empty object and defaults, exactly as v1 parsed a",
+              "  payload-free body."
+            ],
+            "removedLines": [
+              "  unchanged and era-independent: the TypeScript surface requires `content` on handler",
+              "  results, and a content-less handler result is normalized to `content: []` before it",
+              "  reaches the wire. One sharpening remains: a content-less body carrying another",
+              "  result family's vocabulary (a task handle or an `input_required` round) is still",
+              "  rejected loudly — tolerance never turns a different result kind into a silent empty",
+              "  success. A body whose only foreign key was `resultType` strips to an empty object",
+              "  and defaults, exactly as v1 parsed a payload-free body."
+            ]
+          }
+        ]
+      },
+      {
+        "path": "skills/mcp-typescript-sdk-upgrade-to-v2/references/server-registration.md",
+        "status": "modified",
+        "category": "other",
+        "hunks": [
+          {
+            "oldStart": 34,
+            "oldCount": 1,
+            "newStart": 34,
+            "newCount": 1,
+            "addedLines": [
+              "When a tool declares a typed `outputSchema`, `registerTool` now checks the callback's successful"
+            ],
+            "removedLines": [
+              "When a tool declares `outputSchema`, `registerTool` now checks the callback's successful"
+            ]
+          },
+          {
+            "oldStart": 43,
+            "oldCount": 1,
+            "newStart": 43,
+            "newCount": 1,
+            "addedLines": [
+              "- passes a typed `outputSchema` that may be `undefined`. TypeScript drops the `undefined` at the call site, so the callback is checked as if the schema were present."
+            ],
+            "removedLines": [
+              "- passes an `outputSchema` typed as possibly `undefined` (a registry forwarding an optional schema). TypeScript drops the `undefined` at the call site, so the callback is checked as if the schema were present."
+            ]
+          },
+          {
+            "oldStart": 46,
+            "oldCount": 2,
+            "newStart": 46,
+            "newCount": 6,
+            "addedLines": [
+              "are unchanged. So are tools whose schema has an `unknown` output type, such as an",
+              "untyped `fromJsonSchema(...)`: a proxy that mirrors another server's tools compiles as",
+              "before. Successful results of a typed tool may leave out `content`; the server then",
+              "sends the JSON of `structuredContent` as a text block. Runtime validation is unchanged",
+              "and still authoritative. A test fixture that deliberately returns invalid output can",
+              "cast the result: `() => ({ ... }) as never`."
+            ],
+            "removedLines": [
+              "are unchanged. Runtime validation is unchanged and still authoritative. A test fixture",
+              "that deliberately returns invalid output can cast the result: `() => ({ ... }) as never`."
+            ]
+          }
+        ]
+      },
+      {
+        "path": "test/conformance/src/everythingServer.ts",
+        "status": "modified",
+        "category": "test",
+        "hunks": [
+          {
+            "oldStart": 747,
+            "oldCount": 0,
+            "newStart": 748,
+            "newCount": 24,
+            "addedLines": [
+              "    // Structured content fixtures; the handlers omit `content` so McpServer supplies the JSON text block.",
+              "    mcpServer.registerTool(",
+              "        'test_structured_content',",
+              "        {",
+              "            description: 'Tests structured content against an object outputSchema',",
+              "            outputSchema: z.object({ temperature: z.number(), conditions: z.string() })",
+              "        },",
+              "        async () => ({ structuredContent: { temperature: 22.5, conditions: 'Partly cloudy' } })",
+              "    );",
+              "    // SEP-2106: array outputSchema and structuredContent.",
+              "    mcpServer.registerTool(",
+              "        'test_structured_content_array',",
+              "        {",
+              "            description: 'Tests array structured content (SEP-2106)',",
+              "            outputSchema: z.array(z.object({ hour: z.string(), temp: z.number() }))",
+              "        },",
+              "        async () => ({",
+              "            structuredContent: [",
+              "                { hour: '09:00', temp: 68 },",
+              "                { hour: '10:00', temp: 72 }",
+              "            ]",
+              "        })",
+              "    );",
+              ""
+            ],
+            "removedLines": []
+          }
+        ]
+      },
+      {
+        "path": "test/e2e/requirements.ts",
+        "status": "modified",
+        "category": "test",
+        "hunks": [
+          {
+            "oldStart": 454,
+            "oldCount": 0,
+            "newStart": 455,
+            "newCount": 5,
+            "addedLines": [
+              "    'server:tools:structured-content:text-when-content-omitted': {",
+              "        source: 'https://modelcontextprotocol.io/specification/draft/server/tools#structured-content',",
+              "        behavior:",
+              "            'A McpServer tool whose handler returns structuredContent but omits content gets a single {type:\"text\", text: JSON.stringify(structuredContent)} block, so the result carries the serialized JSON the spec asks for. A handler that returns object structuredContent with content, even an empty array, keeps the content it supplied.'",
+              "    },"
+            ],
+            "removedLines": []
+          }
+        ]
+      },
+      {
+        "path": "test/e2e/scenarios/tools.test.ts",
+        "status": "modified",
+        "category": "test",
+        "hunks": [
+          {
+            "oldStart": 672,
+            "oldCount": 0,
+            "newStart": 673,
+            "newCount": 21,
+            "addedLines": [
+              "verifies('server:tools:structured-content:text-when-content-omitted', async ({ transport }: TestArgs) => {",
+              "    const makeServer = (): McpServer => {",
+              "        const s = new McpServer({ name: 's', version: '0' });",
+              "        const outputSchema = z.object({ data: z.string() });",
+              "        s.registerTool('omitted', { inputSchema: z.object({}), outputSchema }, () => ({ structuredContent: { data: 'x' } }));",
+              "        s.registerTool('empty', { inputSchema: z.object({}), outputSchema }, () => ({ content: [], structuredContent: { data: 'x' } }));",
+              "        return s;",
+              "    };",
+              "    const client = newClient();",
+              "    await using _ = await wire(transport, makeServer, client);",
+              "",
+              "    const omitted = await client.callTool({ name: 'omitted', arguments: {} });",
+              "    expect(omitted.isError).toBeFalsy();",
+              "    expect(omitted.structuredContent).toEqual({ data: 'x' });",
+              "    expect(omitted.content).toEqual([{ type: 'text', text: JSON.stringify({ data: 'x' }) }]);",
+              "",
+              "    const empty = await client.callTool({ name: 'empty', arguments: {} });",
+              "    expect(empty.structuredContent).toEqual({ data: 'x' });",
+              "    expect(empty.content).toEqual([]);",
+              "});",
+              ""
+            ],
+            "removedLines": []
+          }
+        ]
+      }
+    ],
+    "changedSymbols": [
+      {
+        "name": "_createRegisteredTool",
+        "qualifiedName": "McpServer._createRegisteredTool",
+        "kind": "method",
+        "filePath": "packages/server/src/server/mcp.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "(name: string, title: string | undefined, description: string | undefined, inputSchema: StandardSchemaWithJSON | undefined, outputSchema: StandardSchemaWithJSON | undefined, annotations: ToolAnnotations | undefined, icons: Icon[] | undefined, execution: ToolExecution | undefined, scopeChallenge: ScopeChallengeHandler | undefined, _meta: Record<string, unknown> | undefined, handler: AnyToolHandler<StandardSchemaWithJSON | undefined>) => RegisteredTool",
+        "headSignature": "(name: string, title: string | undefined, description: string | undefined, inputSchema: StandardSchemaWithJSON | undefined, outputSchema: StandardSchemaWithJSON | undefined, annotations: ToolAnnotations | undefined, icons: Icon[] | undefined, execution: ToolExecution | undefined, scopeChallenge: ScopeChallengeHandler | undefined, _meta: Record<string, unknown> | undefined, handler: AnyToolHandler<StandardSchemaWithJSON | undefined>) => RegisteredTool",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 961,
+          "end": 1066
+        },
+        "headRange": {
+          "start": 963,
+          "end": 1068
+        },
+        "baseSourceExcerpt": "private _createRegisteredTool(\n        name: string,\n        title: string | undefined,\n        description: string | undefined,\n        inputSchema: StandardSchemaWithJSON | undefined,\n        outputSchema: StandardSchemaWithJSON | undefined,\n        annotations: ToolAnnotations | undefined,\n        icons: Icon[] | undefined,\n        execution: ToolExecution | undefined,\n        scopeChallenge: ScopeChallengeHandler | undefined,\n        _meta: Record<string, unknown> | undefined,\n        handler: AnyToolHandler<StandardSchemaWithJSON | undefined>\n    ): RegisteredTool {\n        // Validate tool name according to SEP specification\n        validateAndWarnToolName(name, this._logger);\n\n        // Track current handler for executor regeneration\n        let currentHandler = handler;\n\n        let outputSchemaJson: Record<string, unknown> | undefined;\n        const logger = this._logger;\n        const registeredTool: RegisteredTool = {\n            title,\n            description,\n            inputSchema,\n            outputSchema,\n            get outputSchemaJson() {\n                return (outputSchemaJson ??= convertOutputSchemaJson(registeredTool.outputSchema, logger));\n            },\n            set outputSchemaJson(value) {\n                outputSchemaJson = value;\n            },\n            annotations,\n            icons,\n            execution,\n            scopeChallenge,\n            _meta,\n            handler: handler,\n            executor: createToolExecutor(inputSchema, handler),\n            enabled: true,\n            disable: () => registeredTool.update({ enabled: false }),\n            enable: () => registeredTool.update({ enabled: true }),\n            remove: () => registeredTool.update({ name: null }),\n            update: updates => {\n                // The closure's `name` tracks the CURRENT registry key, not\n                // the original registration name — renaming reassigns it so\n                // subsequent paramsSchema/rename invalidations evict the live\n                // `_toolInputSchemaJson` slot rather than the original.\n                if (updates.name !== undefined && updates.name !== name) {\n                    if (typeof updates.name === 'string') {\n                        validateAndWarnToolName(updates.name, this._logger);\n                    }\n                    delete this._registeredTools[name];\n                    delete this._toolInputSchemaJson[name];\n                    if (updates.name) {\n                        // The TARGET key may already be occupied by another\n                        // tool (rename has no duplicate-name guard) — drop\n                        // its memo too, otherwise `toolInputSchemaJson()`\n                        // returns the displaced tool's converted schema and\n                        // the SEP-2243 pre-dispatch validation runs against\n                        // the wrong schema for this name.\n                        delete this._toolInputSchemaJson[updates.name];\n                        this._registeredTools[updates.name] = registeredTool;\n                        name = updates.name;\n                    }\n                }\n                if (updates.title !== undefined) registeredTool.title = updates.title;\n                if (updates.description !== undefined) registeredTool.description = updates.description;\n\n                // Track if we need to regenerate the executor\n                let needsExecutorRegen = false;\n                if (updates.paramsSchema !== undefined)\n// ...truncated",
+        "eligibleForCatchingTest": true
+      },
+      {
+        "name": "setToolRequestHandlers",
+        "qualifiedName": "McpServer.setToolRequestHandlers",
+        "kind": "method",
+        "filePath": "packages/server/src/server/mcp.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "() => void",
+        "headSignature": "() => void",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 278,
+          "end": 360
+        },
+        "headRange": {
+          "start": 279,
+          "end": 362
+        },
+        "baseSourceExcerpt": "private setToolRequestHandlers() {\n        if (this._toolHandlersInitialized) {\n            return;\n        }\n\n        this.server.assertCanSetRequestHandler('tools/list');\n        this.server.assertCanSetRequestHandler('tools/call');\n\n        this.server.registerCapabilities({\n            tools: {\n                listChanged: this.server.getCapabilities().tools?.listChanged ?? true\n            }\n        });\n\n        // Note: tools are listed in registration (insertion) order, which keeps the ordering\n        // deterministic across requests when the underlying tool set has not changed, as\n        // recommended by the spec.\n        this.server.setRequestHandler(\n            'tools/list',\n            (): ListToolsResult => ({\n                tools: Object.entries(this._registeredTools)\n                    .filter(([, tool]) => tool.enabled)\n                    .map(([name, tool]): Tool => {\n                        const toolDefinition: Tool = {\n                            name,\n                            title: tool.title,\n                            description: tool.description,\n                            inputSchema: tool.inputSchema\n                                ? (convertListedInputSchema(name, tool.inputSchema, this._logger) as Tool['inputSchema'])\n                                : EMPTY_OBJECT_JSON_SCHEMA,\n                            annotations: tool.annotations,\n                            icons: tool.icons,\n                            execution: tool.execution,\n                            _meta: tool._meta\n                        };\n\n                        if (tool.outputSchema) {\n                            // SEP-2106 legacy interop (non-object outputSchema roots wrapped in\n                            // `{type:'object',properties:{result:<natural>},required:['result']}` toward\n                            // 2025-era clients) lives in the 2025 wire codec's `encodeResult('tools/list', …)`\n                            // — this handler is era-blind and emits the natural converted schema.\n                            toolDefinition.outputSchema = standardSchemaToJsonSchema(\n                                tool.outputSchema,\n                                'output',\n                                this._logger\n                            ) as Tool['outputSchema'];\n                        }\n\n                        return toolDefinition;\n                    })\n            })\n        );\n\n        this.server.setRequestHandler('tools/call', async (request, ctx): Promise<CallToolResult | InputRequiredResult> => {\n            const tool = this._registeredTools[request.params.name];\n            if (!tool) {\n                throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Tool ${request.params.name} not found`);\n            }\n            if (!tool.enabled) {\n                throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Tool ${request.params.name} disabled`);\n            }\n\n            try {\n                const args = await this.validateToolInput(tool, request.params.arguments, request.params.name);\n                const result = await this.executeToolHandler(tool, args, ctx);\n                await this.validateToolOutput(tool, result, request.params.name);\n                if (isInputRequiredResult(result)) return result;\n                // SEP-2106 result-side projection (the era-agnostic TextContent auto-append; the\n                // `{result:…}` wrap on the 2025 era) lives behind the wire codec's\n           \n// ...truncated",
+        "eligibleForCatchingTest": true
+      },
+      {
+        "name": "withStructuredContentText",
+        "qualifiedName": "withStructuredContentText",
+        "kind": "function",
+        "filePath": "packages/server/src/server/mcp.ts",
+        "exported": false,
+        "status": "added",
+        "headSignature": "(result: CallToolResult) => CallToolResult",
+        "signatureChanged": true,
+        "headRange": {
+          "start": 1380,
+          "end": 1389
+        },
+        "eligibleForCatchingTest": false
+      }
+    ],
+    "referencedTypes": [
+      {
+        "name": "StandardSchemaWithJSON",
+        "filePath": "packages/core-internal/src/util/standardSchema.ts",
+        "declarationText": "export interface StandardSchemaWithJSON<Input = unknown, Output = Input> {\n    readonly '~standard': StandardSchemaV1.Props<Input, Output> & StandardJSONSchemaV1.Props<Input, Output>;\n}"
+      },
+      {
+        "name": "ToolAnnotations",
+        "filePath": "packages/core-internal/src/types/types.ts",
+        "declarationText": "export type ToolAnnotations = Infer<typeof ToolAnnotationsSchema>;"
+      },
+      {
+        "name": "Icon",
+        "filePath": "packages/core-internal/src/types/types.ts",
+        "declarationText": "export type Icon = Infer<typeof IconSchema>;"
+      },
+      {
+        "name": "ToolExecution",
+        "filePath": "packages/core-internal/src/types/types.ts",
+        "declarationText": "export type ToolExecution = Infer<typeof ToolExecutionSchema>;"
+      },
+      {
+        "name": "ScopeChallengeHandler",
+        "filePath": "packages/server/src/server/scopeChallenge.ts",
+        "declarationText": "export type ScopeChallengeHandler = (context: {\n    request: JSONRPCRequest;\n    authInfo?: AuthInfo;\n}) => ScopeChallenge | undefined | Promise<ScopeChallenge | undefined>;"
+      },
+      {
+        "name": "AnyToolHandler",
+        "filePath": "packages/server/src/server/mcp.ts",
+        "declarationText": "export type AnyToolHandler<Args extends StandardSchemaWithJSON | undefined = undefined> = ToolCallback<Args>;"
+      },
+      {
+        "name": "RegisteredTool",
+        "filePath": "packages/server/src/server/mcp.ts",
+        "declarationText": "export type RegisteredTool = {\n    title?: string;\n    description?: string;\n    inputSchema?: StandardSchemaWithJSON;\n    outputSchema?: StandardSchemaWithJSON;\n    /**\n     * @hidden\n     * The converted JSON Schema of `outputSchema`, memoised on first use (and on\n     * `update({outputSchema})`) so the `tools/call` handler passes the SAME advertised schema\n     * `tools/list` emits to the wire codec's `projectCallToolResult` — the SEP-2106 `{result:…}`\n     * wrap predicate follows the schema's root, never the runtime value shape. `undefined` when\n     * no `outputSchema` is registered or its conversion threw (see {@link convertOutputSchemaJson}).\n     */\n    outputSchemaJson?: Record<string, unknown>;\n    annotations?: ToolAnnotations;\n    icons?: Icon[];\n    execution?: ToolExecution;\n    scopeChallenge?: ScopeChallengeHandler;\n    _meta?: Record<string, unknown>;\n    handler: AnyToolHandler<StandardSchemaWithJSON | undefined>;\n    /** @hidden */\n    executor: ToolExecutor;\n    enabled: boolean;\n    enable(): void;\n    disable(): void;\n    update(updates: {\n        name?: string | null;\n        title?: string;\n        description?: string;\n        paramsSchema?: StandardSchema\n// ...truncated"
+      },
+      {
+        "name": "ListToolsResult",
+        "filePath": "packages/core-internal/src/types/types.ts",
+        "declarationText": "export type ListToolsResult = StripWireOnly<Infer<typeof ListToolsResultSchema>>;"
+      },
+      {
+        "name": "Tool",
+        "filePath": "packages/core-internal/src/types/types.ts",
+        "declarationText": "export type Tool = Infer<typeof ToolSchema>;"
+      },
+      {
+        "name": "CallToolResult",
+        "filePath": "packages/core-internal/src/types/types.ts",
+        "declarationText": "export type CallToolResult = StripWireOnly<Infer<typeof CallToolResultSchema>>;"
+      },
+      {
+        "name": "InputRequiredResult",
+        "filePath": "packages/core-internal/src/types/types.ts",
+        "declarationText": "export interface InputRequiredResult extends Result {\n    resultType: 'input_required';\n    /** Embedded requests the client must fulfil before retrying. */\n    inputRequests?: InputRequests;\n    /** Opaque server state the client echoes back verbatim on retry. */\n    requestState?: string;\n}"
+      }
+    ],
+    "relatedTestFiles": [
+      {
+        "filePath": "test/integration/test/server/mcp.test.ts",
+        "importsTargetModule": false,
+        "excerpt": "import { Client } from '@modelcontextprotocol/client';\nimport type { Notification, ServerContext, TextContent } from '@modelcontextprotocol/core-internal';\nimport {\n    getDisplayName,\n    InMemoryTransport,\n    ProtocolErrorCode,\n    UriTemplate,\n    UrlElicitationRequiredError\n} from '@modelcontextprotocol/core-internal';\nimport { completable, McpServer, ResourceTemplate } from '@modelcontextprotocol/server';\nimport { afterEach, beforeEach, describe, expect, test } from 'vitest';\nimport * as z from 'zod/v4';\n\ndescribe('Zod v4', () => {\n    describe('McpServer', () => {\n        /***\n         * Test: Basic Server Instance\n         */\n        test('should expose underlying Server instance', () => {\n            const mcpServer = new McpServer({\n                name: 'test server',\n                version: '1.0'\n            });\n\n            expect(mcpServer.server).toBeDefined();\n        });\n\n        /***\n         * Test: Notification Sending via Server\n         */\n        test('should allow sending notifications via Server', async () => {\n            const mcpServer = new McpServer(\n                {\n                    name: 'test server',\n                    version: '1.0'\n                },\n                { capabilities: { logging: {} } }\n            );\n\n            const notifications: Notification[] = [];\n            const client = new Client({\n                name: 'test client',\n                version: '1.0'\n            });\n            client.fallbackNotificationHandler = async notification => {\n                notifications.push(notification);\n            };\n\n            const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();\n\n            await Promise.all([client.connect(clientTransport), mcpServer.server.connect(serverTransport)]);\n\n            // This should work because we're using the underlying server\n            await expect(\n                mcpServer.server.sendLoggingMessage({\n                    level: 'info',\n                    data: 'Test log message'\n                })\n            ).resolves.not.toThrow();\n\n            expect(notifications).toMatchObject([\n                {\n                    method: 'notifications/message',\n                    params: {\n                        level: 'info',\n                        data: 'Test log message'\n                    }\n                }\n            ]);\n        });\n\n        /***\n         * Test: ctx.mcpReq.log convenience method\n         */\n        test('should send logging messages via ctx.mcpReq.log() convenience method', async () => {\n            const mcpServer = new McpServer(\n                {\n                    name: 'test server',\n                    version: '1.0'\n                },"
+      }
+    ],
+    "lockfileChanged": false
+  },
+  "candidates": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "strategy": "dodgy-diff",
+      "generatedByStrategies": [
+        "dodgy-diff"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "Tool result with structuredContent but no content is mirrored as JSON text",
+      "targetSymbol": "McpServer.setToolRequestHandlers",
+      "hypothesis": "HEAD adds withStructuredContentText which injects a text content block when a tool result has structuredContent but omits content. On BASE the result is projected unchanged (no content), so a client sees no text block. A test asserting the returned content is undefined on BASE will fail on HEAD where content becomes [{type:'text', text: JSON.stringify(structuredContent)}].",
+      "code": "import { Client } from '@modelcontextprotocol/sdk/client/index.js';\nimport { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';\nimport { McpServer } from '../src/server/mcp.js';\nimport { describe, expect, test } from 'vitest';\nimport * as z from 'zod/v4';\n\ndescribe('structuredContent mirroring', () => {\n    test('omitted content stays omitted on BASE', async () => {\n        const mcpServer = new McpServer({ name: 'test server', version: '1.0' });\n        mcpServer.registerTool(\n            'structured_only',\n            {\n                description: 'returns only structured content',\n                outputSchema: z.object({ value: z.number() })\n            },\n            async () => ({ structuredContent: { value: 42 } } as any)\n        );\n\n        const client = new Client({ name: 'test client', version: '1.0' });\n        const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();\n        await Promise.all([client.connect(clientTransport), mcpServer.connect(serverTransport)]);\n\n        const result = await client.callTool({ name: 'structured_only', arguments: {} });\n\n        expect(result.structuredContent).toEqual({ value: 42 });\n        expect(result.content).toBeUndefined();\n\n        await client.close();\n        await mcpServer.close();\n    });\n});",
+      "repairAttempts": 1,
+      "generatedAt": "2026-12-01T22:40:13.788Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "strategy": "dodgy-diff",
+      "generatedByStrategies": [
+        "dodgy-diff"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "Registered tool update callback keeps the new handler",
+      "targetSymbol": "McpServer._createRegisteredTool",
+      "hypothesis": "BASE sets registeredTool.handler = updates.callback when a callback update is applied. HEAD instead assigns registeredTool.handler = currentHandler (the stale original handler), so after update({callback}) the tool still invokes the old callback. A test that updates the callback and asserts the new callback's output will pass on BASE and fail on HEAD.",
+      "code": "import { Client } from '@modelcontextprotocol/sdk/client/index.js';\nimport { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';\nimport { McpServer } from '../src/server/mcp.js';\nimport { describe, expect, test } from 'vitest';\n\ndescribe('registered tool callback update', () => {\n    test('update({callback}) replaces the invoked handler', async () => {\n        const mcpServer = new McpServer({ name: 'test server', version: '1.0' });\n        const registered = mcpServer.registerTool(\n            'greet',\n            { description: 'greets' },\n            async () => ({ content: [{ type: 'text', text: 'original' }] })\n        );\n\n        registered.update({\n            callback: async () => ({ content: [{ type: 'text', text: 'updated' }] })\n        });\n\n        const client = new Client({ name: 'test client', version: '1.0' });\n        const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();\n        await Promise.all([client.connect(clientTransport), mcpServer.connect(serverTransport)]);\n\n        const result = await client.callTool({ name: 'greet', arguments: {} });\n\n        expect(result.content).toEqual([{ type: 'text', text: 'updated' }]);\n\n        await client.close();\n        await mcpServer.close();\n    });\n});",
+      "repairAttempts": 1,
+      "generatedAt": "2026-12-01T22:40:13.788Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "strategy": "intent-aware",
+      "generatedByStrategies": [
+        "intent-aware"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "Tool result with structuredContent and no content is mirrored as JSON text",
+      "targetSymbol": "McpServer.setToolRequestHandlers",
+      "hypothesis": "On BASE, a tool returning only structuredContent (no content) is passed through unchanged to projectCallToolResult, so the client receives no text content. On HEAD, withStructuredContentText injects a text block containing JSON.stringify(structuredContent). A test asserting the BASE behavior (no content block) passes on BASE and fails on HEAD.",
+      "code": "import { Client } from '@modelcontextprotocol/sdk/client/index.js';\nimport { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';\nimport { McpServer } from '../src/server/mcp.js';\nimport { describe, expect, test } from 'vitest';\nimport * as z from 'zod/v4';\n\ndescribe('structuredContent without content', () => {\n    test('BASE leaves content undefined when tool omits content', async () => {\n        const mcpServer = new McpServer({ name: 'test server', version: '1.0' });\n        mcpServer.registerTool(\n            'structured-only',\n            {\n                description: 'returns only structuredContent',\n                outputSchema: z.object({ value: z.number() })\n            },\n            async () => ({ structuredContent: { value: 42 } } as any)\n        );\n\n        const client = new Client({ name: 'test client', version: '1.0' });\n        const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();\n        await Promise.all([client.connect(clientTransport), mcpServer.connect(serverTransport)]);\n\n        const result = await client.callTool({ name: 'structured-only', arguments: {} });\n\n        expect(result.structuredContent).toEqual({ value: 42 });\n        expect(result.content).toBeUndefined();\n\n        await client.close();\n        await mcpServer.close();\n    });\n});",
+      "repairAttempts": 1,
+      "generatedAt": "2026-12-01T22:40:12.580Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "strategy": "intent-aware",
+      "generatedByStrategies": [
+        "intent-aware"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "RegisteredTool.update with callback keeps handler in sync",
+      "targetSymbol": "McpServer._createRegisteredTool",
+      "hypothesis": "On BASE, update({callback}) assigns registeredTool.handler = updates.callback. On HEAD, it assigns registeredTool.handler = currentHandler (the original handler), so the updated callback is not reflected in the handler property. A test that updates the callback and asserts the handler property equals the new callback passes on BASE and fails on HEAD.",
+      "code": "import { describe, expect, test } from 'vitest';\nimport * as z from 'zod/v4';\nimport { McpServer } from '../src/server/mcp.js';\n\ndescribe('RegisteredTool.update callback', () => {\n    test('BASE updates handler to the new callback', () => {\n        const mcpServer = new McpServer({ name: 'test server', version: '1.0' });\n        const original = async () => ({ content: [{ type: 'text' as const, text: 'original' }] });\n        const replacement = async () => ({ content: [{ type: 'text' as const, text: 'replacement' }] });\n\n        const tool = mcpServer.registerTool(\n            'updatable',\n            {\n                description: 'updatable tool',\n                inputSchema: z.object({})\n            },\n            original\n        );\n\n        expect(tool.handler).toBe(original);\n\n        tool.update({ callback: replacement });\n\n        expect(tool.handler).toBe(replacement);\n    });\n});",
+      "repairAttempts": 1,
+      "generatedAt": "2026-12-01T22:40:12.580Z"
+    }
+  ],
+  "receipts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "candidateFilePath": "packages/server/__ephemeral_catch__/dodgy-diff-01.test.ts",
+      "baseSha": "600f69da6fcf2003e7c8da6fbac32f19c1888e0c",
+      "headSha": "5ee54ee30ddc00a914a3d981880f87fdce0e6246",
+      "backend": "local-worktree",
+      "verdict": "INVALID_CANDIDATE",
+      "verdictReason": "Candidate did not pass on base (base: COLLECTION_OR_SETUP_ERROR); head execution short-circuited.",
+      "determinism": {
+        "runsPerRevision": 1,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "600f69da6fcf2003e7c8da6fbac32f19c1888e0c",
+          "runIndex": 1,
+          "outcome": "COLLECTION_OR_SETUP_ERROR",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 839,
+          "numTotalTests": 0,
+          "numPassedTests": 0,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "CollectionOrSetupError",
+              "message": "Error: Cannot find package '@modelcontextprotocol/sdk/client/index.js' imported from <worktree>/packages/server/__ephemeral_catch__/dodgy-diff-01-r1.test.ts\n    at reviveInvokeError (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/module-runner.js:475:14)\n    at Object.invoke (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/module-runner.js:491:33)\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at VitestModuleRunner.getModuleInformation (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/module-runner.js:1086:7)\n    at request (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/module-runner.js:1103:83)\n    at <worktree>/packages/server/__ephemeral_catch__/dodgy-diff-01-r1.test.ts:1:1\n    at VitestModuleEvaluator._runInlinedModu",
+              "classification": "COLLECTION_OR_SETUP_ERROR",
+              "rawStack": "Error: Cannot find package '@modelcontextprotocol/sdk/client/index.js' imported from <worktree>/packages/server/__ephemeral_catch__/dodgy-diff-01-r1.test.ts\n    at reviveInvokeError (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/module-runner.js:475:14)\n    at Object.invoke (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/module-runner.js:491:33)\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at VitestModuleRunner.getModuleInformation (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/module-runner.js:1086:7)\n    at request (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/module-runner.js:1103:83)\n    at <worktree>/packages/server/__ephemeral_catch__/dodgy-diff-01-r1.test.ts:1:1\n    at VitestModuleEvaluator._runInlinedModule (<repo>/node_modules/.pnpm/vitest@4.1.2_@opentelemetry_4e5912702fcfb5d533cda5bd00939573/node_modules/vitest/dist/module-evaluator.js:206:4)\n    at VitestModuleRunner.directRequest (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/module-runner.js:1146:59)\n    at VitestModuleRunner.cachedRequest (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/module-runner.js:1053:73)\n    at VitestModuleRunner.import (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/module-runner.js:1014:10)"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-01-r1.json\n",
+          "stderrExcerpt": "[tsconfig-paths] An error occurred while parsing \"<worktree>\\examples\\client-quickstart\\tsconfig.json\". See below for details. To disable this message, set the `ignoreConfigErrors` option to true.\nTSConfckParseError: failed to resolve \"extends\":\"@modelcontextprotocol/tsconfig\" in <worktree>\\examples\\client-quickstart\\tsconfig.json\n    at resolveExtends (<repo>/node_modules/.pnpm/tsconfck@3.1.6_typescript@5.9.3/node_modules/tsconfck/src/parse.js:262:8)\n    at parseExtends (<repo>/node_modules/.pnpm/tsconfck@3.1.6_typescript@5.9.3/node_modules/tsconfck/src/parse.js:197:24)\n    ... 3 lines matching cause stack trace ...\n    at async Promise.all (index 1)\n    at async resolveConfig (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/chunks/config.js:35673:2)\n    at async _createServer (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/chunks/config.js:25361:67)\n    at async createViteServer (<repo>/node_modules/.pnpm/vitest@4.1.2_@opentelemetry_4e5912702fcfb5d533cda5bd00939573/node_modules/vitest/dist/chunks/cli-api.Bxr1Nn49.js:8820:17)\n    at async createVitest (<repo>/node_modules/.pnpm/vitest@4.1.2_@opentelemetry_4e5912702fcfb5d533cda5bd00939573/node_modules/vitest/dist/chunks/cli-api.Bxr1Nn49.js:14161:18) {\n  code: 'EXTENDS_RESOLVE',\n  cause: Error: Cannot find module '@modelcontextprotocol/tsconfig/tsconfig.json'\n  Require stack:\n  - <worktree>\\examples\\client-quickstart\\tsconfig.json\n      at Module._resolveFilename (node:internal/modules/cjs/loader:1603:15)\n      at wrapResolveFilename (node:internal/modules/cjs/loader:1145:27)\n      at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1196:12)\n      at require.resolve (node:internal/modules/helpers:336:31)\n      at resolveExtends (<repo>/node_modules/.pnpm/tsconfck@3.1.6_typescript@5.9.3/node_modules/tsconfck/src/parse.js:256:15)\n      at parseExtends (<repo>/node_modules/.pnpm/tsconfck@3.1.6_typescript@5.9.3/node_modules/tsconfck/src/parse.js:197:24)\n      at Module.parse (<repo>/node_modules/.pnpm/tsconfck@3.1.6_typescript@5.9.3/node_modules/tsconfck/src/parse.js:54:23)\n      at async Promise.all (index 3)\n      at async BasicMinimalPluginContext.configResolved (<repo>/node_modules/.pnpm/vite-tsconfig-paths@5.1.4_s_b2f9a99dd17adaf6f5012b1497e30f9d/node_modules/vite-tsconfig-paths/dist/index.js:117:9)\n      at async Promise.all (index 1) {\n    code: 'MODULE_NOT_FOUND',\n    requireStack: [\n      '<capture-tmp>\\\\jittest-ts-runs\\\\run-1796164813789-515d8400\\\\base\\\\examples\\\\client-quickstart\\\\tsconfig.json'\n    ]\n  },\n  tsconfigFile: '<capture-tmp>\\\\jittest-ts-runs\\\\run-1796164813789-515d8400\\\\base\\\\examples\\\\client-quickstart\\\\tsconfig.json'\n}\n[tsconfig-paths] An error occurred while parsing \"<worktree>\\common\\vitest-config\\tsconfig.json\". See below for details.\nTSConfckParseError: failed to resolve \"extends\":\"@modelcontextprotocol/tsconfig\" in <worktree>\\common\\vitest-config\\tsconfig.json\n    at resolveExtends (<repo>/node_modules/.pnpm/tsconfck@3.1.6_typescript@5.9.3/node_modules/tsconfck/src/parse.js:262:8)\n    at parseExtends (<repo>/node_modules/.pnpm/tsconfck@3.1.6_typescript@5.9.3/node_modules/tsconfck/src/parse.js:197:24)\n    ... 3 lines matching cause stack trace ...\n    at async Promise.all (index 1)\n    at async resolveConfig (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/chunks/config.js:35673:2)\n    at async _createServer (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/chunks/config.js:25361:67)\n    at async createViteServer (<repo>/node_modules/.pnpm/vitest@4.1.2_@opentelemetry_4e5912702fcfb5d533cda5bd00939573/node_modules/vitest/dist/chunks/cli-api.Bxr1Nn49.js:8820:17)\n    at async createVitest (<repo>/node_modules/.pnpm/vitest@4.1.2_@opentelemetry_4e5912702fcfb5d533cda5bd0093"
+        }
+      ],
+      "headRuns": [],
+      "environment": {
+        "installStrategy": "linked-node-modules",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T22:40:18.691Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "candidateFilePath": "packages/server/__ephemeral_catch__/dodgy-diff-02.test.ts",
+      "baseSha": "600f69da6fcf2003e7c8da6fbac32f19c1888e0c",
+      "headSha": "5ee54ee30ddc00a914a3d981880f87fdce0e6246",
+      "backend": "local-worktree",
+      "verdict": "INVALID_CANDIDATE",
+      "verdictReason": "Candidate did not pass on base (base: COLLECTION_OR_SETUP_ERROR); head execution short-circuited.",
+      "determinism": {
+        "runsPerRevision": 1,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "600f69da6fcf2003e7c8da6fbac32f19c1888e0c",
+          "runIndex": 1,
+          "outcome": "COLLECTION_OR_SETUP_ERROR",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 890,
+          "numTotalTests": 0,
+          "numPassedTests": 0,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "CollectionOrSetupError",
+              "message": "Error: Cannot find package '@modelcontextprotocol/sdk/client/index.js' imported from <worktree>/packages/server/__ephemeral_catch__/dodgy-diff-02-r1.test.ts\n    at reviveInvokeError (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/module-runner.js:475:14)\n    at Object.invoke (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/module-runner.js:491:33)\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at VitestModuleRunner.getModuleInformation (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/module-runner.js:1086:7)\n    at request (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/module-runner.js:1103:83)\n    at <worktree>/packages/server/__ephemeral_catch__/dodgy-diff-02-r1.test.ts:1:1\n    at VitestModuleEvaluator._runInlinedModu",
+              "classification": "COLLECTION_OR_SETUP_ERROR",
+              "rawStack": "Error: Cannot find package '@modelcontextprotocol/sdk/client/index.js' imported from <worktree>/packages/server/__ephemeral_catch__/dodgy-diff-02-r1.test.ts\n    at reviveInvokeError (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/module-runner.js:475:14)\n    at Object.invoke (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/module-runner.js:491:33)\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at VitestModuleRunner.getModuleInformation (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/module-runner.js:1086:7)\n    at request (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/module-runner.js:1103:83)\n    at <worktree>/packages/server/__ephemeral_catch__/dodgy-diff-02-r1.test.ts:1:1\n    at VitestModuleEvaluator._runInlinedModule (<repo>/node_modules/.pnpm/vitest@4.1.2_@opentelemetry_4e5912702fcfb5d533cda5bd00939573/node_modules/vitest/dist/module-evaluator.js:206:4)\n    at VitestModuleRunner.directRequest (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/module-runner.js:1146:59)\n    at VitestModuleRunner.cachedRequest (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/module-runner.js:1053:73)\n    at VitestModuleRunner.import (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/module-runner.js:1014:10)"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-02-r1.json\n",
+          "stderrExcerpt": "[tsconfig-paths] An error occurred while parsing \"<worktree>\\examples\\client-quickstart\\tsconfig.json\". See below for details. To disable this message, set the `ignoreConfigErrors` option to true.\nTSConfckParseError: failed to resolve \"extends\":\"@modelcontextprotocol/tsconfig\" in <worktree>\\examples\\client-quickstart\\tsconfig.json\n    at resolveExtends (<repo>/node_modules/.pnpm/tsconfck@3.1.6_typescript@5.9.3/node_modules/tsconfck/src/parse.js:262:8)\n    at parseExtends (<repo>/node_modules/.pnpm/tsconfck@3.1.6_typescript@5.9.3/node_modules/tsconfck/src/parse.js:197:24)\n    ... 3 lines matching cause stack trace ...\n    at async Promise.all (index 1)\n    at async resolveConfig (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/chunks/config.js:35673:2)\n    at async _createServer (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/chunks/config.js:25361:67)\n    at async createViteServer (<repo>/node_modules/.pnpm/vitest@4.1.2_@opentelemetry_4e5912702fcfb5d533cda5bd00939573/node_modules/vitest/dist/chunks/cli-api.Bxr1Nn49.js:8820:17)\n    at async createVitest (<repo>/node_modules/.pnpm/vitest@4.1.2_@opentelemetry_4e5912702fcfb5d533cda5bd00939573/node_modules/vitest/dist/chunks/cli-api.Bxr1Nn49.js:14161:18) {\n  code: 'EXTENDS_RESOLVE',\n  cause: Error: Cannot find module '@modelcontextprotocol/tsconfig/tsconfig.json'\n  Require stack:\n  - <worktree>\\examples\\client-quickstart\\tsconfig.json\n      at Module._resolveFilename (node:internal/modules/cjs/loader:1603:15)\n      at wrapResolveFilename (node:internal/modules/cjs/loader:1145:27)\n      at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1196:12)\n      at require.resolve (node:internal/modules/helpers:336:31)\n      at resolveExtends (<repo>/node_modules/.pnpm/tsconfck@3.1.6_typescript@5.9.3/node_modules/tsconfck/src/parse.js:256:15)\n      at parseExtends (<repo>/node_modules/.pnpm/tsconfck@3.1.6_typescript@5.9.3/node_modules/tsconfck/src/parse.js:197:24)\n      at Module.parse (<repo>/node_modules/.pnpm/tsconfck@3.1.6_typescript@5.9.3/node_modules/tsconfck/src/parse.js:54:23)\n      at async Promise.all (index 3)\n      at async BasicMinimalPluginContext.configResolved (<repo>/node_modules/.pnpm/vite-tsconfig-paths@5.1.4_s_b2f9a99dd17adaf6f5012b1497e30f9d/node_modules/vite-tsconfig-paths/dist/index.js:117:9)\n      at async Promise.all (index 1) {\n    code: 'MODULE_NOT_FOUND',\n    requireStack: [\n      '<capture-tmp>\\\\jittest-ts-runs\\\\run-1796164813789-515d8400\\\\base\\\\examples\\\\client-quickstart\\\\tsconfig.json'\n    ]\n  },\n  tsconfigFile: '<capture-tmp>\\\\jittest-ts-runs\\\\run-1796164813789-515d8400\\\\base\\\\examples\\\\client-quickstart\\\\tsconfig.json'\n}\n[tsconfig-paths] An error occurred while parsing \"<worktree>\\common\\vitest-config\\tsconfig.json\". See below for details.\nTSConfckParseError: failed to resolve \"extends\":\"@modelcontextprotocol/tsconfig\" in <worktree>\\common\\vitest-config\\tsconfig.json\n    at resolveExtends (<repo>/node_modules/.pnpm/tsconfck@3.1.6_typescript@5.9.3/node_modules/tsconfck/src/parse.js:262:8)\n    at parseExtends (<repo>/node_modules/.pnpm/tsconfck@3.1.6_typescript@5.9.3/node_modules/tsconfck/src/parse.js:197:24)\n    ... 3 lines matching cause stack trace ...\n    at async Promise.all (index 1)\n    at async resolveConfig (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/chunks/config.js:35673:2)\n    at async _createServer (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/chunks/config.js:25361:67)\n    at async createViteServer (<repo>/node_modules/.pnpm/vitest@4.1.2_@opentelemetry_4e5912702fcfb5d533cda5bd00939573/node_modules/vitest/dist/chunks/cli-api.Bxr1Nn49.js:8820:17)\n    at async createVitest (<repo>/node_modules/.pnpm/vitest@4.1.2_@opentelemetry_4e5912702fcfb5d533cda5bd0093"
+        }
+      ],
+      "headRuns": [],
+      "environment": {
+        "installStrategy": "linked-node-modules",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T22:40:22.394Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "candidateFilePath": "packages/server/__ephemeral_catch__/intent-aware-01.test.ts",
+      "baseSha": "600f69da6fcf2003e7c8da6fbac32f19c1888e0c",
+      "headSha": "5ee54ee30ddc00a914a3d981880f87fdce0e6246",
+      "backend": "local-worktree",
+      "verdict": "INVALID_CANDIDATE",
+      "verdictReason": "Candidate did not pass on base (base: COLLECTION_OR_SETUP_ERROR); head execution short-circuited.",
+      "determinism": {
+        "runsPerRevision": 1,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "600f69da6fcf2003e7c8da6fbac32f19c1888e0c",
+          "runIndex": 1,
+          "outcome": "COLLECTION_OR_SETUP_ERROR",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 745,
+          "numTotalTests": 0,
+          "numPassedTests": 0,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "CollectionOrSetupError",
+              "message": "Error: Cannot find package '@modelcontextprotocol/sdk/client/index.js' imported from <worktree>/packages/server/__ephemeral_catch__/intent-aware-01-r1.test.ts\n    at reviveInvokeError (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/module-runner.js:475:14)\n    at Object.invoke (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/module-runner.js:491:33)\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at VitestModuleRunner.getModuleInformation (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/module-runner.js:1086:7)\n    at request (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/module-runner.js:1103:83)\n    at <worktree>/packages/server/__ephemeral_catch__/intent-aware-01-r1.test.ts:1:1\n    at VitestModuleEvaluator._runInlined",
+              "classification": "COLLECTION_OR_SETUP_ERROR",
+              "rawStack": "Error: Cannot find package '@modelcontextprotocol/sdk/client/index.js' imported from <worktree>/packages/server/__ephemeral_catch__/intent-aware-01-r1.test.ts\n    at reviveInvokeError (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/module-runner.js:475:14)\n    at Object.invoke (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/module-runner.js:491:33)\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at VitestModuleRunner.getModuleInformation (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/module-runner.js:1086:7)\n    at request (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/module-runner.js:1103:83)\n    at <worktree>/packages/server/__ephemeral_catch__/intent-aware-01-r1.test.ts:1:1\n    at VitestModuleEvaluator._runInlinedModule (<repo>/node_modules/.pnpm/vitest@4.1.2_@opentelemetry_4e5912702fcfb5d533cda5bd00939573/node_modules/vitest/dist/module-evaluator.js:206:4)\n    at VitestModuleRunner.directRequest (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/module-runner.js:1146:59)\n    at VitestModuleRunner.cachedRequest (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/module-runner.js:1053:73)\n    at VitestModuleRunner.import (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/module-runner.js:1014:10)"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-01-r1.json\n",
+          "stderrExcerpt": "[tsconfig-paths] An error occurred while parsing \"<worktree>\\packages\\client\\tsconfig.json\". See below for details. To disable this message, set the `ignoreConfigErrors` option to true.\nTSConfckParseError: failed to resolve \"extends\":\"@modelcontextprotocol/tsconfig\" in <worktree>\\packages\\client\\tsconfig.json\n    at resolveExtends (<repo>/node_modules/.pnpm/tsconfck@3.1.6_typescript@5.9.3/node_modules/tsconfck/src/parse.js:262:8)\n    at parseExtends (<repo>/node_modules/.pnpm/tsconfck@3.1.6_typescript@5.9.3/node_modules/tsconfck/src/parse.js:197:24)\n    ... 3 lines matching cause stack trace ...\n    at async Promise.all (index 1)\n    at async resolveConfig (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/chunks/config.js:35673:2)\n    at async _createServer (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/chunks/config.js:25361:67)\n    at async createViteServer (<repo>/node_modules/.pnpm/vitest@4.1.2_@opentelemetry_4e5912702fcfb5d533cda5bd00939573/node_modules/vitest/dist/chunks/cli-api.Bxr1Nn49.js:8820:17)\n    at async createVitest (<repo>/node_modules/.pnpm/vitest@4.1.2_@opentelemetry_4e5912702fcfb5d533cda5bd00939573/node_modules/vitest/dist/chunks/cli-api.Bxr1Nn49.js:14161:18) {\n  code: 'EXTENDS_RESOLVE',\n  cause: Error: Cannot find module '@modelcontextprotocol/tsconfig/tsconfig.json'\n  Require stack:\n  - <worktree>\\packages\\client\\tsconfig.json\n      at Module._resolveFilename (node:internal/modules/cjs/loader:1603:15)\n      at wrapResolveFilename (node:internal/modules/cjs/loader:1145:27)\n      at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1196:12)\n      at require.resolve (node:internal/modules/helpers:336:31)\n      at resolveExtends (<repo>/node_modules/.pnpm/tsconfck@3.1.6_typescript@5.9.3/node_modules/tsconfck/src/parse.js:256:15)\n      at parseExtends (<repo>/node_modules/.pnpm/tsconfck@3.1.6_typescript@5.9.3/node_modules/tsconfck/src/parse.js:197:24)\n      at Module.parse (<repo>/node_modules/.pnpm/tsconfck@3.1.6_typescript@5.9.3/node_modules/tsconfck/src/parse.js:54:23)\n      at async Promise.all (index 1)\n      at async BasicMinimalPluginContext.configResolved (<repo>/node_modules/.pnpm/vite-tsconfig-paths@5.1.4_s_b2f9a99dd17adaf6f5012b1497e30f9d/node_modules/vite-tsconfig-paths/dist/index.js:117:9)\n      at async Promise.all (index 1) {\n    code: 'MODULE_NOT_FOUND',\n    requireStack: [\n      '<capture-tmp>\\\\jittest-ts-runs\\\\run-1796164813789-515d8400\\\\base\\\\packages\\\\client\\\\tsconfig.json'\n    ]\n  },\n  tsconfigFile: '<capture-tmp>\\\\jittest-ts-runs\\\\run-1796164813789-515d8400\\\\base\\\\packages\\\\client\\\\tsconfig.json'\n}\n[tsconfig-paths] An error occurred while parsing \"<worktree>\\common\\vitest-config\\tsconfig.json\". See below for details.\nTSConfckParseError: failed to resolve \"extends\":\"@modelcontextprotocol/tsconfig\" in <worktree>\\common\\vitest-config\\tsconfig.json\n    at resolveExtends (<repo>/node_modules/.pnpm/tsconfck@3.1.6_typescript@5.9.3/node_modules/tsconfck/src/parse.js:262:8)\n    at parseExtends (<repo>/node_modules/.pnpm/tsconfck@3.1.6_typescript@5.9.3/node_modules/tsconfck/src/parse.js:197:24)\n    ... 3 lines matching cause stack trace ...\n    at async Promise.all (index 1)\n    at async resolveConfig (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/chunks/config.js:35673:2)\n    at async _createServer (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/chunks/config.js:25361:67)\n    at async createViteServer (<repo>/node_modules/.pnpm/vitest@4.1.2_@opentelemetry_4e5912702fcfb5d533cda5bd00939573/node_modules/vitest/dist/chunks/cli-api.Bxr1Nn49.js:8820:17)\n    at async createVitest (<repo>/node_modules/.pnpm/vitest@4.1.2_@opentelemetry_4e5912702fcfb5d533cda5bd00939573/node_modules/vitest/dist/chunks/cli-api.Bxr1Nn49.j"
+        }
+      ],
+      "headRuns": [],
+      "environment": {
+        "installStrategy": "linked-node-modules",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T22:40:25.381Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "candidateFilePath": "packages/server/__ephemeral_catch__/intent-aware-02.test.ts",
+      "baseSha": "600f69da6fcf2003e7c8da6fbac32f19c1888e0c",
+      "headSha": "5ee54ee30ddc00a914a3d981880f87fdce0e6246",
+      "backend": "local-worktree",
+      "verdict": "INVALID_CANDIDATE",
+      "verdictReason": "Candidate did not pass on base (base: COLLECTION_OR_SETUP_ERROR); head execution short-circuited.",
+      "determinism": {
+        "runsPerRevision": 1,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "600f69da6fcf2003e7c8da6fbac32f19c1888e0c",
+          "runIndex": 1,
+          "outcome": "COLLECTION_OR_SETUP_ERROR",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 943,
+          "numTotalTests": 0,
+          "numPassedTests": 0,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "CollectionOrSetupError",
+              "message": "Error: Cannot find package '@modelcontextprotocol/core/internal' imported from <repo>/packages/core-internal/src/shared/auth.ts\n    at reviveInvokeError (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/module-runner.js:475:14)\n    at Object.invoke (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/module-runner.js:491:33)\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at VitestModuleRunner.getModuleInformation (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/module-runner.js:1086:7)\n    at request (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/module-runner.js:1103:83)\n    at <repo>/packages/core-internal/src/shared/auth.ts:24:1\n    at VitestModuleEvaluator._runInlinedModule (<repo>/node_modules/.pnpm/vitest@4.1.2_@opentel",
+              "classification": "COLLECTION_OR_SETUP_ERROR",
+              "rawStack": "Error: Cannot find package '@modelcontextprotocol/core/internal' imported from <repo>/packages/core-internal/src/shared/auth.ts\n    at reviveInvokeError (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/module-runner.js:475:14)\n    at Object.invoke (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/module-runner.js:491:33)\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at VitestModuleRunner.getModuleInformation (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/module-runner.js:1086:7)\n    at request (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/module-runner.js:1103:83)\n    at <repo>/packages/core-internal/src/shared/auth.ts:24:1\n    at VitestModuleEvaluator._runInlinedModule (<repo>/node_modules/.pnpm/vitest@4.1.2_@opentelemetry_4e5912702fcfb5d533cda5bd00939573/node_modules/vitest/dist/module-evaluator.js:206:4)\n    at VitestModuleRunner.directRequest (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/module-runner.js:1146:59)\n    at VitestModuleRunner.cachedRequest (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/module-runner.js:1053:73)\n    at <repo>/packages/core-internal/src/index.ts:5:1"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-02-r1.json\n",
+          "stderrExcerpt": "[tsconfig-paths] An error occurred while parsing \"<worktree>\\common\\vitest-config\\tsconfig.json\". See below for details. To disable this message, set the `ignoreConfigErrors` option to true.\nTSConfckParseError: failed to resolve \"extends\":\"@modelcontextprotocol/tsconfig\" in <worktree>\\common\\vitest-config\\tsconfig.json\n    at resolveExtends (<repo>/node_modules/.pnpm/tsconfck@3.1.6_typescript@5.9.3/node_modules/tsconfck/src/parse.js:262:8)\n    at parseExtends (<repo>/node_modules/.pnpm/tsconfck@3.1.6_typescript@5.9.3/node_modules/tsconfck/src/parse.js:197:24)\n    ... 3 lines matching cause stack trace ...\n    at async Promise.all (index 1)\n    at async resolveConfig (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/chunks/config.js:35673:2)\n    at async _createServer (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/chunks/config.js:25361:67)\n    at async createViteServer (<repo>/node_modules/.pnpm/vitest@4.1.2_@opentelemetry_4e5912702fcfb5d533cda5bd00939573/node_modules/vitest/dist/chunks/cli-api.Bxr1Nn49.js:8820:17)\n    at async createVitest (<repo>/node_modules/.pnpm/vitest@4.1.2_@opentelemetry_4e5912702fcfb5d533cda5bd00939573/node_modules/vitest/dist/chunks/cli-api.Bxr1Nn49.js:14161:18) {\n  code: 'EXTENDS_RESOLVE',\n  cause: Error: Cannot find module '@modelcontextprotocol/tsconfig/tsconfig.json'\n  Require stack:\n  - <worktree>\\common\\vitest-config\\tsconfig.json\n      at Module._resolveFilename (node:internal/modules/cjs/loader:1603:15)\n      at wrapResolveFilename (node:internal/modules/cjs/loader:1145:27)\n      at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1196:12)\n      at require.resolve (node:internal/modules/helpers:336:31)\n      at resolveExtends (<repo>/node_modules/.pnpm/tsconfck@3.1.6_typescript@5.9.3/node_modules/tsconfck/src/parse.js:256:15)\n      at parseExtends (<repo>/node_modules/.pnpm/tsconfck@3.1.6_typescript@5.9.3/node_modules/tsconfck/src/parse.js:197:24)\n      at Module.parse (<repo>/node_modules/.pnpm/tsconfck@3.1.6_typescript@5.9.3/node_modules/tsconfck/src/parse.js:54:23)\n      at async Promise.all (index 2)\n      at async BasicMinimalPluginContext.configResolved (<repo>/node_modules/.pnpm/vite-tsconfig-paths@5.1.4_s_b2f9a99dd17adaf6f5012b1497e30f9d/node_modules/vite-tsconfig-paths/dist/index.js:117:9)\n      at async Promise.all (index 1) {\n    code: 'MODULE_NOT_FOUND',\n    requireStack: [\n      '<capture-tmp>\\\\jittest-ts-runs\\\\run-1796164813789-515d8400\\\\base\\\\common\\\\vitest-config\\\\tsconfig.json'\n    ]\n  },\n  tsconfigFile: '<capture-tmp>\\\\jittest-ts-runs\\\\run-1796164813789-515d8400\\\\base\\\\common\\\\vitest-config\\\\tsconfig.json'\n}\n[tsconfig-paths] An error occurred while parsing \"<worktree>\\packages\\client\\tsconfig.json\". See below for details.\nTSConfckParseError: failed to resolve \"extends\":\"@modelcontextprotocol/tsconfig\" in <worktree>\\packages\\client\\tsconfig.json\n    at resolveExtends (<repo>/node_modules/.pnpm/tsconfck@3.1.6_typescript@5.9.3/node_modules/tsconfck/src/parse.js:262:8)\n    at parseExtends (<repo>/node_modules/.pnpm/tsconfck@3.1.6_typescript@5.9.3/node_modules/tsconfck/src/parse.js:197:24)\n    ... 3 lines matching cause stack trace ...\n    at async Promise.all (index 1)\n    at async resolveConfig (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/chunks/config.js:35673:2)\n    at async _createServer (<repo>/node_modules/.pnpm/vite@7.3.0_@types+node@24.12.0_tsx@4.21.0_yaml@2.8.3/node_modules/vite/dist/node/chunks/config.js:25361:67)\n    at async createViteServer (<repo>/node_modules/.pnpm/vitest@4.1.2_@opentelemetry_4e5912702fcfb5d533cda5bd00939573/node_modules/vitest/dist/chunks/cli-api.Bxr1Nn49.js:8820:17)\n    at async createVitest (<repo>/node_modules/.pnpm/vitest@4.1.2_@opentelemetry_4e5912702fcfb5d533cda5bd00939573/node_modules/vitest/dist/chunks/cli"
+        }
+      ],
+      "headRuns": [],
+      "environment": {
+        "installStrategy": "linked-node-modules",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T22:40:28.362Z"
+    }
+  ],
+  "rubFakeVerdicts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "action": "KILL",
+      "priorScore": 0,
+      "scoreDelta": 0,
+      "summary": "Killed: candidate receipt verdict is \"INVALID_CANDIDATE\" (expected \"VERIFIED_WEAK_CATCH\").",
+      "findings": [
+        {
+          "ruleId": "RF_KILL_NON_WEAK_CATCH",
+          "severity": "KILL",
+          "weight": 0,
+          "message": "Receipt verdict \"INVALID_CANDIDATE\" is not VERIFIED_WEAK_CATCH.",
+          "evidence": "Candidate did not pass on base (base: COLLECTION_OR_SETUP_ERROR); head execution short-circuited."
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 2,
+        "strongAssertionCount": 1,
+        "weakAssertionCount": 1,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 1,
+        "targetedChangedSymbols": [
+          "McpServer._createRegisteredTool",
+          "McpServer.setToolRequestHandlers"
+        ],
+        "matchedChangedFiles": [
+          "packages/server/src/server/mcp.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "action": "KILL",
+      "priorScore": 0,
+      "scoreDelta": 0,
+      "summary": "Killed: candidate receipt verdict is \"INVALID_CANDIDATE\" (expected \"VERIFIED_WEAK_CATCH\").",
+      "findings": [
+        {
+          "ruleId": "RF_KILL_NON_WEAK_CATCH",
+          "severity": "KILL",
+          "weight": 0,
+          "message": "Receipt verdict \"INVALID_CANDIDATE\" is not VERIFIED_WEAK_CATCH.",
+          "evidence": "Candidate did not pass on base (base: COLLECTION_OR_SETUP_ERROR); head execution short-circuited."
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 1,
+        "strongAssertionCount": 1,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "McpServer._createRegisteredTool",
+          "McpServer.setToolRequestHandlers"
+        ],
+        "matchedChangedFiles": [
+          "packages/server/src/server/mcp.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "action": "KILL",
+      "priorScore": 0,
+      "scoreDelta": 0,
+      "summary": "Killed: candidate receipt verdict is \"INVALID_CANDIDATE\" (expected \"VERIFIED_WEAK_CATCH\").",
+      "findings": [
+        {
+          "ruleId": "RF_KILL_NON_WEAK_CATCH",
+          "severity": "KILL",
+          "weight": 0,
+          "message": "Receipt verdict \"INVALID_CANDIDATE\" is not VERIFIED_WEAK_CATCH.",
+          "evidence": "Candidate did not pass on base (base: COLLECTION_OR_SETUP_ERROR); head execution short-circuited."
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 2,
+        "strongAssertionCount": 1,
+        "weakAssertionCount": 1,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 1,
+        "targetedChangedSymbols": [
+          "McpServer._createRegisteredTool",
+          "McpServer.setToolRequestHandlers"
+        ],
+        "matchedChangedFiles": [
+          "packages/server/src/server/mcp.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "action": "KILL",
+      "priorScore": 0,
+      "scoreDelta": 0,
+      "summary": "Killed: candidate receipt verdict is \"INVALID_CANDIDATE\" (expected \"VERIFIED_WEAK_CATCH\").",
+      "findings": [
+        {
+          "ruleId": "RF_KILL_NON_WEAK_CATCH",
+          "severity": "KILL",
+          "weight": 0,
+          "message": "Receipt verdict \"INVALID_CANDIDATE\" is not VERIFIED_WEAK_CATCH.",
+          "evidence": "Candidate did not pass on base (base: COLLECTION_OR_SETUP_ERROR); head execution short-circuited."
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 2,
+        "strongAssertionCount": 2,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "McpServer._createRegisteredTool",
+          "McpServer.setToolRequestHandlers"
+        ],
+        "matchedChangedFiles": [
+          "packages/server/src/server/mcp.ts"
+        ]
+      }
+    }
+  ],
+  "assessments": [],
+  "surfacedCatches": [],
+  "telemetry": {
+    "totalDurationMs": 29838,
+    "inputTokens": 14045,
+    "outputTokens": 3163,
+    "funnel": {
+      "generated": 4,
+      "repairedOnBase": 4,
+      "verifiedWeakCatches": 0,
+      "survivedRubFake": 0,
+      "assessed": 0,
+      "surfaced": 0
+    },
+    "targetPackages": [
+      "packages/server"
+    ]
+  },
+  "completedAt": "2026-12-01T22:40:28.807Z"
+}

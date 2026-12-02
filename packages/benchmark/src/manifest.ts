@@ -17,6 +17,11 @@ export type ConstructionMethod = z.infer<typeof ConstructionMethodSchema>;
 export const BenchmarkSplitSchema = z.enum(['dev', 'eval']);
 export type BenchmarkSplit = z.infer<typeof BenchmarkSplitSchema>;
 
+/** File-system-safe stem for a case's checkpoint/recording files (one definition, D23). */
+export function caseFileStem(caseId: string): string {
+  return caseId.replace(/[^A-Za-z0-9._-]/g, '_');
+}
+
 const POSITIVE_METHODS = new Set<ConstructionMethod>(['true_historical_bug', 'reverted_fix_proxy']);
 
 export const BenchmarkRepoSpecSchema = z.object({
@@ -92,6 +97,7 @@ export const BenchmarkManifestSchema = z
     }
 
     const caseIds = new Set<string>();
+    const stems = new Map<string, string>();
     const commitPairSplit = new Map<string, { split: BenchmarkSplit; caseId: string }>();
 
     for (const [idx, c] of manifest.cases.entries()) {
@@ -103,6 +109,18 @@ export const BenchmarkManifestSchema = z
         });
       }
       caseIds.add(c.id);
+
+      // Distinct ids must not share checkpoint files (e.g. `a/b` and `a_b`) (B32).
+      const stem = caseFileStem(c.id);
+      const stemOwner = stems.get(stem);
+      if (stemOwner !== undefined && stemOwner !== c.id) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['cases', idx, 'id'],
+          message: `Case id "${c.id}" maps to the same file stem "${stem}" as "${stemOwner}"`,
+        });
+      }
+      stems.set(stem, c.id);
 
       if (!repoIds.has(c.repoId)) {
         ctx.addIssue({

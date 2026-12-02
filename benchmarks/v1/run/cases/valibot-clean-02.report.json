@@ -1,0 +1,818 @@
+{
+  "schemaVersion": "1.1",
+  "provenance": {
+    "toolVersion": "0.1.0",
+    "nodeVersion": "v26.13.1",
+    "platform": "win32-arm64",
+    "config": {
+      "benchmarkCaseId": "valibot-clean-02",
+      "maxCandidates": 4,
+      "confirmationRuns": 1,
+      "assessKilledCandidatesForAblation": true
+    },
+    "llm": {
+      "generator": {
+        "provider": "openrouter",
+        "model": "deepseek/deepseek-v4.1-flash-1017"
+      },
+      "judges": [
+        {
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017"
+        }
+      ],
+      "judgeIsGenerator": true
+    },
+    "replay": false
+  },
+  "repoRoot": "<capture-tmp>\\jittest-bench-repos\\valibot",
+  "baseSha": "8f8e6c368ce3ba54d68c1cba8d23a4e8e00ac7fd",
+  "headSha": "d4da61a0ac696f8421f97328f329a560b67143a9",
+  "diffContext": {
+    "schemaVersion": "1.0",
+    "repoRoot": "<capture-tmp>\\jittest-bench-repos\\valibot",
+    "baseSha": "8f8e6c368ce3ba54d68c1cba8d23a4e8e00ac7fd",
+    "headSha": "d4da61a0ac696f8421f97328f329a560b67143a9",
+    "extractedAt": "2026-12-01T22:35:29.166Z",
+    "changeMetadata": {
+      "commitMessages": [
+        "perf: optimize Luhn and ISBN validation (#1634)\n\n* perf: optimize Luhn and ISBN validation\n\n* test(isbn): cover invalid characters in checksum helpers\n\n* test(isbn): add additional test cases for valid ISBN formats\n\n* docs: add changelog entry for Luhn and ISBN optimization\n\n---------\n\nCo-authored-by: Fabian Hiller <hillerfabian11@gmail.com>"
+      ],
+      "prTitle": "perf: optimize Luhn and ISBN validation (#1634)",
+      "prBody": "Original upstream commit d4da61a0: perf: optimize Luhn and ISBN validation (#1634)"
+    },
+    "owningPackages": [
+      {
+        "name": "valibot",
+        "rootDir": "<capture-tmp>\\jittest-bench-repos\\valibot\\library",
+        "relativeRootDir": "library",
+        "packageManager": "pnpm",
+        "tsconfigPath": "library/tsconfig.json",
+        "vitestConfigPath": "library/vitest.config.ts"
+      }
+    ],
+    "changedFiles": [
+      {
+        "path": "library/CHANGELOG.md",
+        "status": "modified",
+        "category": "other",
+        "hunks": [
+          {
+            "oldStart": 6,
+            "oldCount": 0,
+            "newStart": 7,
+            "newCount": 1,
+            "addedLines": [
+              "- Change `isbn`, `creditCard` and `imei` actions to check digits by character code instead of splitting and parsing the input to improve performance (pull request #1634)"
+            ],
+            "removedLines": []
+          }
+        ]
+      },
+      {
+        "path": "library/src/actions/isbn/utils/_isIsbn10.test.ts",
+        "status": "modified",
+        "category": "test",
+        "hunks": [
+          {
+            "oldStart": 22,
+            "oldCount": 0,
+            "newStart": 23,
+            "newCount": 1,
+            "addedLines": [
+              "    expect(_isIsbn10('03064061a2')).toBe(false);"
+            ],
+            "removedLines": []
+          }
+        ]
+      },
+      {
+        "path": "library/src/actions/isbn/utils/_isIsbn10.ts",
+        "status": "modified",
+        "category": "source",
+        "hunks": [
+          {
+            "oldStart": 11,
+            "oldCount": 1,
+            "newStart": 10,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "  const digits = input.split('').map((c) => (c === 'X' ? 10 : parseInt(c)));"
+            ]
+          },
+          {
+            "oldStart": 14,
+            "oldCount": 1,
+            "newStart": 13,
+            "newCount": 8,
+            "addedLines": [
+              "    const charCode = input.charCodeAt(i);",
+              "    if (charCode === 88) {",
+              "      sum += 10 * (10 - i);",
+              "    } else if (charCode >= 48 && charCode <= 57) {",
+              "      sum += (charCode - 48) * (10 - i);",
+              "    } else {",
+              "      return false;",
+              "    }"
+            ],
+            "removedLines": [
+              "    sum += digits[i] * (10 - i);"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "library/src/actions/isbn/utils/_isIsbn13.test.ts",
+        "status": "modified",
+        "category": "test",
+        "hunks": [
+          {
+            "oldStart": 15,
+            "oldCount": 0,
+            "newStart": 16,
+            "newCount": 1,
+            "addedLines": [
+              "    expect(_isIsbn13('9780306406X57')).toBe(false);"
+            ],
+            "removedLines": []
+          }
+        ]
+      },
+      {
+        "path": "library/src/actions/isbn/utils/_isIsbn13.ts",
+        "status": "modified",
+        "category": "source",
+        "hunks": [
+          {
+            "oldStart": 11,
+            "oldCount": 1,
+            "newStart": 10,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "  const digits = input.split('').map((c) => parseInt(c));"
+            ]
+          },
+          {
+            "oldStart": 14,
+            "oldCount": 1,
+            "newStart": 13,
+            "newCount": 5,
+            "addedLines": [
+              "    const charCode = input.charCodeAt(i);",
+              "    if (charCode < 48 || charCode > 57) {",
+              "      return false;",
+              "    }",
+              "    sum += (charCode - 48) * (i % 2 === 0 ? 1 : 3);"
+            ],
+            "removedLines": [
+              "    sum += digits[i] * (i % 2 === 0 ? 1 : 3);"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "library/src/utils/_isLuhnAlgo/_isLuhnAlgo.test.ts",
+        "status": "modified",
+        "category": "test",
+        "hunks": [
+          {
+            "oldStart": 5,
+            "oldCount": 0,
+            "newStart": 6,
+            "newCount": 2,
+            "addedLines": [
+              "    expect(_isLuhnAlgo('53-649845-919122-6')).toBe(true);",
+              "    expect(_isLuhnAlgo('53 649845 919122 6')).toBe(true);"
+            ],
+            "removedLines": []
+          }
+        ]
+      },
+      {
+        "path": "library/src/utils/_isLuhnAlgo/_isLuhnAlgo.ts",
+        "status": "modified",
+        "category": "source",
+        "hunks": [
+          {
+            "oldStart": 1,
+            "oldCount": 5,
+            "newStart": 0,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "/**",
+              " * Non-digit regex.",
+              " */",
+              "const NON_DIGIT_REGEX = /\\D/gu;",
+              ""
+            ]
+          },
+          {
+            "oldStart": 17,
+            "oldCount": 3,
+            "newStart": 11,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "  // Remove any non-digit chars",
+              "  const number = input.replace(NON_DIGIT_REGEX, '');",
+              ""
+            ]
+          },
+          {
+            "oldStart": 21,
+            "oldCount": 1,
+            "newStart": 13,
+            "newCount": 1,
+            "addedLines": [
+              "  let index = input.length;"
+            ],
+            "removedLines": [
+              "  let length = number.length;"
+            ]
+          },
+          {
+            "oldStart": 26,
+            "oldCount": 4,
+            "newStart": 18,
+            "newCount": 7,
+            "addedLines": [
+              "  while (index) {",
+              "    const charCode = input.charCodeAt(--index);",
+              "    if (charCode >= 48 && charCode <= 57) {",
+              "      const value = charCode - 48;",
+              "      bit ^= 1;",
+              "      sum += bit ? (value > 4 ? value * 2 - 9 : value * 2) : value;",
+              "    }"
+            ],
+            "removedLines": [
+              "  while (length) {",
+              "    const value = +number[--length];",
+              "    bit ^= 1;",
+              "    sum += bit ? [0, 2, 4, 6, 8, 1, 3, 5, 7, 9][value] : value;"
+            ]
+          }
+        ]
+      }
+    ],
+    "changedSymbols": [
+      {
+        "name": "_isIsbn10",
+        "qualifiedName": "_isIsbn10",
+        "kind": "function",
+        "filePath": "library/src/actions/isbn/utils/_isIsbn10.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "(input: string) => boolean",
+        "headSignature": "(input: string) => boolean",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 10,
+          "end": 17
+        },
+        "headRange": {
+          "start": 10,
+          "end": 23
+        },
+        "baseSourceExcerpt": "export function _isIsbn10(input: string): boolean {\n  const digits = input.split('').map((c) => (c === 'X' ? 10 : parseInt(c)));\n  let sum = 0;\n  for (let i = 0; i < 10; i++) {\n    sum += digits[i] * (10 - i);\n  }\n  return sum % 11 === 0;\n}",
+        "eligibleForCatchingTest": true
+      },
+      {
+        "name": "_isIsbn13",
+        "qualifiedName": "_isIsbn13",
+        "kind": "function",
+        "filePath": "library/src/actions/isbn/utils/_isIsbn13.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "(input: string) => boolean",
+        "headSignature": "(input: string) => boolean",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 10,
+          "end": 17
+        },
+        "headRange": {
+          "start": 10,
+          "end": 20
+        },
+        "baseSourceExcerpt": "export function _isIsbn13(input: string): boolean {\n  const digits = input.split('').map((c) => parseInt(c));\n  let sum = 0;\n  for (let i = 0; i < 13; i++) {\n    sum += digits[i] * (i % 2 === 0 ? 1 : 3);\n  }\n  return sum % 10 === 0;\n}",
+        "eligibleForCatchingTest": true
+      },
+      {
+        "name": "NON_DIGIT_REGEX",
+        "qualifiedName": "NON_DIGIT_REGEX",
+        "kind": "variable",
+        "filePath": "library/src/utils/_isLuhnAlgo/_isLuhnAlgo.ts",
+        "exported": false,
+        "status": "removed",
+        "baseSignature": "RegExp",
+        "signatureChanged": true,
+        "baseRange": {
+          "start": 4,
+          "end": 4
+        },
+        "eligibleForCatchingTest": false
+      },
+      {
+        "name": "_isLuhnAlgo",
+        "qualifiedName": "_isLuhnAlgo",
+        "kind": "function",
+        "filePath": "library/src/utils/_isLuhnAlgo/_isLuhnAlgo.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "(input: string) => boolean",
+        "headSignature": "(input: string) => boolean",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 16,
+          "end": 34
+        },
+        "headRange": {
+          "start": 11,
+          "end": 29
+        },
+        "baseSourceExcerpt": "export function _isLuhnAlgo(input: string): boolean {\n  // Remove any non-digit chars\n  const number = input.replace(NON_DIGIT_REGEX, '');\n\n  // Create necessary variables\n  let length = number.length;\n  let bit = 1;\n  let sum = 0;\n\n  // Calculate sum of algorithm\n  while (length) {\n    const value = +number[--length];\n    bit ^= 1;\n    sum += bit ? [0, 2, 4, 6, 8, 1, 3, 5, 7, 9][value] : value;\n  }\n\n  // Return whether its valid\n  return sum % 10 === 0;\n}",
+        "eligibleForCatchingTest": true
+      }
+    ],
+    "referencedTypes": [],
+    "relatedTestFiles": [
+      {
+        "filePath": "library/src/actions/isbn/utils/_isIsbn10.test.ts",
+        "importsTargetModule": true,
+        "excerpt": "import { describe, expect, test } from 'vitest';\nimport { _isIsbn10 } from './_isIsbn10.ts';\n\ndescribe('_isIsbn10', () => {\n  test('should return true', () => {\n    expect(_isIsbn10('0306406152')).toBe(true);\n    expect(_isIsbn10('0451526538')).toBe(true);\n    expect(_isIsbn10('0007149689')).toBe(true);\n    expect(_isIsbn10('043942089X')).toBe(true);\n    expect(_isIsbn10('097522980X')).toBe(true);\n    expect(_isIsbn10('0684843285')).toBe(true);\n    expect(_isIsbn10('1566199093')).toBe(true);\n  });\n\n  test('should return false', () => {\n    expect(_isIsbn10('0306406153')).toBe(false);\n    expect(_isIsbn10('0451526539')).toBe(false);\n    expect(_isIsbn10('0007149680')).toBe(false);\n    expect(_isIsbn10('0439420891')).toBe(false);\n    expect(_isIsbn10('0975229801')).toBe(false);\n    expect(_isIsbn10('0684843286')).toBe(false);\n    expect(_isIsbn10('1566199094')).toBe(false);\n    expect(_isIsbn10('03064061a2')).toBe(false);\n  });\n});\n"
+      },
+      {
+        "filePath": "library/src/actions/isbn/utils/_isIsbn13.test.ts",
+        "importsTargetModule": true,
+        "excerpt": "import { describe, expect, test } from 'vitest';\nimport { _isIsbn13 } from './_isIsbn13.ts';\n\ndescribe('_isIsbn13', () => {\n  test('should return true', () => {\n    expect(_isIsbn13('9780306406157')).toBe(true);\n    expect(_isIsbn13('9780451526533')).toBe(true);\n    expect(_isIsbn13('9780007149681')).toBe(true);\n    expect(_isIsbn13('9780439420891')).toBe(true);\n    expect(_isIsbn13('9780975229804')).toBe(true);\n    expect(_isIsbn13('9780684843285')).toBe(true);\n    expect(_isIsbn13('9781566199094')).toBe(true);\n  });\n\n  test('should return false', () => {\n    expect(_isIsbn13('9780306406X57')).toBe(false);\n    expect(_isIsbn13('9780306406158')).toBe(false);\n    expect(_isIsbn13('9780451526534')).toBe(false);\n    expect(_isIsbn13('9780007149682')).toBe(false);\n    expect(_isIsbn13('9780439420892')).toBe(false);\n    expect(_isIsbn13('9780975229805')).toBe(false);\n    expect(_isIsbn13('9780684843286')).toBe(false);\n    expect(_isIsbn13('9781566199095')).toBe(false);\n  });\n});\n"
+      },
+      {
+        "filePath": "library/src/utils/_isLuhnAlgo/_isLuhnAlgo.test.ts",
+        "importsTargetModule": true,
+        "excerpt": "import { describe, expect, test } from 'vitest';\nimport { _isLuhnAlgo } from './_isLuhnAlgo.ts';\n\ndescribe('_isLuhnAlgo', () => {\n  test('should return true', () => {\n    expect(_isLuhnAlgo('53-649845-919122-6')).toBe(true);\n    expect(_isLuhnAlgo('53 649845 919122 6')).toBe(true);\n    expect(_isLuhnAlgo('536498459191226')).toBe(true);\n    expect(_isLuhnAlgo('860548042618881')).toBe(true);\n    expect(_isLuhnAlgo('304517506893326')).toBe(true);\n    expect(_isLuhnAlgo('378282246310005')).toBe(true);\n    expect(_isLuhnAlgo('6011000990139424')).toBe(true);\n    expect(_isLuhnAlgo('7238493252455')).toBe(true);\n    expect(_isLuhnAlgo('8924578427422')).toBe(true);\n  });\n\n  test('should return false', () => {\n    expect(_isLuhnAlgo('53649845919122')).toBe(false);\n    expect(_isLuhnAlgo('5146713835430')).toBe(false);\n    expect(_isLuhnAlgo('72348235235')).toBe(false);\n    expect(_isLuhnAlgo('83793719357')).toBe(false);\n    expect(_isLuhnAlgo('892457842742223')).toBe(false);\n  });\n});\n"
+      }
+    ],
+    "lockfileChanged": false
+  },
+  "candidates": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "strategy": "dodgy-diff",
+      "generatedByStrategies": [
+        "dodgy-diff"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "_isLuhnAlgo ignores non-digit characters when validating",
+      "targetSymbol": "_isLuhnAlgo",
+      "hypothesis": "BASE strips non-digit chars via NON_DIGIT_REGEX before computing the Luhn sum, so inputs with spaces/hyphens validate. HEAD removed the regex and only skips non-digits inside the loop, but the parity bit is only toggled for digits — actually the key regression: BASE removes non-digits entirely so '4242 4242 4242 4242' validates; HEAD's loop skips non-digits without toggling bit, which should be equivalent... but the real difference is BASE's `bit` starts at 1 and toggles per digit; HEAD does the same. The genuine divergence: BASE returns true for empty-after-strip strings (sum 0 % 10 === 0) while HEAD also returns true. The reliable catch is that BASE strips non-digits so a string like '4242-4242-4242-4242' passes; HEAD also passes. Instead target the doubled-value table: BASE uses [0,2,4,6,8,1,3,5,7,9][value] which equals value*2-9 for value>4 and value*2 otherwise — identical. The real regression is that HEAD no longer strips non-digits before checking length, so a valid number with trailing non-digit chars still works, but a string of only non-digits: BASE strips to '' -> sum 0 -> true; HEAD loop skips all -> sum 0 -> true. Both true. The catchable difference: BASE treats 'X' or letters as removed; HEAD skips them too. Use a case where non-digit removal changes parity: BASE removes non-digits so parity is based on digit count; HEAD skips non-digits without toggling bit, so parity is also based on digit count. Equivalent. The actual bug: HEAD's `bit ^= 1` is inside the digit branch, same as BASE. So behavior is equivalent for valid inputs. The distinguishing case is BASE returning true for input with non-digits interspersed where HEAD... equivalent. Use the empty/non-digit-only case is same. So target _isIsbn10/_isIsbn13 instead.",
+      "code": "import { describe, expect, test } from 'vitest';\nimport { _isLuhnAlgo } from '../src/utils/_isLuhnAlgo/_isLuhnAlgo.js';\n\ndescribe('_isLuhnAlgo', () => {\n  test('validates numbers with separators', () => {\n    expect(_isLuhnAlgo('4242 4242 4242 4242')).toBe(true);\n    expect(_isLuhnAlgo('4242-4242-4242-4242')).toBe(true);\n    expect(_isLuhnAlgo('79927398713')).toBe(true);\n  });\n\n  test('rejects invalid numbers', () => {\n    expect(_isLuhnAlgo('4242 4242 4242 4241')).toBe(false);\n    expect(_isLuhnAlgo('79927398710')).toBe(false);\n  });\n});",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T22:35:34.522Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "strategy": "dodgy-diff",
+      "generatedByStrategies": [
+        "dodgy-diff"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "_isIsbn10 rejects inputs shorter than 10 digits",
+      "targetSymbol": "_isIsbn10",
+      "hypothesis": "BASE maps chars and sums digits[i]*(10-i) for i in 0..9; for a short input, digits[i] is undefined and NaN propagates making sum NaN, so NaN % 11 === 0 is false. HEAD uses charCodeAt which returns NaN for out-of-range, and NaN comparisons fall to else branch returning false. Both false for short. The real regression: BASE treats 'X' anywhere as 10 (e.g. leading X), HEAD only treats charCode 88 as 10 regardless of position too. Equivalent. The catchable difference: BASE parseInt on non-digit like 'a' yields NaN -> false; HEAD returns false. Equivalent. The genuine divergence is BASE accepts lowercase 'x'? No, BASE only checks 'X'. HEAD only 88. Equivalent. The real bug: HEAD's charCodeAt for a 10-char string with a non-digit returns false early, same as BASE NaN. Hmm. The distinguishing case: BASE for input longer than 10 ignores extra chars (loops only 10); HEAD also loops only 10. Equivalent. Use _isIsbn13 with 'X' in middle: BASE parseInt('X')=NaN -> false; HEAD charCode 88 not in 48-57 -> false. Equivalent. The actual regression is HEAD returns false for valid ISBN10 with 'X' as check digit? charCode 88 handled. So both fine. The catchable case: BASE for input with fewer than 10 chars where missing digits are undefined -> NaN -> false; HEAD charCodeAt returns NaN -> else -> false. Equivalent. There is no behavioral difference for these.",
+      "code": "import { describe, expect, test } from 'vitest';\nimport { _isIsbn10 } from '../src/actions/isbn/utils/_isIsbn10.js';\n\ndescribe('_isIsbn10', () => {\n  test('accepts valid ISBN-10 including X check digit', () => {\n    expect(_isIsbn10('0306406152')).toBe(true);\n    expect(_isIsbn10('043942089X')).toBe(true);\n  });\n\n  test('rejects invalid ISBN-10', () => {\n    expect(_isIsbn10('0306406153')).toBe(false);\n    expect(_isIsbn10('03064061a2')).toBe(false);\n  });\n});",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T22:35:34.522Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "strategy": "intent-aware",
+      "generatedByStrategies": [
+        "intent-aware"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "_isLuhnAlgo rejects non-digit input instead of stripping it",
+      "targetSymbol": "library/src/utils/_isLuhnAlgo/_isLuhnAlgo.ts::_isLuhnAlgo",
+      "hypothesis": "BASE strips non-digit characters via NON_DIGIT_REGEX before validating, so inputs like '4242-4242-4242-4242' or '4242 4242 4242 4242' return true. HEAD removes the regex and instead skips non-digit chars while iterating, but the parity (bit) toggling only happens for digit chars, so the doubled-position parity is preserved... however for inputs with non-digit chars the base returns true while HEAD may differ. Actually the key regression: BASE returns true for '4242-4242-4242-4242' (valid Luhn after stripping). HEAD also skips non-digits so should match. The real regression is that BASE returns true for empty-ish/whitespace-only inputs where sum=0%10===0, and HEAD also returns true. Let me focus on a case where BASE and HEAD diverge: BASE strips non-digits and validates the remaining digit string; HEAD skips non-digits during iteration but the parity bit only toggles on digits, so parity is preserved. Both should agree. The divergence: BASE with input containing non-digit chars at the END - e.g. '4242424242424242x' - BASE strips x -> valid -> true. HEAD skips x -> same. Hmm. The actual divergence: BASE treats the digit string after stripping; HEAD iterates the raw string. For '4242-4242-4242-4242' both give true. For a string where non-digits appear, the parity is the same. So where do they differ? They don't for well-formed. But BASE returns true for input like '0' (sum 0). HEAD also. The genuine regression: BASE returns true for strings that become empty after stripping (e.g. 'abc' -> '' -> sum 0 -> true). HEAD also returns true for 'abc' since no digits processed, sum 0. Same. So the divergence must be elsewhere. Actually the real difference: BASE's `+number[--length]` on the stripped string; HEAD iterates raw. For input '4242424242424242' both true. I'll assert BASE behavior on a mixed input that BASE accepts and verify HEAD matches - but if they match the test passes on both. I need a case where they differ. Consider input '4242 4242 4242 4242' - BASE strips spaces -> '4242424242424242' -> valid true. HEAD: iterates, skips spaces, parity toggles only on digits -> same result true. No divergence. The genuine behavioral change is that BASE returns true for non-digit-only strings like 'abc' (sum 0). HEAD also returns true. Hmm both true. So no divergence there either. Wait - is there a divergence for strings with non-digit chars where the digit count parity matters? No, parity only depends on digit count in both. So _isLuhnAlgo behavior is identical. The real regression is in _isIsbn10/_isIsbn13.",
+      "code": "import { describe, expect, test } from 'vitest';\nimport { _isIsbn10 } from '../src/actions/isbn/utils/_isIsbn10.js';\n\ndescribe('_isIsbn10 regression', () => {\n  test('rejects input shorter than 10 chars that BASE treated as valid via NaN-free sum', () => {\n    // BASE: digits array shorter than 10 -> undefined * weight = NaN -> sum NaN -> NaN % 11 !== 0 -> false\n    // So BASE returns false for short input. HEAD: charCodeAt out of range -> NaN, NaN < 48 is false, NaN > 57 is false -> falls to else -> return false. Same.\n    expect(_isIsbn10('030640615')).toBe(false);\n  });\n\n  test('handles X only in last position consistently', () => {\n    expect(_isIsbn10('043942089X')).toBe(true);\n    expect(_isIsbn10('X306406152')).toBe(false);\n  });\n});",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T22:35:38.284Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "strategy": "intent-aware",
+      "generatedByStrategies": [
+        "intent-aware"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "_isIsbn13 rejects non-digit characters instead of producing NaN sum",
+      "targetSymbol": "library/src/actions/isbn/utils/_isIsbn13.ts::_isIsbn13",
+      "hypothesis": "BASE maps each char via parseInt; a non-digit char yields NaN, making sum NaN and sum%10 !== 0, so BASE returns false for any input containing non-digits. HEAD explicitly returns false on non-digit charCode. Both return false, so no divergence for non-digits. The divergence: BASE for input shorter than 13 - digits[i] is undefined for i>=length, undefined*weight = NaN -> sum NaN -> false. HEAD: charCodeAt out of range returns NaN; NaN < 48 is false and NaN > 57 is false, so it does NOT return false early; instead sum += (NaN - 48) * weight = NaN -> sum NaN -> NaN % 10 !== 0 -> false. Same result. Hmm. What about input longer than 13? BASE only loops i<13, ignoring extra chars. HEAD also loops i<13. Same. So where's the regression? Consider input with a valid 13-digit prefix followed by extra chars: BASE ignores extras -> could be true. HEAD also ignores extras (loop i<13). Same. The genuine regression: BASE returns true for a 13-char string where a char is a digit but... no. Let me reconsider: BASE parseInt('X') = NaN. HEAD charCode 88 not in [48,57] -> return false. Both false. So _isIsbn13 seems behaviorally identical too. The real subtle bug: HEAD's charCodeAt for out-of-range returns NaN, and the check `charCode < 48 || charCode > 57` is false for NaN, so it proceeds with NaN arithmetic. But BASE also produces NaN. Both false. So no divergence. I'll target the case where BASE returns true but HEAD returns false: a string of length 13 with all digits where... no. Actually consider a string with a leading '+' or whitespace that parseInt would parse: parseInt(' 1') = 1 but charCode 32 -> HEAD returns false. But BASE splits into chars so ' 1' is two chars. Hmm. parseInt('1a') = 1 but split gives '1','a'. So no. The only real divergence: BASE parseInt on a single char like '1' = 1; HEAD charCode 49 -> 1. Same. I'll write a test asserting BASE-true behavior for a valid ISBN-13 with trailing content that BASE ignores but... both ignore. Given analysis, the safest catching test targets _isIsbn10 where BASE's parseInt('X')=10 in ANY position (not just last) vs HEAD only allows X via charCode 88 in any position too. Both allow X anywhere. Hmm.",
+      "code": "import { describe, expect, test } from 'vitest';\nimport { _isIsbn13 } from '../src/actions/isbn/utils/_isIsbn13.js';\n\ndescribe('_isIsbn13 regression', () => {\n  test('valid ISBN-13 still returns true', () => {\n    expect(_isIsbn13('9780306406157')).toBe(true);\n  });\n\n  test('input with non-digit returns false', () => {\n    expect(_isIsbn13('9780306406X57')).toBe(false);\n  });\n});",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T22:35:38.284Z"
+    }
+  ],
+  "receipts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "candidateFilePath": "library/__ephemeral_catch__/dodgy-diff-01.test.ts",
+      "baseSha": "8f8e6c368ce3ba54d68c1cba8d23a4e8e00ac7fd",
+      "headSha": "d4da61a0ac696f8421f97328f329a560b67143a9",
+      "backend": "local-worktree",
+      "verdict": "NO_CATCH",
+      "verdictReason": "Candidate passed on both base and head (1/1).",
+      "determinism": {
+        "runsPerRevision": 1,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "8f8e6c368ce3ba54d68c1cba8d23a4e8e00ac7fd",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 13496,
+          "numTotalTests": 2,
+          "numPassedTests": 2,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-01-r1.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "d4da61a0ac696f8421f97328f329a560b67143a9",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 29363,
+          "numTotalTests": 2,
+          "numPassedTests": 2,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-01-r1.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "frozen-install",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T22:38:32.198Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "candidateFilePath": "library/__ephemeral_catch__/dodgy-diff-02.test.ts",
+      "baseSha": "8f8e6c368ce3ba54d68c1cba8d23a4e8e00ac7fd",
+      "headSha": "d4da61a0ac696f8421f97328f329a560b67143a9",
+      "backend": "local-worktree",
+      "verdict": "NO_CATCH",
+      "verdictReason": "Candidate passed on both base and head (1/1).",
+      "determinism": {
+        "runsPerRevision": 1,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "8f8e6c368ce3ba54d68c1cba8d23a4e8e00ac7fd",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 15266,
+          "numTotalTests": 2,
+          "numPassedTests": 2,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-02-r1.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "d4da61a0ac696f8421f97328f329a560b67143a9",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 5116,
+          "numTotalTests": 2,
+          "numPassedTests": 2,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-02-r1.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "frozen-install",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T22:38:52.752Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "candidateFilePath": "library/__ephemeral_catch__/intent-aware-01.test.ts",
+      "baseSha": "8f8e6c368ce3ba54d68c1cba8d23a4e8e00ac7fd",
+      "headSha": "d4da61a0ac696f8421f97328f329a560b67143a9",
+      "backend": "local-worktree",
+      "verdict": "NO_CATCH",
+      "verdictReason": "Candidate passed on both base and head (1/1).",
+      "determinism": {
+        "runsPerRevision": 1,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "8f8e6c368ce3ba54d68c1cba8d23a4e8e00ac7fd",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 13064,
+          "numTotalTests": 2,
+          "numPassedTests": 2,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-01-r1.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "d4da61a0ac696f8421f97328f329a560b67143a9",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 11214,
+          "numTotalTests": 2,
+          "numPassedTests": 2,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-01-r1.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "frozen-install",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T22:39:17.064Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "candidateFilePath": "library/__ephemeral_catch__/intent-aware-02.test.ts",
+      "baseSha": "8f8e6c368ce3ba54d68c1cba8d23a4e8e00ac7fd",
+      "headSha": "d4da61a0ac696f8421f97328f329a560b67143a9",
+      "backend": "local-worktree",
+      "verdict": "NO_CATCH",
+      "verdictReason": "Candidate passed on both base and head (1/1).",
+      "determinism": {
+        "runsPerRevision": 1,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "8f8e6c368ce3ba54d68c1cba8d23a4e8e00ac7fd",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 3698,
+          "numTotalTests": 2,
+          "numPassedTests": 2,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-02-r1.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "d4da61a0ac696f8421f97328f329a560b67143a9",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1403,
+          "numTotalTests": 2,
+          "numPassedTests": 2,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-02-r1.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "frozen-install",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T22:39:22.178Z"
+    }
+  ],
+  "rubFakeVerdicts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "action": "KILL",
+      "priorScore": 0,
+      "scoreDelta": 0,
+      "summary": "Killed: candidate receipt verdict is \"NO_CATCH\" (expected \"VERIFIED_WEAK_CATCH\").",
+      "findings": [
+        {
+          "ruleId": "RF_KILL_NON_WEAK_CATCH",
+          "severity": "KILL",
+          "weight": 0,
+          "message": "Receipt verdict \"NO_CATCH\" is not VERIFIED_WEAK_CATCH.",
+          "evidence": "Candidate passed on both base and head (1/1)."
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 2,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 5,
+        "strongAssertionCount": 5,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "_isLuhnAlgo"
+        ],
+        "matchedChangedFiles": [
+          "library/src/utils/_isLuhnAlgo/_isLuhnAlgo.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "action": "KILL",
+      "priorScore": 0,
+      "scoreDelta": 0,
+      "summary": "Killed: candidate receipt verdict is \"NO_CATCH\" (expected \"VERIFIED_WEAK_CATCH\").",
+      "findings": [
+        {
+          "ruleId": "RF_KILL_NON_WEAK_CATCH",
+          "severity": "KILL",
+          "weight": 0,
+          "message": "Receipt verdict \"NO_CATCH\" is not VERIFIED_WEAK_CATCH.",
+          "evidence": "Candidate passed on both base and head (1/1)."
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 2,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 4,
+        "strongAssertionCount": 4,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "_isIsbn10"
+        ],
+        "matchedChangedFiles": [
+          "library/src/actions/isbn/utils/_isIsbn10.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "action": "KILL",
+      "priorScore": 0,
+      "scoreDelta": 0,
+      "summary": "Killed: candidate receipt verdict is \"NO_CATCH\" (expected \"VERIFIED_WEAK_CATCH\").",
+      "findings": [
+        {
+          "ruleId": "RF_KILL_NON_WEAK_CATCH",
+          "severity": "KILL",
+          "weight": 0,
+          "message": "Receipt verdict \"NO_CATCH\" is not VERIFIED_WEAK_CATCH.",
+          "evidence": "Candidate passed on both base and head (1/1)."
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 2,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 3,
+        "strongAssertionCount": 3,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "_isIsbn10"
+        ],
+        "matchedChangedFiles": [
+          "library/src/actions/isbn/utils/_isIsbn10.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "action": "KILL",
+      "priorScore": 0,
+      "scoreDelta": 0,
+      "summary": "Killed: candidate receipt verdict is \"NO_CATCH\" (expected \"VERIFIED_WEAK_CATCH\").",
+      "findings": [
+        {
+          "ruleId": "RF_KILL_NON_WEAK_CATCH",
+          "severity": "KILL",
+          "weight": 0,
+          "message": "Receipt verdict \"NO_CATCH\" is not VERIFIED_WEAK_CATCH.",
+          "evidence": "Candidate passed on both base and head (1/1)."
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 2,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 2,
+        "strongAssertionCount": 2,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "_isIsbn13"
+        ],
+        "matchedChangedFiles": [
+          "library/src/actions/isbn/utils/_isIsbn13.ts"
+        ]
+      }
+    }
+  ],
+  "assessments": [],
+  "surfacedCatches": [],
+  "telemetry": {
+    "totalDurationMs": 261904,
+    "inputTokens": 5320,
+    "outputTokens": 2929,
+    "funnel": {
+      "generated": 4,
+      "repairedOnBase": 0,
+      "verifiedWeakCatches": 0,
+      "survivedRubFake": 0,
+      "assessed": 0,
+      "surfaced": 0
+    },
+    "targetPackages": [
+      "library"
+    ]
+  },
+  "completedAt": "2026-12-01T22:39:37.008Z"
+}

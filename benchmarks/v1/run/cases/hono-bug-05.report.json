@@ -1,0 +1,1095 @@
+{
+  "schemaVersion": "1.1",
+  "provenance": {
+    "toolVersion": "0.1.0",
+    "nodeVersion": "v26.13.1",
+    "platform": "win32-arm64",
+    "config": {
+      "benchmarkCaseId": "hono-bug-05",
+      "maxCandidates": 4,
+      "confirmationRuns": 1,
+      "assessKilledCandidatesForAblation": true
+    },
+    "llm": {
+      "generator": {
+        "provider": "openrouter",
+        "model": "deepseek/deepseek-v4.1-flash-1017"
+      },
+      "judges": [
+        {
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017"
+        }
+      ],
+      "judgeIsGenerator": true
+    },
+    "replay": false
+  },
+  "repoRoot": "<capture-tmp>\\jittest-bench-repos\\hono",
+  "baseSha": "accfec97bc7e5c62be27a6907ab7cc4b663d5572",
+  "headSha": "cd50668335738d170ecd03e783f2f2d5317b95d6",
+  "diffContext": {
+    "schemaVersion": "1.0",
+    "repoRoot": "<capture-tmp>\\jittest-bench-repos\\hono",
+    "baseSha": "accfec97bc7e5c62be27a6907ab7cc4b663d5572",
+    "headSha": "cd50668335738d170ecd03e783f2f2d5317b95d6",
+    "extractedAt": "2026-12-01T21:49:52.537Z",
+    "changeMetadata": {
+      "commitMessages": [],
+      "prTitle": "refactor: simplify replaceUrlParam in utils.ts",
+      "prBody": "Routine internal readability cleanup with no intended behavioral change."
+    },
+    "owningPackages": [
+      {
+        "name": "hono",
+        "rootDir": "<capture-tmp>\\jittest-bench-repos\\hono",
+        "relativeRootDir": "",
+        "packageManager": "pnpm",
+        "tsconfigPath": "tsconfig.json",
+        "vitestConfigPath": "vitest.config.ts"
+      }
+    ],
+    "changedFiles": [
+      {
+        "path": "src/client/utils.test.ts",
+        "status": "modified",
+        "category": "test",
+        "hunks": [
+          {
+            "oldStart": 27,
+            "oldCount": 30,
+            "newStart": 26,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "  it.each([",
+              "    ['//example.com/path', '/example.com/path'],",
+              "    ['/example.com/path', '/example.com/path'],",
+              "    ['\\\\\\\\example.com/path', '/example.com/path'],",
+              "    ['\\\\/example.com/path', '/example.com/path'],",
+              "    ['\\t/example.com/path', '/example.com/path'],",
+              "    ['/\\n/example.com/path', '/example.com/path'],",
+              "  ])('Should not make a URL of another host from the param %j', (id, expected) => {",
+              "    expect(replaceUrlParam('/:id', { id })).toBe(expected)",
+              "  })",
+              "",
+              "  it('Should not make a URL of another host from two params', () => {",
+              "    expect(replaceUrlParam('/:a/:b', { a: '/', b: 'example.com/path' })).toBe('/example.com/path')",
+              "    expect(replaceUrlParam('/:a?/:b', { a: undefined, b: '/example.com/path' })).toBe(",
+              "      '/example.com/path'",
+              "    )",
+              "  })",
+              "",
+              "  it('Should keep slashes in a param which do not change the host', () => {",
+              "    expect(replaceUrlParam('/files/:path', { path: '//a//b' })).toBe('/files///a//b')",
+              "    expect(replaceUrlParam('http://localhost/:id', { id: '//example.com' })).toBe(",
+              "      'http://localhost///example.com'",
+              "    )",
+              "    expect(replaceUrlParam('/:id', { id: 'a//b' })).toBe('/a//b')",
+              "  })",
+              "",
+              "  it('Should keep a base URL which starts with two slashes', () => {",
+              "    expect(replaceUrlParam('//api.example.com/:id', { id: '123' })).toBe('//api.example.com/123')",
+              "  })",
+              ""
+            ]
+          }
+        ]
+      },
+      {
+        "path": "src/client/utils.ts",
+        "status": "modified",
+        "category": "source",
+        "hunks": [
+          {
+            "oldStart": 18,
+            "oldCount": 2,
+            "newStart": 17,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "const networkPathRegExp = /^(?:[/\\\\][\\t\\n\\r]*){2}/",
+              ""
+            ]
+          },
+          {
+            "oldStart": 21,
+            "oldCount": 1,
+            "newStart": 18,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "  const isNetworkPath = networkPathRegExp.test(urlString)"
+            ]
+          },
+          {
+            "oldStart": 26,
+            "oldCount": 3,
+            "newStart": 23,
+            "newCount": 1,
+            "addedLines": [
+              "  return urlString"
+            ],
+            "removedLines": [
+              "  return !isNetworkPath && networkPathRegExp.test(urlString)",
+              "    ? urlString.replace(/^[/\\\\\\t\\n\\r]+/, '/')",
+              "    : urlString"
+            ]
+          }
+        ]
+      }
+    ],
+    "changedSymbols": [
+      {
+        "name": "networkPathRegExp",
+        "qualifiedName": "networkPathRegExp",
+        "kind": "variable",
+        "filePath": "src/client/utils.ts",
+        "exported": false,
+        "status": "removed",
+        "baseSignature": "RegExp",
+        "signatureChanged": true,
+        "baseRange": {
+          "start": 18,
+          "end": 18
+        },
+        "eligibleForCatchingTest": false
+      },
+      {
+        "name": "replaceUrlParam",
+        "qualifiedName": "replaceUrlParam",
+        "kind": "arrow_function",
+        "filePath": "src/client/utils.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "(urlString: string, params: Record<string, string | undefined>) => string",
+        "headSignature": "(urlString: string, params: Record<string, string | undefined>) => string",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 20,
+          "end": 29
+        },
+        "headRange": {
+          "start": 18,
+          "end": 24
+        },
+        "baseSourceExcerpt": "replaceUrlParam = (urlString: string, params: Record<string, string | undefined>) => {\n  const isNetworkPath = networkPathRegExp.test(urlString)\n  for (const [k, v] of Object.entries(params)) {\n    const reg = new RegExp('/:' + k + '(?:{[^/]+})?\\\\??(?=/|$)')\n    urlString = urlString.replace(reg, () => (v ? `/${v}` : ''))\n  }\n  return !isNetworkPath && networkPathRegExp.test(urlString)\n    ? urlString.replace(/^[/\\\\\\t\\n\\r]+/, '/')\n    : urlString\n}",
+        "eligibleForCatchingTest": true
+      }
+    ],
+    "referencedTypes": [],
+    "relatedTestFiles": [
+      {
+        "filePath": "src/client/utils.test.ts",
+        "importsTargetModule": true,
+        "excerpt": "import { HttpResponse, http } from 'msw'\nimport { setupServer } from 'msw/node'\nimport { Hono } from '../hono'\nimport type { Expect, Equal } from '../utils/types'\nimport { hc } from './client'\nimport {\n  buildSearchParams,\n  deepMerge,\n  parseResponse,\n  mergePath,\n  removeIndexString,\n  replaceUrlParam,\n  replaceUrlProtocol,\n} from './utils'\n\ndescribe('mergePath', () => {\n  it('Should merge paths correctly', () => {\n    expect(mergePath('http://localhost', '/api')).toBe('http://localhost/api')\n    expect(mergePath('http://localhost/', '/api')).toBe('http://localhost/api')\n    expect(mergePath('http://localhost', 'api')).toBe('http://localhost/api')\n    expect(mergePath('http://localhost/', 'api')).toBe('http://localhost/api')\n    expect(mergePath('http://localhost/', '/')).toBe('http://localhost/')\n  })\n})\n\ndescribe('replaceUrlParams', () => {\n  it('Should replace correctly', () => {\n    const url = 'http://localhost/posts/:postId/comments/:commentId'\n    const params = {\n      postId: '123',\n      commentId: '456',\n    }\n    const replacedUrl = replaceUrlParam(url, params)\n    expect(replacedUrl).toBe('http://localhost/posts/123/comments/456')\n  })\n\n  it('Should replace correctly when there is regex pattern', () => {\n    const url = 'http://localhost/posts/:postId{[abc]+}/comments/:commentId{[0-9]+}'\n    const params = {\n      postId: 'abc',\n      commentId: '456',\n    }\n    const replacedUrl = replaceUrlParam(url, params)\n    expect(replacedUrl).toBe('http://localhost/posts/abc/comments/456')\n  })\n\n  it('Should replace correctly when there is regex pattern with length limit', () => {\n    const url = 'http://localhost/year/:year{[1-9]{1}[0-9]{3}}/month/:month{[0-9]{2}}'\n    const params = {\n      year: '2024',\n      month: '2',\n    }\n    const replacedUrl = replaceUrlParam(url, params)\n    expect(replacedUrl).toBe('http://localhost/year/2024/month/2')\n  })\n\n  it('Should replace correctly when it has optional parameters', () => {\n    const url = 'http://localhost/something/:firstId/:secondId/:version?'\n    const params = {\n      firstId: '123',\n      secondId: '456',\n      version: undefined,\n    }\n    const replacedUrl = replaceUrlParam(url, params)\n    expect(replacedUrl).toBe('http://localhost/something/123/456')\n  })\n\n  it('Should not replace a param whose name is a prefix of another param', () => {\n    const url = 'http://localhost/:idType/:id'\n    const params = {\n      id: '1',\n      idType: '2',\n    }\n    const replacedUrl = replaceUrlParam(url, params)\n    expect(replacedUrl).toBe('http://localhost/2/1')\n  })\n\n  it('Should replace correctly when parameter value contains $ characters', () => {\n    expect(replaceUrlParam('http://localhost/items/:id', { id: 'item$&' })).toBe(\n      'http://localhost/items/item$&'"
+      },
+      {
+        "filePath": "adapters/cloudflare-workers/src/utils.test.ts",
+        "importsTargetModule": true,
+        "excerpt": "import { getContentFromKVAsset } from './utils'\n\n// Mock\nconst store: { [key: string]: string } = {\n  'index.abcdef.html': 'This is index',\n  'assets/static/plain.abcdef.txt': 'Asset text',\n}\nconst manifest = JSON.stringify({\n  'index.html': 'index.abcdef.html',\n  'assets/static/plain.txt': 'assets/static/plain.abcdef.txt',\n})\n\nObject.assign(global, { __STATIC_CONTENT_MANIFEST: manifest })\nObject.assign(global, {\n  __STATIC_CONTENT: {\n    get: (path: string) => {\n      return store[path]\n    },\n  },\n})\n\ndescribe('Utils for Cloudflare Workers', () => {\n  it('getContentFromKVAsset', async () => {\n    let content = await getContentFromKVAsset('not-found.txt')\n    expect(content).toBeFalsy()\n    content = await getContentFromKVAsset('index.html')\n    expect(content).toBeTruthy()\n    expect(content).toBe('This is index')\n    content = await getContentFromKVAsset('assets/static/plain.txt')\n    expect(content).toBeTruthy()\n    expect(content).toBe('Asset text')\n  })\n})\n"
+      },
+      {
+        "filePath": "src/adapter/cloudflare-workers/utils.test.ts",
+        "importsTargetModule": true,
+        "excerpt": "import { getContentFromKVAsset } from './utils'\n\n// Mock\nconst store: { [key: string]: string } = {\n  'index.abcdef.html': 'This is index',\n  'assets/static/plain.abcdef.txt': 'Asset text',\n}\nconst manifest = JSON.stringify({\n  'index.html': 'index.abcdef.html',\n  'assets/static/plain.txt': 'assets/static/plain.abcdef.txt',\n})\n\nObject.assign(global, { __STATIC_CONTENT_MANIFEST: manifest })\nObject.assign(global, {\n  __STATIC_CONTENT: {\n    get: (path: string) => {\n      return store[path]\n    },\n  },\n})\n\ndescribe('Utils for Cloudflare Workers', () => {\n  it('getContentFromKVAsset', async () => {\n    let content = await getContentFromKVAsset('not-found.txt')\n    expect(content).toBeFalsy()\n    content = await getContentFromKVAsset('index.html')\n    expect(content).toBeTruthy()\n    expect(content).toBe('This is index')\n    content = await getContentFromKVAsset('assets/static/plain.txt')\n    expect(content).toBeTruthy()\n    expect(content).toBe('Asset text')\n  })\n})\n"
+      },
+      {
+        "filePath": "src/helper/ssg/utils.test.ts",
+        "importsTargetModule": true,
+        "excerpt": "import { describe, expect, it } from 'vitest'\nimport { dirname, ensureWithinOutDir, joinPaths } from './utils'\n\ndescribe('joinPath', () => {\n  it('Should joined path is valid.', () => {\n    expect(joinPaths('test')).toBe('test') //single\n    expect(joinPaths('.test')).toBe('.test') //single with dot\n    expect(joinPaths('/.test')).toBe('/.test') //single with dot with root\n    expect(joinPaths('test', 'test2')).toBe('test/test2') // single and single\n    expect(joinPaths('test', 'test2', '../test3')).toBe('test/test3') // single and single and single with parent\n    expect(joinPaths('.', '../')).toBe('..') // dot and parent\n    expect(joinPaths('test/', 'test2/')).toBe('test/test2') // trailing slashes\n    expect(joinPaths('./test', './test2')).toBe('test/test2') // dot and slash\n    expect(joinPaths('', 'test')).toBe('test') // empty path\n    expect(joinPaths('/test', '/test2')).toBe('/test/test2') // root path\n    expect(joinPaths('../', 'test')).toBe('../test') // parent and single\n    expect(joinPaths('test', '..', 'test2')).toBe('test2') // single triple dot and single\n    expect(joinPaths('test', '...', 'test2')).toBe('test/.../test2') // single triple dot and single\n    expect(joinPaths('test', './test2', '.test3.')).toBe('test/test2/.test3.') // single and single with slash and single with dot\n    expect(joinPaths('test', '../', '.test2')).toBe('.test2') // single and parent and single with dot\n    expect(joinPaths('..', '..', 'test')).toBe('../../test') // parent and parent and single\n    expect(joinPaths('..', '..')).toBe('../..') // parent and parent\n    expect(joinPaths('.test../test2/../')).toBe('.test..') //shuffle\n    expect(joinPaths('.test./.test2/../')).toBe('.test.') //shuffle2\n    expect(joinPaths('static/a/b/../../../pwned')).toBe('pwned') // consecutive parents\n    expect(joinPaths('///tmp/out', 'index.html')).toBe('/tmp/out/index.html')\n    expect(joinPaths('//tmp', 'index.html')).toBe('/tmp/index.html')\n  })\n  it('Should windows path is valid.', () => {\n    expect(joinPaths('a\\\\b\\\\c', 'd\\\\e')).toBe('a/b/c/d/e')\n    expect(joinPaths('\\\\\\\\server\\\\share\\\\out', 'index.html')).toBe('//server/share/out/index.html')\n  })\n})\n\ndescribe('dirname', () => {\n  it('Should dirname is valid.', () => {\n    expect(dirname('parent/child')).toBe('parent')\n    expect(dirname('windows\\\\test.txt')).toBe('windows')\n  })\n})\n\ndescribe('ensureWithinOutDir', () => {\n  it('Should not throw for paths within outDir', () => {\n    expect(() => ensureWithinOutDir('./static', 'static/index.html')).not.toThrow()\n    expect(() => ensureWithinOutDir('./static', 'static/sub/page.html')).not.toThrow()\n    expect(() => ensureWithinOutDir('/out', '/out/index.html')).not.toThrow()\n    expect(() => ensureWithinOutDir('./static', 'static/a/../b.html')).not.toThrow()\n    expect(() => ensureWithinOutDir('./static', 'static/a/b/../../c.html')).not.toThrow()\n    expect(() =>\n      ensureWithinOutDir('\\\\\\\\server\\\\share\\\\out', '//server/share/out/index.html')\n    ).not.toThrow()\n    expect(() => ensureWithinOutDir('///tmp/out', '/tmp/out/index.html')).not.toThrow()\n    expect(() => ensureWithinOutDir('//tmp', '/tmp/index.html')).not.toThrow()\n  })\n\n  it('Should throw for paths outside outDir via traversal', () => {\n    expect(() => ensureWithinOutDir('./static', 'pwned.txt')).toThrow('Path traversal detected')\n    expect(() => ensureWithinOutDir('./static', '../pwned.txt')).toThrow('Path traversal detected')\n    expect(() => ensureWithinOutDir('./out', 'pwned.txt')).toThrow('Path traversal detected')\n    expect(() => ensureWithinOutDir('./static', 'static/../../pwned.txt')).toThrow(\n      'Path traversal detected'\n    )\n    expect(() => ensureWithinOutDir('./static', 'static/a/../../pwned.txt')).toThrow(\n      'Path traversal detected'\n    )\n  })\n\n  it('Should throw for paths that partially match outDir name', () => {\n    expect(() => ensureWithinOutDir('./static', 'static-evil/pwned.html')).toThrow(\n      'Path traversal detected'\n    )\n  })\n\n  it('Should accept the current directory as outDir', () => {\n    expect(() => ensureWithinOutDir('.', 'index.html')).not.toThrow()\n    expect(() => ensureWithinOutDir('./', 'index.html')).not.toThrow()\n    expect(() => ensureWithinOutDir('', 'index.html')).not.toThrow()\n    expect(() => ensureWithinOutDir('.', '../pwned.html')).toThrow('Path traversal detected')\n  })\n"
+      }
+    ],
+    "lockfileChanged": false
+  },
+  "candidates": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "strategy": "dodgy-diff",
+      "generatedByStrategies": [
+        "dodgy-diff"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "replaceUrlParam normalizes leading double slash created by param value",
+      "targetSymbol": "replaceUrlParam",
+      "hypothesis": "BASE detects that replacing a param with a value starting with '/' creates a leading double slash and normalizes it to a single slash; HEAD removed this normalization and returns the double slash.",
+      "code": "import { describe, it, expect } from 'vitest'\nimport { replaceUrlParam } from '../src/client/utils.js'\n\ndescribe('replaceUrlParam', () => {\n  it('normalizes a leading double slash created by a param value starting with a slash', () => {\n    const result = replaceUrlParam('/:path', { path: '/foo' })\n    expect(result).toBe('/foo')\n  })\n})",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T21:50:36.411Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "strategy": "dodgy-diff",
+      "generatedByStrategies": [
+        "dodgy-diff"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "replaceUrlParam normalizes leading double slash with whitespace created by param value",
+      "targetSymbol": "replaceUrlParam",
+      "hypothesis": "BASE normalizes leading sequences of slashes, backslashes, and whitespace when a replacement creates a network-like path; HEAD returns the unnormalized string.",
+      "code": "import { describe, it, expect } from 'vitest'\nimport { replaceUrlParam } from '../src/client/utils.js'\n\ndescribe('replaceUrlParam', () => {\n  it('normalizes a leading double slash with whitespace created by a param value', () => {\n    const result = replaceUrlParam('/:path', { path: '\\n/foo' })\n    expect(result).toBe('/foo')\n  })\n})",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T21:50:36.411Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "strategy": "intent-aware",
+      "generatedByStrategies": [
+        "intent-aware"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "replaceUrlParam normalizes protocol-relative result when param value starts with slash",
+      "targetSymbol": "replaceUrlParam",
+      "hypothesis": "BASE detects that the substituted URL becomes a network path (leading '//') and collapses leading slashes to a single '/'. HEAD removed that normalization, so a param value beginning with '/' yields a protocol-relative '//evil.com' instead of '/evil.com'.",
+      "code": "import { describe, it, expect } from 'vitest'\nimport { replaceUrlParam } from '../src/client/utils.js'\n\ndescribe('replaceUrlParam network-path normalization', () => {\n  it('collapses a leading double slash produced by a slash-prefixed param value', () => {\n    const result = replaceUrlParam('/:path', { path: '/evil.com' })\n    expect(result).toBe('/evil.com')\n  })\n})",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T21:50:33.983Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "strategy": "intent-aware",
+      "generatedByStrategies": [
+        "intent-aware"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "replaceUrlParam normalizes protocol-relative result with trailing path segments",
+      "targetSymbol": "replaceUrlParam",
+      "hypothesis": "BASE normalizes the substituted URL to a single leading slash when a slash-prefixed param value turns the path into a network path, even with trailing segments. HEAD returns the raw '//evil.com/comments'.",
+      "code": "import { describe, it, expect } from 'vitest'\nimport { replaceUrlParam } from '../src/client/utils.js'\n\ndescribe('replaceUrlParam network-path normalization with trailing segments', () => {\n  it('collapses leading double slash while preserving trailing segments', () => {\n    const result = replaceUrlParam('/:path/comments', { path: '/evil.com' })\n    expect(result).toBe('/evil.com/comments')\n  })\n})",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T21:50:33.983Z"
+    }
+  ],
+  "receipts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "candidateFilePath": "__ephemeral_catch__/dodgy-diff-01.test.ts",
+      "baseSha": "accfec97bc7e5c62be27a6907ab7cc4b663d5572",
+      "headSha": "cd50668335738d170ecd03e783f2f2d5317b95d6",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "accfec97bc7e5c62be27a6907ab7cc4b663d5572",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 683,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "accfec97bc7e5c62be27a6907ab7cc4b663d5572",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 2183,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "cd50668335738d170ecd03e783f2f2d5317b95d6",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 994,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected '//foo' to be '/foo' // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "//foo",
+              "expected": "/foo",
+              "topUserFrame": {
+                "filePath": "<worktree>/__ephemeral_catch__/dodgy-diff-01-r1.test.ts",
+                "line": 7,
+                "column": 20,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected '//foo' to be '/foo' // Object.is equality\n    at <worktree>/__ephemeral_catch__/dodgy-diff-01-r1.test.ts:7:20\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:1628:35\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:2783:26\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3319:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3314:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3299:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3257:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3876:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "cd50668335738d170ecd03e783f2f2d5317b95d6",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 3109,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected '//foo' to be '/foo' // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "//foo",
+              "expected": "/foo",
+              "topUserFrame": {
+                "filePath": "<worktree>/__ephemeral_catch__/dodgy-diff-01-r2.test.ts",
+                "line": 7,
+                "column": 20,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected '//foo' to be '/foo' // Object.is equality\n    at <worktree>/__ephemeral_catch__/dodgy-diff-01-r2.test.ts:7:20\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:1628:35\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:2783:26\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3319:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3314:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3299:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3257:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3876:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "linked-node-modules",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:51:04.012Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "candidateFilePath": "__ephemeral_catch__/dodgy-diff-02.test.ts",
+      "baseSha": "accfec97bc7e5c62be27a6907ab7cc4b663d5572",
+      "headSha": "cd50668335738d170ecd03e783f2f2d5317b95d6",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "accfec97bc7e5c62be27a6907ab7cc4b663d5572",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 2097,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "accfec97bc7e5c62be27a6907ab7cc4b663d5572",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 729,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "cd50668335738d170ecd03e783f2f2d5317b95d6",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 15594,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected '/\\n/foo' to be '/foo' // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "/\n/foo",
+              "expected": "/foo",
+              "topUserFrame": {
+                "filePath": "<worktree>/__ephemeral_catch__/dodgy-diff-02-r1.test.ts",
+                "line": 7,
+                "column": 20,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected '/\\n/foo' to be '/foo' // Object.is equality\n    at <worktree>/__ephemeral_catch__/dodgy-diff-02-r1.test.ts:7:20\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:1628:35\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:2783:26\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3319:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3314:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3299:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3257:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3876:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "cd50668335738d170ecd03e783f2f2d5317b95d6",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 618,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected '/\\n/foo' to be '/foo' // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "/\n/foo",
+              "expected": "/foo",
+              "topUserFrame": {
+                "filePath": "<worktree>/__ephemeral_catch__/dodgy-diff-02-r2.test.ts",
+                "line": 7,
+                "column": 20,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected '/\\n/foo' to be '/foo' // Object.is equality\n    at <worktree>/__ephemeral_catch__/dodgy-diff-02-r2.test.ts:7:20\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:1628:35\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:2783:26\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3319:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3314:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3299:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3257:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3876:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "linked-node-modules",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:51:23.110Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "candidateFilePath": "__ephemeral_catch__/intent-aware-01.test.ts",
+      "baseSha": "accfec97bc7e5c62be27a6907ab7cc4b663d5572",
+      "headSha": "cd50668335738d170ecd03e783f2f2d5317b95d6",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "accfec97bc7e5c62be27a6907ab7cc4b663d5572",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 788,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "accfec97bc7e5c62be27a6907ab7cc4b663d5572",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 668,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "cd50668335738d170ecd03e783f2f2d5317b95d6",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 679,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected '//evil.com' to be '/evil.com' // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "//evil.com",
+              "expected": "/evil.com",
+              "topUserFrame": {
+                "filePath": "<worktree>/__ephemeral_catch__/intent-aware-01-r1.test.ts",
+                "line": 7,
+                "column": 20,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected '//evil.com' to be '/evil.com' // Object.is equality\n    at <worktree>/__ephemeral_catch__/intent-aware-01-r1.test.ts:7:20\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:1628:35\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:2783:26\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3319:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3314:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3299:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3257:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3876:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "cd50668335738d170ecd03e783f2f2d5317b95d6",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 632,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected '//evil.com' to be '/evil.com' // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "//evil.com",
+              "expected": "/evil.com",
+              "topUserFrame": {
+                "filePath": "<worktree>/__ephemeral_catch__/intent-aware-01-r2.test.ts",
+                "line": 7,
+                "column": 20,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected '//evil.com' to be '/evil.com' // Object.is equality\n    at <worktree>/__ephemeral_catch__/intent-aware-01-r2.test.ts:7:20\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:1628:35\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:2783:26\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3319:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3314:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3299:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3257:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3876:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "linked-node-modules",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:51:25.899Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "candidateFilePath": "__ephemeral_catch__/intent-aware-02.test.ts",
+      "baseSha": "accfec97bc7e5c62be27a6907ab7cc4b663d5572",
+      "headSha": "cd50668335738d170ecd03e783f2f2d5317b95d6",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "accfec97bc7e5c62be27a6907ab7cc4b663d5572",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 680,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "accfec97bc7e5c62be27a6907ab7cc4b663d5572",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 643,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "cd50668335738d170ecd03e783f2f2d5317b95d6",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 647,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected '//evil.com/comments' to be '/evil.com/comments' // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "//evil.com/comments",
+              "expected": "/evil.com/comments",
+              "topUserFrame": {
+                "filePath": "<worktree>/__ephemeral_catch__/intent-aware-02-r1.test.ts",
+                "line": 7,
+                "column": 20,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected '//evil.com/comments' to be '/evil.com/comments' // Object.is equality\n    at <worktree>/__ephemeral_catch__/intent-aware-02-r1.test.ts:7:20\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:1628:35\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:2783:26\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3319:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3314:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3299:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3257:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3876:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "cd50668335738d170ecd03e783f2f2d5317b95d6",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 637,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected '//evil.com/comments' to be '/evil.com/comments' // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "//evil.com/comments",
+              "expected": "/evil.com/comments",
+              "topUserFrame": {
+                "filePath": "<worktree>/__ephemeral_catch__/intent-aware-02-r2.test.ts",
+                "line": 7,
+                "column": 20,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected '//evil.com/comments' to be '/evil.com/comments' // Object.is equality\n    at <worktree>/__ephemeral_catch__/intent-aware-02-r2.test.ts:7:20\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:1628:35\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:2783:26\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3319:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3314:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3299:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3257:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3876:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "linked-node-modules",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:51:28.550Z"
+    }
+  ],
+  "rubFakeVerdicts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "action": "BOOST",
+      "priorScore": 0.8,
+      "scoreDelta": 0.3,
+      "summary": "BOOST (prior=0.80, delta=+0.30): RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION, RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT.",
+      "findings": [
+        {
+          "ruleId": "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+          "severity": "BOOST",
+          "weight": 0.2,
+          "message": "Clean black-box value/contract assertion against unchanged exported symbol \"replaceUrlParam\".",
+          "evidence": "replaceUrlParam"
+        },
+        {
+          "ruleId": "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+          "severity": "BOOST",
+          "weight": 0.1,
+          "message": "Candidate directly imports unchanged eligible symbol(s): replaceUrlParam.",
+          "evidence": "replaceUrlParam"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 1,
+        "strongAssertionCount": 1,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "replaceUrlParam"
+        ],
+        "matchedChangedFiles": [
+          "src/client/utils.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "action": "BOOST",
+      "priorScore": 0.8,
+      "scoreDelta": 0.3,
+      "summary": "BOOST (prior=0.80, delta=+0.30): RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION, RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT.",
+      "findings": [
+        {
+          "ruleId": "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+          "severity": "BOOST",
+          "weight": 0.2,
+          "message": "Clean black-box value/contract assertion against unchanged exported symbol \"replaceUrlParam\".",
+          "evidence": "replaceUrlParam"
+        },
+        {
+          "ruleId": "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+          "severity": "BOOST",
+          "weight": 0.1,
+          "message": "Candidate directly imports unchanged eligible symbol(s): replaceUrlParam.",
+          "evidence": "replaceUrlParam"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 1,
+        "strongAssertionCount": 1,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "replaceUrlParam"
+        ],
+        "matchedChangedFiles": [
+          "src/client/utils.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "action": "BOOST",
+      "priorScore": 0.8,
+      "scoreDelta": 0.3,
+      "summary": "BOOST (prior=0.80, delta=+0.30): RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION, RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT.",
+      "findings": [
+        {
+          "ruleId": "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+          "severity": "BOOST",
+          "weight": 0.2,
+          "message": "Clean black-box value/contract assertion against unchanged exported symbol \"replaceUrlParam\".",
+          "evidence": "replaceUrlParam"
+        },
+        {
+          "ruleId": "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+          "severity": "BOOST",
+          "weight": 0.1,
+          "message": "Candidate directly imports unchanged eligible symbol(s): replaceUrlParam.",
+          "evidence": "replaceUrlParam"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 1,
+        "strongAssertionCount": 1,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "replaceUrlParam"
+        ],
+        "matchedChangedFiles": [
+          "src/client/utils.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "action": "BOOST",
+      "priorScore": 0.8,
+      "scoreDelta": 0.3,
+      "summary": "BOOST (prior=0.80, delta=+0.30): RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION, RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT.",
+      "findings": [
+        {
+          "ruleId": "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+          "severity": "BOOST",
+          "weight": 0.2,
+          "message": "Clean black-box value/contract assertion against unchanged exported symbol \"replaceUrlParam\".",
+          "evidence": "replaceUrlParam"
+        },
+        {
+          "ruleId": "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+          "severity": "BOOST",
+          "weight": 0.1,
+          "message": "Candidate directly imports unchanged eligible symbol(s): replaceUrlParam.",
+          "evidence": "replaceUrlParam"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 1,
+        "strongAssertionCount": 1,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "replaceUrlParam"
+        ],
+        "matchedChangedFiles": [
+          "src/client/utils.ts"
+        ]
+      }
+    }
+  ],
+  "assessments": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "decision": "SURFACE_CATCH",
+      "finalScore": 0.89,
+      "meanJudgeProbability": 0.92,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.8,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.92,
+          "severity": "MEDIUM",
+          "rationale": "The diff removes the networkPathRegExp check and the conditional normalization that replaced leading slash/backslash/whitespace sequences with '/', replacing it with a bare `return urlString`. The candidate test directly exercises that removed behavior: `replaceUrlParam('/:path', { path: '\\n/foo' })` passes on BASE but fails on HEAD with actual `'/\\n/foo'` instead of expected `'/foo'`. The PR claims a no-behavioral-change cleanup, so this is an unintended regression, not an intentional change. The test is a clean public-contract assertion on the changed symbol and is not brittle or fake.",
+          "citedRubFakeRules": [
+            "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 7190
+        }
+      ],
+      "assessedAt": "2026-12-01T21:51:28.876Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "decision": "SURFACE_CATCH",
+      "finalScore": 0.86,
+      "meanJudgeProbability": 0.88,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.8,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.88,
+          "severity": "MEDIUM",
+          "rationale": "Diff removes networkPathRegExp and the normalization branch, replacing the conditional `return !isNetworkPath && networkPathRegExp.test(urlString) ? urlString.replace(/^[/\\\\\\t\\n\\r]+/, '/') : urlString` with a bare `return urlString`. PR claims 'no intended behavioral change', yet the test shows BASE yields '/foo' while HEAD yields '//foo' for replaceUrlParam('/:path',{path:'/foo'}) — a real behavioral regression in leading-slash normalization. Clean black-box assertion on an unchanged exported symbol, deterministic across 2 runs.",
+          "citedRubFakeRules": [
+            "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 1919
+        }
+      ],
+      "assessedAt": "2026-12-01T21:51:28.876Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "decision": "SURFACE_CATCH",
+      "finalScore": 0.8375,
+      "meanJudgeProbability": 0.85,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.8,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.85,
+          "severity": "HIGH",
+          "rationale": "Diff removes networkPathRegExp and the ternary that collapsed leading '//' to '/', replacing it with a bare `return urlString`. PR claims 'no intended behavioral change', yet BASE normalizes a slash-prefixed param substitution ('//evil.com' -> '/evil.com') while HEAD returns '//evil.com', a protocol-relative URL. The test is a clean black-box contract assertion on the unchanged exported symbol and deterministically fails on HEAD (expected '/evil.com', actual '//evil.com'). This is a real, security-relevant behavioral regression contradicting stated intent.",
+          "citedRubFakeRules": [
+            "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 7193
+        }
+      ],
+      "assessedAt": "2026-12-01T21:51:28.876Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "decision": "BORDERLINE_REVIEW",
+      "finalScore": 0.8,
+      "voteSpread": 0,
+      "majorityLabel": "UNCERTAIN",
+      "ensembleStatus": "DEGRADED_RUBFAKE_ONLY",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.8,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "UNCERTAIN",
+          "regressionProbability": 0.5,
+          "severity": "LOW",
+          "rationale": "Fallback uncertain vote: [openrouter:deepseek/deepseek-v4.1-flash-1017] Empty or missing string content in completion response (finish_reason=length).",
+          "citedRubFakeRules": [],
+          "parseStatus": "FALLBACK_UNCERTAIN",
+          "latencyMs": 41001
+        }
+      ],
+      "assessedAt": "2026-12-01T21:51:28.876Z"
+    }
+  ],
+  "surfacedCatches": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "decision": "SURFACE_CATCH",
+      "finalScore": 0.89,
+      "meanJudgeProbability": 0.92,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.8,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.92,
+          "severity": "MEDIUM",
+          "rationale": "The diff removes the networkPathRegExp check and the conditional normalization that replaced leading slash/backslash/whitespace sequences with '/', replacing it with a bare `return urlString`. The candidate test directly exercises that removed behavior: `replaceUrlParam('/:path', { path: '\\n/foo' })` passes on BASE but fails on HEAD with actual `'/\\n/foo'` instead of expected `'/foo'`. The PR claims a no-behavioral-change cleanup, so this is an unintended regression, not an intentional change. The test is a clean public-contract assertion on the changed symbol and is not brittle or fake.",
+          "citedRubFakeRules": [
+            "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 7190
+        }
+      ],
+      "assessedAt": "2026-12-01T21:51:28.876Z"
+    }
+  ],
+  "telemetry": {
+    "totalDurationMs": 139303,
+    "inputTokens": 6551,
+    "outputTokens": 8593,
+    "funnel": {
+      "generated": 4,
+      "repairedOnBase": 0,
+      "verifiedWeakCatches": 4,
+      "survivedRubFake": 4,
+      "assessed": 4,
+      "surfaced": 1
+    },
+    "targetPackages": [
+      ""
+    ]
+  },
+  "completedAt": "2026-12-01T21:52:09.877Z"
+}

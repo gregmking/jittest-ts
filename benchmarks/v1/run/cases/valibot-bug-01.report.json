@@ -1,0 +1,1444 @@
+{
+  "schemaVersion": "1.1",
+  "provenance": {
+    "toolVersion": "0.1.0",
+    "nodeVersion": "v26.13.1",
+    "platform": "win32-arm64",
+    "config": {
+      "benchmarkCaseId": "valibot-bug-01",
+      "maxCandidates": 4,
+      "confirmationRuns": 1,
+      "assessKilledCandidatesForAblation": true
+    },
+    "llm": {
+      "generator": {
+        "provider": "openrouter",
+        "model": "deepseek/deepseek-v4.1-flash-1017"
+      },
+      "judges": [
+        {
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017"
+        }
+      ],
+      "judgeIsGenerator": true
+    },
+    "replay": false
+  },
+  "repoRoot": "<capture-tmp>\\jittest-bench-repos\\valibot",
+  "baseSha": "1dedcd1fa7e77559192f8104756b37cdec6785c1",
+  "headSha": "af24c4ca42306684e9c10c6f51d559cb2ea49da6",
+  "diffContext": {
+    "schemaVersion": "1.0",
+    "repoRoot": "<capture-tmp>\\jittest-bench-repos\\valibot",
+    "baseSha": "1dedcd1fa7e77559192f8104756b37cdec6785c1",
+    "headSha": "af24c4ca42306684e9c10c6f51d559cb2ea49da6",
+    "extractedAt": "2026-12-01T21:44:11.438Z",
+    "changeMetadata": {
+      "commitMessages": [],
+      "prTitle": "refactor: simplify flatten in flatten.ts",
+      "prBody": "Routine internal readability cleanup with no intended behavioral change."
+    },
+    "owningPackages": [
+      {
+        "name": "valibot",
+        "rootDir": "<capture-tmp>\\jittest-bench-repos\\valibot\\library",
+        "relativeRootDir": "library",
+        "packageManager": "pnpm",
+        "tsconfigPath": "library/tsconfig.json",
+        "vitestConfigPath": "library/vitest.config.ts"
+      }
+    ],
+    "changedFiles": [
+      {
+        "path": "library/CHANGELOG.md",
+        "status": "modified",
+        "category": "other",
+        "hunks": [
+          {
+            "oldStart": 30,
+            "oldCount": 1,
+            "newStart": 29,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "- Fix `getDotPath` util and `flatten` method to preserve empty string keys in dot paths (pull request #1698)"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "library/src/methods/flatten/flatten.test.ts",
+        "status": "modified",
+        "category": "test",
+        "hunks": [
+          {
+            "oldStart": 222,
+            "oldCount": 114,
+            "newStart": 221,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "  test('should return nested error with empty key', () => {",
+              "    const nestedIssue: StringIssue = {",
+              "      ...commonIssueInfo,",
+              "      kind: 'schema',",
+              "      type: 'string',",
+              "      input: 123,",
+              "      expected: 'string',",
+              "      received: '123',",
+              "      message: 'Invalid type: Expected string but received 123',",
+              "      path: [",
+              "        {",
+              "          type: 'object',",
+              "          origin: 'value',",
+              "          input: { '': 123 },",
+              "          key: '',",
+              "          value: 123,",
+              "        } satisfies ObjectPathItem,",
+              "      ],",
+              "    };",
+              "    expect(flatten([nestedIssue])).toStrictEqual({",
+              "      nested: {",
+              "        '': ['Invalid type: Expected string but received 123'],",
+              "      },",
+              "    });",
+              "  });",
+              "",
+              "  test('should return nested errors with leading empty keys', () => {",
+              "    const input = { '': { key: 123, '': { key: 456 } }, key: 789 };",
+              "    const nestedIssues: [StringIssue, StringIssue, StringIssue] = [",
+              "      {",
+              "        ...commonIssueInfo,",
+              "        kind: 'schema',",
+              "        type: 'string',",
+              "        input: 123,",
+              "        expected: 'string',",
+              "        received: '123',",
+              "        message: 'Invalid type: Expected string but received 123',",
+              "        path: [",
+              "          {",
+              "            type: 'object',",
+              "            origin: 'value',",
+              "            input,",
+              "            key: '',",
+              "            value: input[''],",
+              "          } satisfies ObjectPathItem,",
+              "          {",
+              "            type: 'object',",
+              "            origin: 'value',",
+              "            input: input[''],",
+              "            key: 'key',",
+              "            value: input[''].key,",
+              "          } satisfies ObjectPathItem,",
+              "        ],",
+              "      },",
+              "      {",
+              "        ...commonIssueInfo,",
+              "        kind: 'schema',",
+              "        type: 'string',",
+              "        input: 456,",
+              "        expected: 'string',",
+              "        received: '456',",
+              "        message: 'Invalid type: Expected string but received 456',",
+              "        path: [",
+              "          {",
+              "            type: 'object',",
+              "            origin: 'value',",
+              "            input,",
+              "            key: '',",
+              "            value: input[''],",
+              "          } satisfies ObjectPathItem,",
+              "          {",
+              "            type: 'object',",
+              "            origin: 'value',",
+              "            input: input[''],",
+              "            key: '',",
+              "            value: input[''][''],",
+              "          } satisfies ObjectPathItem,",
+              "          {",
+              "            type: 'object',",
+              "            origin: 'value',",
+              "            input: input[''][''],",
+              "            key: 'key',",
+              "            value: input[''][''].key,",
+              "          } satisfies ObjectPathItem,",
+              "        ],",
+              "      },",
+              "      {",
+              "        ...commonIssueInfo,",
+              "        kind: 'schema',",
+              "        type: 'string',",
+              "        input: 789,",
+              "        expected: 'string',",
+              "        received: '789',",
+              "        message: 'Invalid type: Expected string but received 789',",
+              "        path: [",
+              "          {",
+              "            type: 'object',",
+              "            origin: 'value',",
+              "            input,",
+              "            key: 'key',",
+              "            value: input.key,",
+              "          } satisfies ObjectPathItem,",
+              "        ],",
+              "      },",
+              "    ];",
+              "    expect(flatten(nestedIssues)).toStrictEqual({",
+              "      nested: {",
+              "        '.key': ['Invalid type: Expected string but received 123'],",
+              "        '..key': ['Invalid type: Expected string but received 456'],",
+              "        key: ['Invalid type: Expected string but received 789'],",
+              "      },",
+              "    });",
+              "  });",
+              ""
+            ]
+          }
+        ]
+      },
+      {
+        "path": "library/src/methods/flatten/flatten.ts",
+        "status": "modified",
+        "category": "source",
+        "hunks": [
+          {
+            "oldStart": 99,
+            "oldCount": 1,
+            "newStart": 99,
+            "newCount": 1,
+            "addedLines": [
+              "      if (dotPath) {"
+            ],
+            "removedLines": [
+              "      if (dotPath !== null) {"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "library/src/utils/getDotPath/getDotPath.test.ts",
+        "status": "modified",
+        "category": "test",
+        "hunks": [
+          {
+            "oldStart": 124,
+            "oldCount": 150,
+            "newStart": 123,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "",
+              "  test('should return the dot path of an empty key', () => {",
+              "    const input = { '': 123 };",
+              "    expect(",
+              "      getDotPath({",
+              "        kind: 'schema',",
+              "        type: 'string',",
+              "        input: 123,",
+              "        expected: 'string',",
+              "        received: '123',",
+              "        message: 'Invalid type: Expected string but received 123',",
+              "        path: [",
+              "          {",
+              "            type: 'object',",
+              "            origin: 'value',",
+              "            input,",
+              "            key: '',",
+              "            value: input[''],",
+              "          },",
+              "        ],",
+              "      })",
+              "    ).toBe('');",
+              "  });",
+              "",
+              "  test('should return the dot path with a leading empty key', () => {",
+              "    const input = { '': { key: 123 } };",
+              "    expect(",
+              "      getDotPath({",
+              "        kind: 'schema',",
+              "        type: 'string',",
+              "        input: 123,",
+              "        expected: 'string',",
+              "        received: '123',",
+              "        message: 'Invalid type: Expected string but received 123',",
+              "        path: [",
+              "          {",
+              "            type: 'object',",
+              "            origin: 'value',",
+              "            input,",
+              "            key: '',",
+              "            value: input[''],",
+              "          },",
+              "          {",
+              "            type: 'object',",
+              "            origin: 'value',",
+              "            input: input[''],",
+              "            key: 'key',",
+              "            value: input[''].key,",
+              "          },",
+              "        ],",
+              "      })",
+              "    ).toBe('.key');",
+              "  });",
+              "",
+              "  test('should return the dot path with multiple leading empty keys', () => {",
+              "    const input = { '': { '': { key: 123 } } };",
+              "    expect(",
+              "      getDotPath({",
+              "        kind: 'schema',",
+              "        type: 'string',",
+              "        input: 123,",
+              "        expected: 'string',",
+              "        received: '123',",
+              "        message: 'Invalid type: Expected string but received 123',",
+              "        path: [",
+              "          {",
+              "            type: 'object',",
+              "            origin: 'value',",
+              "            input,",
+              "            key: '',",
+              "            value: input[''],",
+              "          },",
+              "          {",
+              "            type: 'object',",
+              "            origin: 'value',",
+              "            input: input[''],",
+              "            key: '',",
+              "            value: input[''][''],",
+              "          },",
+              "          {",
+              "            type: 'object',",
+              "            origin: 'value',",
+              "            input: input[''][''],",
+              "            key: 'key',",
+              "            value: input[''][''].key,",
+              "          },",
+              "        ],",
+              "      })",
+              "    ).toBe('..key');",
+              "  });",
+              "",
+              "  test('should return the dot path with a trailing empty key', () => {",
+              "    const input = { key: { '': 123 } };",
+              "    expect(",
+              "      getDotPath({",
+              "        kind: 'schema',",
+              "        type: 'string',",
+              "        input: 123,",
+              "        expected: 'string',",
+              "        received: '123',",
+              "        message: 'Invalid type: Expected string but received 123',",
+              "        path: [",
+              "          {",
+              "            type: 'object',",
+              "            origin: 'value',",
+              "            input,",
+              "            key: 'key',",
+              "            value: input.key,",
+              "          },",
+              "          {",
+              "            type: 'object',",
+              "            origin: 'value',",
+              "            input: input.key,",
+              "            key: '',",
+              "            value: input.key[''],",
+              "          },",
+              "        ],",
+              "      })",
+              "    ).toBe('key.');",
+              "  });",
+              "",
+              "  test('should return the dot path with a leading index of zero', () => {",
+              "    const input = [{ key: 123 }];",
+              "    expect(",
+              "      getDotPath({",
+              "        kind: 'schema',",
+              "        type: 'string',",
+              "        input: 123,",
+              "        expected: 'string',",
+              "        received: '123',",
+              "        message: 'Invalid type: Expected string but received 123',",
+              "        path: [",
+              "          {",
+              "            type: 'array',",
+              "            origin: 'value',",
+              "            input,",
+              "            key: 0,",
+              "            value: input[0],",
+              "          },",
+              "          {",
+              "            type: 'object',",
+              "            origin: 'value',",
+              "            input: input[0],",
+              "            key: 'key',",
+              "            value: input[0].key,",
+              "          },",
+              "        ],",
+              "      })",
+              "    ).toBe('0.key');",
+              "  });"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "library/src/utils/getDotPath/getDotPath.ts",
+        "status": "modified",
+        "category": "source",
+        "hunks": [
+          {
+            "oldStart": 35,
+            "oldCount": 1,
+            "newStart": 34,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "    let separator = '';"
+            ]
+          },
+          {
+            "oldStart": 38,
+            "oldCount": 2,
+            "newStart": 37,
+            "newCount": 5,
+            "addedLines": [
+              "        if (key) {",
+              "          key += `.${item.key}`;",
+              "        } else {",
+              "          key += item.key;",
+              "        }"
+            ],
+            "removedLines": [
+              "        key += `${separator}${item.key}`;",
+              "        separator = '.';"
+            ]
+          }
+        ]
+      }
+    ],
+    "changedSymbols": [
+      {
+        "name": "flatten",
+        "qualifiedName": "flatten",
+        "kind": "function",
+        "filePath": "library/src/methods/flatten/flatten.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "{ (issues: readonly [BaseIssue<unknown>, ...BaseIssue<unknown>[]]): FlatErrors<undefined>; <TSchema extends BaseSchema<unknown, unknown, BaseIssue<unknown>> | BaseSchemaAsync<unknown, unknown, BaseIssue<unknown>>>(issues: readonly [InferIssue<TSchema>, ...InferIssue<TSchema>[]]): FlatErrors<TSchema>; }",
+        "headSignature": "{ (issues: readonly [BaseIssue<unknown>, ...BaseIssue<unknown>[]]): FlatErrors<undefined>; <TSchema extends BaseSchema<unknown, unknown, BaseIssue<unknown>> | BaseSchemaAsync<unknown, unknown, BaseIssue<unknown>>>(issues: readonly [InferIssue<TSchema>, ...InferIssue<TSchema>[]]): FlatErrors<TSchema>; }",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 85,
+          "end": 134
+        },
+        "headRange": {
+          "start": 85,
+          "end": 134
+        },
+        "baseSourceExcerpt": "export function flatten(\n  issues: readonly [BaseIssue<unknown>, ...BaseIssue<unknown>[]]\n): FlatErrors<undefined> {\n  // Create flat errors object\n  const flatErrors: FlatErrors<undefined> = {};\n\n  // Add message of each issue to flat errors object\n  for (const issue of issues) {\n    // If issue has path, add message to nested or other errors\n    if (issue.path) {\n      // Get dot path from issue\n      const dotPath = getDotPath(issue);\n\n      // If path has valid keys, add message to nested errors\n      if (dotPath !== null) {\n        if (!flatErrors.nested) {\n          // @ts-expect-error\n          flatErrors.nested = {};\n        }\n        if (Object.prototype.hasOwnProperty.call(flatErrors.nested, dotPath)) {\n          flatErrors.nested![dotPath]!.push(issue.message);\n        } else {\n          // @ts-expect-error\n          flatErrors.nested![dotPath] = [issue.message];\n        }\n\n        // Otherwise, add message to other errors\n      } else {\n        if (flatErrors.other) {\n          flatErrors.other.push(issue.message);\n        } else {\n          // @ts-expect-error\n          flatErrors.other = [issue.message];\n        }\n      }\n\n      // Otherwise, add message to root errors\n    } else {\n      if (flatErrors.root) {\n        flatErrors.root.push(issue.message);\n      } else {\n        // @ts-expect-error\n        flatErrors.root = [issue.message];\n      }\n    }\n  }\n\n  // Return flat errors object\n  return flatErrors;\n}",
+        "eligibleForCatchingTest": true
+      },
+      {
+        "name": "getDotPath",
+        "qualifiedName": "getDotPath",
+        "kind": "function",
+        "filePath": "library/src/utils/getDotPath/getDotPath.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "{ (issue: BaseIssue<unknown>): string | null; <TSchema extends BaseSchema<unknown, unknown, BaseIssue<unknown>> | BaseSchemaAsync<unknown, unknown, BaseIssue<unknown>>>(issue: InferIssue<TSchema>): IssueDotPath<TSchema> | null; }",
+        "headSignature": "{ (issue: BaseIssue<unknown>): string | null; <TSchema extends BaseSchema<unknown, unknown, BaseIssue<unknown>> | BaseSchemaAsync<unknown, unknown, BaseIssue<unknown>>>(issue: InferIssue<TSchema>): IssueDotPath<TSchema> | null; }",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 32,
+          "end": 47
+        },
+        "headRange": {
+          "start": 32,
+          "end": 49
+        },
+        "baseSourceExcerpt": "export function getDotPath(issue: BaseIssue<unknown>): string | null {\n  if (issue.path) {\n    let key = '';\n    let separator = '';\n    for (const item of issue.path) {\n      if (typeof item.key === 'string' || typeof item.key === 'number') {\n        key += `${separator}${item.key}`;\n        separator = '.';\n      } else {\n        return null;\n      }\n    }\n    return key;\n  }\n  return null;\n}",
+        "eligibleForCatchingTest": true
+      }
+    ],
+    "referencedTypes": [
+      {
+        "name": "BaseIssue",
+        "filePath": "library/src/types/issue.ts",
+        "declarationText": "export interface BaseIssue<out TInput> extends Config<BaseIssue<TInput>> {\n  /**\n   * The issue kind.\n   */\n  readonly kind: 'schema' | 'validation' | 'transformation';\n  /**\n   * The issue type.\n   */\n  readonly type: string;\n  /**\n   * The raw input data.\n   */\n  readonly input: TInput;\n  /**\n   * The expected property.\n   */\n  readonly expected: string | null;\n  /**\n   * The received property.\n   */\n  readonly received: string;\n  /**\n   * The error message.\n   */\n  readonly message: string;\n  /**\n   * The input requirement.\n   */\n  readonly requirement?: unknown | undefined;\n  /**\n   * The issue path.\n   */\n  readonly path?: [IssuePathItem, ...IssuePathItem[]] | undefined;\n  /**\n   * The sub issues.\n   */\n  readonly issues?: [BaseIssue<TInput>, ...BaseIssue<TInput>[]] | undefined;\n}"
+      },
+      {
+        "name": "FlatErrors",
+        "filePath": "library/src/methods/flatten/flatten.ts",
+        "declarationText": "export type FlatErrors<\n  TSchema extends\n    | BaseSchema<unknown, unknown, BaseIssue<unknown>>\n    | BaseSchemaAsync<unknown, unknown, BaseIssue<unknown>>\n    | undefined,\n> = Prettify<{\n  /**\n   * The root errors.\n   *\n   * Hint: The error messages of issues without a path that belong to the root\n   * of the schema are added to this key.\n   */\n  readonly root?: [string, ...string[]];\n  /**\n   * The nested errors.\n   *\n   * Hint: The error messages of issues with a path that belong to the nested\n   * parts of the schema and can be converted to a dot path are added to this\n   * key.\n   */\n  readonly nested?: Prettify<\n    Readonly<\n      Partial<\n        Record<\n          TSchema extends\n            | BaseSchema<unknown, unknown, BaseIssue<unknown>>\n            | BaseSchemaAsync<unknown, unknown, BaseIssue<unknown>>\n            ? IssueDotPath<TSchema>\n            : string,\n          [string, ...string[]]\n        >\n      >\n    >\n  >;\n  /**\n   * The other errors.\n   *\n   * Hint: Some issue paths, for example for complex data types like `Set` and\n   * `Map`, have no key or a key that cannot be converted to a dot path. These\n   * error messages are added to this key.\n   */\n  readonly \n// ...truncated"
+      }
+    ],
+    "relatedTestFiles": [
+      {
+        "filePath": "library/src/methods/flatten/flatten.test.ts",
+        "importsTargetModule": true,
+        "excerpt": "import { describe, expect, test } from 'vitest';\nimport type {\n  CheckIssue,\n  IncludesIssue,\n  MinLengthIssue,\n  MinValueIssue,\n} from '../../actions';\nimport type { NumberIssue, StringIssue } from '../../schemas';\nimport type { ArrayPathItem, ObjectPathItem, SetPathItem } from '../../types';\nimport { flatten } from './flatten.ts';\n\ndescribe('flatten', () => {\n  const commonIssueInfo = {\n    abortEarly: undefined,\n    abortPipeEarly: undefined,\n    issues: undefined,\n    lang: undefined,\n  };\n\n  test('should return empty object', () => {\n    // @ts-expect-error\n    expect(flatten([])).toStrictEqual({});\n  });\n\n  test('should return single root error', () => {\n    const rootIssues1: [StringIssue] = [\n      {\n        ...commonIssueInfo,\n        kind: 'schema',\n        type: 'string',\n        input: 123,\n        expected: 'string',\n        received: '123',\n        message: 'Invalid type: Expected string but received 123',\n        path: undefined,\n      },\n    ];\n    expect(flatten(rootIssues1)).toStrictEqual({\n      root: ['Invalid type: Expected string but received 123'],\n    });\n  });\n\n  test('should return multiple root errors', () => {\n    const rootIssues2: [\n      IncludesIssue<string, 'foo'>,\n      MinLengthIssue<string, 5>,\n    ] = [\n      {\n        ...commonIssueInfo,\n        kind: 'validation',\n        type: 'includes',\n        input: '123',\n        expected: '\"foo\"',\n        received: '!\"foo\"',\n        message: 'Invalid content: Expected \"foo\" but received !\"foo\"',\n        requirement: 'foo',\n        path: undefined,\n      },\n      {\n        ...commonIssueInfo,\n        kind: 'validation',\n        type: 'min_length',\n        input: '123',\n        expected: '>=5',\n        received: '3',\n        message: 'Invalid length: Expected >=5 but received 3',\n        requirement: 5,\n        path: undefined,\n      },\n    ];\n    expect(flatten(rootIssues2)).toStrictEqual({\n      root: [\n        'Invalid content: Expected \"foo\" but received !\"foo\"',\n        'Invalid length: Expected >=5 but received 3',\n      ],\n    });\n  });\n\n  test('should return single nested error', () => {\n    const nestedIssue: NumberIssue = {"
+      },
+      {
+        "filePath": "library/src/utils/getDotPath/getDotPath.test.ts",
+        "importsTargetModule": true,
+        "excerpt": "import { describe, expect, test } from 'vitest';\nimport { getDotPath } from './getDotPath.ts';\n\ndescribe('getDotPath', () => {\n  test('should return null if path is undefined', () => {\n    expect(\n      getDotPath({\n        kind: 'schema',\n        type: 'string',\n        input: undefined,\n        expected: 'string',\n        received: 'undefined',\n        message: 'Invalid type: Expected string but received undefined',\n        path: undefined,\n      })\n    ).toBeNull();\n  });\n\n  test('should return null if path contains item without key', () => {\n    expect(\n      getDotPath({\n        kind: 'schema',\n        type: 'string',\n        input: 123,\n        expected: 'string',\n        received: '123',\n        message: 'Invalid type: Expected string but received 123',\n        path: [\n          {\n            type: 'set',\n            origin: 'value',\n            input: new Set(['foo', 123, 'baz', null]),\n            key: null,\n            value: 123,\n          },\n        ],\n      })\n    ).toBeNull();\n  });\n\n  test('should return null if path contains key that is not string or number', () => {\n    const key = new Map<string, string>([['foo', 'bar']]);\n    const input = new Map<Map<string, string>, { title: unknown }>([\n      [key, { title: 123 }],\n    ]);\n    expect(\n      getDotPath({\n        kind: 'schema',\n        type: 'string',\n        input: 123,\n        expected: 'string',\n        received: '123',\n        message: 'Invalid type: Expected string but received 123',\n        path: [\n          {\n            type: 'map',\n            origin: 'value',\n            input,\n            key,\n            value: input.get(key),\n          },\n          {\n            type: 'object',\n            origin: 'value',\n            input: input.get(key)!,\n            key: 'title',\n            value: input.get(key)!.title,\n          },\n        ],\n      })\n    ).toBeNull();\n  });\n\n  test('should return the dot path if it can be created', () => {\n    const input = { nested: [{ dot: [{ path: undefined }] }] };\n    expect(\n      getDotPath({\n        kind: 'schema',\n        type: 'number',\n        input: undefined,"
+      }
+    ],
+    "lockfileChanged": false
+  },
+  "candidates": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "strategy": "dodgy-diff",
+      "generatedByStrategies": [
+        "dodgy-diff"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "flatten keeps empty-string dot path messages in nested errors",
+      "targetSymbol": "library/src/methods/flatten/flatten.ts:flatten",
+      "hypothesis": "On BASE, flatten checks `dotPath !== null`, so a path whose only key is the empty string produces dotPath '' and is stored under `nested`. HEAD changes this to `if (dotPath)`, treating '' as falsy and incorrectly moving the message into `other`.",
+      "code": "import { describe, expect, test } from 'vitest';\nimport { flatten } from '../src/methods/flatten/flatten.js';\n\ndescribe('flatten empty-string dot path', () => {\n  test('should store message under nested when path key is an empty string', () => {\n    const issue = {\n      kind: 'schema' as const,\n      type: 'string',\n      input: 123,\n      expected: 'string',\n      received: '123',\n      message: 'Invalid type: Expected string but received 123',\n      abortEarly: undefined,\n      abortPipeEarly: undefined,\n      issues: undefined,\n      lang: undefined,\n      path: [\n        {\n          type: 'object' as const,\n          origin: 'value' as const,\n          input: { '': 123 },\n          key: '',\n          value: 123,\n        },\n      ],\n    };\n\n    expect(flatten([issue])).toStrictEqual({\n      nested: {\n        '': ['Invalid type: Expected string but received 123'],\n      },\n    });\n  });\n});",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T21:44:27.036Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "strategy": "dodgy-diff",
+      "generatedByStrategies": [
+        "dodgy-diff"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "getDotPath preserves leading separator for empty first key",
+      "targetSymbol": "library/src/utils/getDotPath/getDotPath.ts:getDotPath",
+      "hypothesis": "BASE always appends a separator after the first processed key, so an empty first key followed by 'foo' yields '.foo'. HEAD only appends a dot when the accumulated key is truthy, dropping the leading separator and yielding 'foo'.",
+      "code": "import { describe, expect, test } from 'vitest';\nimport { getDotPath } from '../src/utils/getDotPath/getDotPath.js';\n\ndescribe('getDotPath with empty first key', () => {\n  test('should include the separator when the first key is empty', () => {\n    const issue = {\n      kind: 'schema' as const,\n      type: 'string',\n      input: 123,\n      expected: 'string',\n      received: '123',\n      message: 'Invalid type: Expected string but received 123',\n      path: [\n        {\n          type: 'object' as const,\n          origin: 'value' as const,\n          input: { '': { foo: 123 } },\n          key: '',\n          value: { foo: 123 },\n        },\n        {\n          type: 'object' as const,\n          origin: 'value' as const,\n          input: { foo: 123 },\n          key: 'foo',\n          value: 123,\n        },\n      ],\n    };\n\n    expect(getDotPath(issue)).toBe('.foo');\n  });\n});",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T21:44:27.036Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "strategy": "intent-aware",
+      "generatedByStrategies": [
+        "intent-aware"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "flatten keeps empty-string dot path in nested errors",
+      "targetSymbol": "flatten",
+      "hypothesis": "BASE checks `dotPath !== null`, so an issue whose path resolves to the empty string is stored under `nested['']`. HEAD checks truthiness (`if (dotPath)`), so the same issue is incorrectly routed to `other`.",
+      "code": "import { describe, expect, test } from 'vitest';\nimport { flatten } from '../src/methods/flatten/flatten.js';\n\ndescribe('flatten', () => {\n  test('should keep empty-string dot path in nested errors', () => {\n    expect(\n      flatten([\n        {\n          kind: 'schema',\n          type: 'string',\n          input: 123,\n          expected: 'string',\n          received: '123',\n          message: 'Invalid type: Expected string but received 123',\n          path: [\n            {\n              type: 'object',\n              origin: 'value',\n              input: { '': 123 },\n              key: '',\n              value: 123,\n            },\n          ],\n        },\n      ])\n    ).toStrictEqual({\n      nested: { '': ['Invalid type: Expected string but received 123'] },\n    });\n  });\n});",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T21:44:30.124Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "strategy": "intent-aware",
+      "generatedByStrategies": [
+        "intent-aware"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "getDotPath preserves leading separator after empty-string key",
+      "targetSymbol": "getDotPath",
+      "hypothesis": "BASE always appends a separator after the first path segment, so a path with an empty-string key followed by `bar` resolves to `.bar`. HEAD only appends a dot when the accumulated key is truthy, so the same path incorrectly resolves to `bar`.",
+      "code": "import { describe, expect, test } from 'vitest';\nimport { getDotPath } from '../src/utils/getDotPath/getDotPath.js';\n\ndescribe('getDotPath', () => {\n  test('should preserve leading separator after empty-string key', () => {\n    expect(\n      getDotPath({\n        kind: 'schema',\n        type: 'string',\n        input: 123,\n        expected: 'string',\n        received: '123',\n        message: 'Invalid type: Expected string but received 123',\n        path: [\n          {\n            type: 'object',\n            origin: 'value',\n            input: { '': { bar: 123 } },\n            key: '',\n            value: { bar: 123 },\n          },\n          {\n            type: 'object',\n            origin: 'value',\n            input: { bar: 123 },\n            key: 'bar',\n            value: 123,\n          },\n        ],\n      })\n    ).toBe('.bar');\n  });\n});",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T21:44:30.124Z"
+    }
+  ],
+  "receipts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "candidateFilePath": "library/__ephemeral_catch__/dodgy-diff-01.test.ts",
+      "baseSha": "1dedcd1fa7e77559192f8104756b37cdec6785c1",
+      "headSha": "af24c4ca42306684e9c10c6f51d559cb2ea49da6",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "1dedcd1fa7e77559192f8104756b37cdec6785c1",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 6079,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "1dedcd1fa7e77559192f8104756b37cdec6785c1",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1216,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "af24c4ca42306684e9c10c6f51d559cb2ea49da6",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1328,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected { Object (other) } to strictly equal { Object (nested) }",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "{\n  \"other\": [\n    \"Invalid type: Expected string but received 123\",\n  ],\n}",
+              "expected": "{\n  \"nested\": {\n    \"\": [\n      \"Invalid type: Expected string but received 123\",\n    ],\n  },\n}",
+              "topUserFrame": {
+                "filePath": "<worktree>/library/__ephemeral_catch__/dodgy-diff-01-r1.test.ts",
+                "line": 28,
+                "column": 30,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected { Object (other) } to strictly equal { Object (nested) }\n    at <worktree>/library/__ephemeral_catch__/dodgy-diff-01-r1.test.ts:28:30\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2955:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "af24c4ca42306684e9c10c6f51d559cb2ea49da6",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1187,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected { Object (other) } to strictly equal { Object (nested) }",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "{\n  \"other\": [\n    \"Invalid type: Expected string but received 123\",\n  ],\n}",
+              "expected": "{\n  \"nested\": {\n    \"\": [\n      \"Invalid type: Expected string but received 123\",\n    ],\n  },\n}",
+              "topUserFrame": {
+                "filePath": "<worktree>/library/__ephemeral_catch__/dodgy-diff-01-r2.test.ts",
+                "line": 28,
+                "column": 30,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected { Object (other) } to strictly equal { Object (nested) }\n    at <worktree>/library/__ephemeral_catch__/dodgy-diff-01-r2.test.ts:28:30\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2955:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "linked-node-modules",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:44:54.148Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "candidateFilePath": "library/__ephemeral_catch__/dodgy-diff-02.test.ts",
+      "baseSha": "1dedcd1fa7e77559192f8104756b37cdec6785c1",
+      "headSha": "af24c4ca42306684e9c10c6f51d559cb2ea49da6",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "1dedcd1fa7e77559192f8104756b37cdec6785c1",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1025,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "1dedcd1fa7e77559192f8104756b37cdec6785c1",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1044,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "af24c4ca42306684e9c10c6f51d559cb2ea49da6",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 923,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected 'foo' to be '.foo' // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "foo",
+              "expected": ".foo",
+              "topUserFrame": {
+                "filePath": "<worktree>/library/__ephemeral_catch__/dodgy-diff-02-r1.test.ts",
+                "line": 31,
+                "column": 31,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected 'foo' to be '.foo' // Object.is equality\n    at <worktree>/library/__ephemeral_catch__/dodgy-diff-02-r1.test.ts:31:31\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2955:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "af24c4ca42306684e9c10c6f51d559cb2ea49da6",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1151,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected 'foo' to be '.foo' // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "foo",
+              "expected": ".foo",
+              "topUserFrame": {
+                "filePath": "<worktree>/library/__ephemeral_catch__/dodgy-diff-02-r2.test.ts",
+                "line": 31,
+                "column": 31,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected 'foo' to be '.foo' // Object.is equality\n    at <worktree>/library/__ephemeral_catch__/dodgy-diff-02-r2.test.ts:31:31\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2955:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "linked-node-modules",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:44:58.306Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "candidateFilePath": "library/__ephemeral_catch__/intent-aware-01.test.ts",
+      "baseSha": "1dedcd1fa7e77559192f8104756b37cdec6785c1",
+      "headSha": "af24c4ca42306684e9c10c6f51d559cb2ea49da6",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "1dedcd1fa7e77559192f8104756b37cdec6785c1",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1326,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "1dedcd1fa7e77559192f8104756b37cdec6785c1",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1389,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "af24c4ca42306684e9c10c6f51d559cb2ea49da6",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1453,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected { Object (other) } to strictly equal { Object (nested) }",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "{\n  \"other\": [\n    \"Invalid type: Expected string but received 123\",\n  ],\n}",
+              "expected": "{\n  \"nested\": {\n    \"\": [\n      \"Invalid type: Expected string but received 123\",\n    ],\n  },\n}",
+              "topUserFrame": {
+                "filePath": "<worktree>/library/__ephemeral_catch__/intent-aware-01-r1.test.ts",
+                "line": 26,
+                "column": 7,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected { Object (other) } to strictly equal { Object (nested) }\n    at <worktree>/library/__ephemeral_catch__/intent-aware-01-r1.test.ts:26:7\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2955:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "af24c4ca42306684e9c10c6f51d559cb2ea49da6",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1407,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected { Object (other) } to strictly equal { Object (nested) }",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "{\n  \"other\": [\n    \"Invalid type: Expected string but received 123\",\n  ],\n}",
+              "expected": "{\n  \"nested\": {\n    \"\": [\n      \"Invalid type: Expected string but received 123\",\n    ],\n  },\n}",
+              "topUserFrame": {
+                "filePath": "<worktree>/library/__ephemeral_catch__/intent-aware-01-r2.test.ts",
+                "line": 26,
+                "column": 7,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected { Object (other) } to strictly equal { Object (nested) }\n    at <worktree>/library/__ephemeral_catch__/intent-aware-01-r2.test.ts:26:7\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2955:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "linked-node-modules",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:45:03.900Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "candidateFilePath": "library/__ephemeral_catch__/intent-aware-02.test.ts",
+      "baseSha": "1dedcd1fa7e77559192f8104756b37cdec6785c1",
+      "headSha": "af24c4ca42306684e9c10c6f51d559cb2ea49da6",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "1dedcd1fa7e77559192f8104756b37cdec6785c1",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1202,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "1dedcd1fa7e77559192f8104756b37cdec6785c1",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1341,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "af24c4ca42306684e9c10c6f51d559cb2ea49da6",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1262,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected 'bar' to be '.bar' // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "bar",
+              "expected": ".bar",
+              "topUserFrame": {
+                "filePath": "<worktree>/library/__ephemeral_catch__/intent-aware-02-r1.test.ts",
+                "line": 31,
+                "column": 7,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected 'bar' to be '.bar' // Object.is equality\n    at <worktree>/library/__ephemeral_catch__/intent-aware-02-r1.test.ts:31:7\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2955:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "af24c4ca42306684e9c10c6f51d559cb2ea49da6",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 3844,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected 'bar' to be '.bar' // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "bar",
+              "expected": ".bar",
+              "topUserFrame": {
+                "filePath": "<worktree>/library/__ephemeral_catch__/intent-aware-02-r2.test.ts",
+                "line": 31,
+                "column": 7,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected 'bar' to be '.bar' // Object.is equality\n    at <worktree>/library/__ephemeral_catch__/intent-aware-02-r2.test.ts:31:7\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2955:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "linked-node-modules",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:45:11.572Z"
+    }
+  ],
+  "rubFakeVerdicts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "action": "BOOST",
+      "priorScore": 0.8,
+      "scoreDelta": 0.3,
+      "summary": "BOOST (prior=0.80, delta=+0.30): RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION, RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT.",
+      "findings": [
+        {
+          "ruleId": "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+          "severity": "BOOST",
+          "weight": 0.2,
+          "message": "Clean black-box value/contract assertion against unchanged exported symbol \"flatten\".",
+          "evidence": "flatten"
+        },
+        {
+          "ruleId": "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+          "severity": "BOOST",
+          "weight": 0.1,
+          "message": "Candidate directly imports unchanged eligible symbol(s): flatten.",
+          "evidence": "flatten"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 1,
+        "strongAssertionCount": 1,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "flatten"
+        ],
+        "matchedChangedFiles": [
+          "library/src/methods/flatten/flatten.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "action": "BOOST",
+      "priorScore": 0.8,
+      "scoreDelta": 0.3,
+      "summary": "BOOST (prior=0.80, delta=+0.30): RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION, RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT.",
+      "findings": [
+        {
+          "ruleId": "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+          "severity": "BOOST",
+          "weight": 0.2,
+          "message": "Clean black-box value/contract assertion against unchanged exported symbol \"getDotPath\".",
+          "evidence": "getDotPath"
+        },
+        {
+          "ruleId": "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+          "severity": "BOOST",
+          "weight": 0.1,
+          "message": "Candidate directly imports unchanged eligible symbol(s): getDotPath.",
+          "evidence": "getDotPath"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 1,
+        "strongAssertionCount": 1,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "getDotPath"
+        ],
+        "matchedChangedFiles": [
+          "library/src/utils/getDotPath/getDotPath.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "action": "BOOST",
+      "priorScore": 0.8,
+      "scoreDelta": 0.3,
+      "summary": "BOOST (prior=0.80, delta=+0.30): RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION, RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT.",
+      "findings": [
+        {
+          "ruleId": "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+          "severity": "BOOST",
+          "weight": 0.2,
+          "message": "Clean black-box value/contract assertion against unchanged exported symbol \"flatten\".",
+          "evidence": "flatten"
+        },
+        {
+          "ruleId": "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+          "severity": "BOOST",
+          "weight": 0.1,
+          "message": "Candidate directly imports unchanged eligible symbol(s): flatten.",
+          "evidence": "flatten"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 1,
+        "strongAssertionCount": 1,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "flatten"
+        ],
+        "matchedChangedFiles": [
+          "library/src/methods/flatten/flatten.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "action": "BOOST",
+      "priorScore": 0.8,
+      "scoreDelta": 0.3,
+      "summary": "BOOST (prior=0.80, delta=+0.30): RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION, RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT.",
+      "findings": [
+        {
+          "ruleId": "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+          "severity": "BOOST",
+          "weight": 0.2,
+          "message": "Clean black-box value/contract assertion against unchanged exported symbol \"getDotPath\".",
+          "evidence": "getDotPath"
+        },
+        {
+          "ruleId": "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+          "severity": "BOOST",
+          "weight": 0.1,
+          "message": "Candidate directly imports unchanged eligible symbol(s): getDotPath.",
+          "evidence": "getDotPath"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 1,
+        "strongAssertionCount": 1,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "getDotPath"
+        ],
+        "matchedChangedFiles": [
+          "library/src/utils/getDotPath/getDotPath.ts"
+        ]
+      }
+    }
+  ],
+  "assessments": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "decision": "SURFACE_CATCH",
+      "finalScore": 0.89,
+      "meanJudgeProbability": 0.92,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.8,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.92,
+          "severity": "LOW",
+          "rationale": "The flatten.ts diff changes `if (dotPath !== null)` to `if (dotPath)`, so an empty-string dotPath is now treated as falsy. The candidate test constructs a valid path with key `''`; BASE stores the message under `nested['']`, while HEAD stores it under `other`, matching the deterministic assertion failure. The getDotPath refactor still yields `''` for a single empty key, so the flatten truthiness change is the behavioral cause. The PR claims no intended behavioral change, and the test is a clean public-contract assertion directly importing `flatten`.",
+          "citedRubFakeRules": [
+            "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 17422
+        }
+      ],
+      "assessedAt": "2026-12-01T21:45:31.818Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "decision": "SURFACE_CATCH",
+      "finalScore": 0.875,
+      "meanJudgeProbability": 0.9,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.8,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.9,
+          "severity": "LOW",
+          "rationale": "Diff changes flatten.ts `if (dotPath !== null)` to `if (dotPath)`, so an empty-string dotPath (falsy) is now routed to `other` instead of `nested['']`. getDotPath still yields '' for a path item with key '' (both base and head produce ''), so the empty-string case is reachable. Execution confirms base gives nested[''] and head gives other. PR claims 'no intended behavioral change', so this is an unintended semantic regression, though limited to the rare empty-string key edge case.",
+          "citedRubFakeRules": [
+            "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 16584
+        }
+      ],
+      "assessedAt": "2026-12-01T21:45:31.818Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "decision": "SURFACE_CATCH",
+      "finalScore": 0.875,
+      "meanJudgeProbability": 0.9,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.8,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.9,
+          "severity": "LOW",
+          "rationale": "PR claims no intended behavioral change, but getDotPath.ts replaces the separator-based append with `if (key) key += `.${item.key}`; else key += item.key;`. For path keys ['', 'bar'], BASE produced '.bar' while HEAD produces 'bar', exactly matching the deterministic failure expected '.bar' actual 'bar'. The candidate is a clean public-contract assertion directly importing the changed symbol, so this is a genuine edge-case behavior regression rather than a brittle fake test.",
+          "citedRubFakeRules": [
+            "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 17416
+        }
+      ],
+      "assessedAt": "2026-12-01T21:45:31.818Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "decision": "SURFACE_CATCH",
+      "finalScore": 0.845,
+      "meanJudgeProbability": 0.86,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.8,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.86,
+          "severity": "MEDIUM",
+          "rationale": "The getDotPath diff replaces unconditional separator insertion with a truthiness check on the accumulated key. For a path whose first key is empty, BASE produces '.foo' while HEAD produces 'foo', exactly matching the deterministic assertion failure. The PR claims no intended behavioral change, and the candidate is a clean public-contract assertion directly importing the changed symbol, so this is a genuine unintended edge-case regression rather than a brittle fake test.",
+          "citedRubFakeRules": [
+            "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 16746
+        }
+      ],
+      "assessedAt": "2026-12-01T21:45:31.818Z"
+    }
+  ],
+  "surfacedCatches": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "decision": "SURFACE_CATCH",
+      "finalScore": 0.89,
+      "meanJudgeProbability": 0.92,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.8,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.92,
+          "severity": "LOW",
+          "rationale": "The flatten.ts diff changes `if (dotPath !== null)` to `if (dotPath)`, so an empty-string dotPath is now treated as falsy. The candidate test constructs a valid path with key `''`; BASE stores the message under `nested['']`, while HEAD stores it under `other`, matching the deterministic assertion failure. The getDotPath refactor still yields `''` for a single empty key, so the flatten truthiness change is the behavioral cause. The PR claims no intended behavioral change, and the test is a clean public-contract assertion directly importing `flatten`.",
+          "citedRubFakeRules": [
+            "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 17422
+        }
+      ],
+      "assessedAt": "2026-12-01T21:45:31.818Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "decision": "SURFACE_CATCH",
+      "finalScore": 0.875,
+      "meanJudgeProbability": 0.9,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.8,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.9,
+          "severity": "LOW",
+          "rationale": "Diff changes flatten.ts `if (dotPath !== null)` to `if (dotPath)`, so an empty-string dotPath (falsy) is now routed to `other` instead of `nested['']`. getDotPath still yields '' for a path item with key '' (both base and head produce ''), so the empty-string case is reachable. Execution confirms base gives nested[''] and head gives other. PR claims 'no intended behavioral change', so this is an unintended semantic regression, though limited to the rare empty-string key edge case.",
+          "citedRubFakeRules": [
+            "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 16584
+        }
+      ],
+      "assessedAt": "2026-12-01T21:45:31.818Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "decision": "SURFACE_CATCH",
+      "finalScore": 0.875,
+      "meanJudgeProbability": 0.9,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.8,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.9,
+          "severity": "LOW",
+          "rationale": "PR claims no intended behavioral change, but getDotPath.ts replaces the separator-based append with `if (key) key += `.${item.key}`; else key += item.key;`. For path keys ['', 'bar'], BASE produced '.bar' while HEAD produces 'bar', exactly matching the deterministic failure expected '.bar' actual 'bar'. The candidate is a clean public-contract assertion directly importing the changed symbol, so this is a genuine edge-case behavior regression rather than a brittle fake test.",
+          "citedRubFakeRules": [
+            "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 17416
+        }
+      ],
+      "assessedAt": "2026-12-01T21:45:31.818Z"
+    }
+  ],
+  "telemetry": {
+    "totalDurationMs": 108124,
+    "inputTokens": 10846,
+    "outputTokens": 9645,
+    "funnel": {
+      "generated": 4,
+      "repairedOnBase": 0,
+      "verifiedWeakCatches": 4,
+      "survivedRubFake": 4,
+      "assessed": 4,
+      "surfaced": 3
+    },
+    "targetPackages": [
+      "library"
+    ]
+  },
+  "completedAt": "2026-12-01T21:45:49.241Z"
+}

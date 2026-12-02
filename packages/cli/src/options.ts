@@ -47,10 +47,17 @@ export function resolveFormat(
   return raw as OutputFormat;
 }
 
-export async function writeOutFile(outPath: string, payload: unknown): Promise<void> {
+/** Writes text to `outPath`, creating parent directories (D27). Returns the absolute path. */
+export async function writeTextOutFile(outPath: string, text: string): Promise<string> {
   const abs = path.resolve(outPath);
   await fs.mkdir(path.dirname(abs), { recursive: true });
-  await fs.writeFile(abs, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
+  await fs.writeFile(abs, text, 'utf8');
+  return abs;
+}
+
+/** Writes `payload` as pretty-printed JSON to `outPath`. */
+export async function writeOutFile(outPath: string, payload: unknown): Promise<void> {
+  await writeTextOutFile(outPath, `${JSON.stringify(payload, null, 2)}\n`);
 }
 
 /** Options shared by every command that writes an artifact. */
@@ -77,9 +84,15 @@ export const SANDBOX_OPTIONS = {
   'timeout-ms': { type: 'string' },
   'strict-fs': { type: 'boolean' },
   sandbox: { type: 'string' },
+  'sandbox-default': { type: 'string' },
   'docker-image': { type: 'string' },
   'docker-memory': { type: 'string' },
   'docker-cpus': { type: 'string' },
   'docker-pids-limit': { type: 'string' },
+  'docker-pull': { type: 'string' },
+  'docker-cache-volume': { type: 'string' },
+  'docker-reuse-host-modules': { type: 'boolean' },
+  'docker-install-timeout-ms': { type: 'string' },
+  network: { type: 'string' },
   'fail-on-catch': { type: 'boolean' },
 } as const;

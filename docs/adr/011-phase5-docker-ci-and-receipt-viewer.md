@@ -156,3 +156,18 @@ Add `jittest-ts view <report.json | benchmark-run-dir> [--port <n>] [--no-open]`
 - `jittest-ts` graduates from a local developer CLI (`v0.1`) to a CI-ready, untrusted-PR-safe verification tool (`v0.2`) fulfilling the threat model promised in [SECURITY.md](../../SECURITY.md) and [ADR-008](008-sandbox-contract-and-isolation.md).
 - Zero new runtime dependencies are introduced for the Docker backend, GitHub Action comment helper, or receipt viewer (`node:http`, native `fetch`, and `docker` CLI only).
 - Existing `LocalWorktreeBackend` workflows remain default for local runs, requiring no Docker installation for developers running `jittest-ts` on their own branches.
+
+## Addendum (2026-12-01, post-Phase-5 review)
+
+Corrections after the [post-Phase-5 review](../reviews/2026-12-01-post-phase5-code-review.md); [ADR-012](012-install-trust-boundary-and-ci-distribution.md) holds the decisions.
+
+- **Install (§1.2):** dependencies are installed into the host worktree through a read-write bind mount (no named volumes). `--ignore-scripts` alone did **not** prevent install-time code (pnpm hooks, yarn `yarnPath`); head now installs with base's package-manager configuration, `--ignore-pnpmfile`, and yarn berry's `--immutable --mode=skip-build`. The shared cache volume is written only by base installs. Frozen and unfrozen attempts are separate containers, and the receipt records which one succeeded.
+- **Flags (§1.3):** `--docker-cache-volume`, `--docker-reuse-host-modules`, `--docker-pull`, and `--docker-install-timeout-ms` now exist (also as `jittest.config.json` keys). Receipts record the digest-pinned image, the install-script and unfrozen policy, and any replaced package-manager config.
+- **Isolation errors:** `EROFS`, `ENETUNREACH`, and `EAI_AGAIN` inside the container are classified `SANDBOX_VIOLATION`.
+- **Vite config bundling:** an empty `node_modules/` in the writable ephemeral directory makes Vite write `.vite-temp` there, replacing the tmpfs-over-read-only-modules mounts.
+- **Mounts:** `--mount type=bind,…` (CSV-quoted) replaces `-v src:dst:mode`.
+- **Sweeps:** containers carry `jittest.host`/`jittest.createdAt` labels; only this host's dead runs are reaped, and other hosts' containers only after 6 h.
+- **Action (§2.1):** tunable inputs default to `''` so the base config wins; `sandbox` defaults to docker on Linux runners only; new `allow-install-scripts`, `require-comment`, and `event-path` inputs; `upload-artifacts` was never implemented (use `actions/upload-artifact` with the `report-*-path` outputs). Tagged releases run a bundled CLI.
+- **Comments (§2.2):** sticky lookup paginates and only matches the poster's own comments, falling back to a new comment on 403/404; posting is best-effort unless `require-comment`; untrusted text is sanitized.
+- **Fork guidance (§2.2):** the `pull_request` → artifact → `workflow_run` pattern is now documented in `docs/ci-github-actions.md`.
+- **Viewer (§3.2):** routes live under a random path token and non-loopback `Host` headers are rejected (DNS rebinding). Standalone HTML carries a hash-based CSP.

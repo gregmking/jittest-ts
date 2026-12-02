@@ -10,6 +10,9 @@ import {
 import { pathExists } from '@jittest-ts/platform';
 import { z } from 'zod';
 import {
+  BenchmarkLabelSchema,
+  BenchmarkSplitSchema,
+  caseFileStem,
   filterManifestCases,
   type BenchmarkCase,
   type BenchmarkManifest,
@@ -22,9 +25,11 @@ export type BenchmarkCaseRunStatus = z.infer<typeof BenchmarkCaseRunStatusSchema
 export const BenchmarkCaseRunEntrySchema = z.object({
   caseId: z.string().min(1),
   repoId: z.string().min(1),
-  label: z.enum(['bug_introducing', 'clean_change']),
-  split: z.enum(['dev', 'eval']),
+  label: BenchmarkLabelSchema,
+  split: BenchmarkSplitSchema,
   status: BenchmarkCaseRunStatusSchema,
+  /** Fingerprint of the case spec + effective run configuration this report was produced under. */
+  fingerprint: z.string().optional(),
   reportPath: z.string().optional(),
   recordingPath: z.string().optional(),
   durationMs: z.number().min(0),
@@ -43,6 +48,8 @@ export const BenchmarkRunSummarySchema = z.object({
   succeeded: z.number().int().min(0),
   resumed: z.number().int().min(0),
   failed: z.number().int().min(0),
+  /** True when resumed checkpoints were produced under a different configuration (`--resume-any`). */
+  mixedConfig: z.boolean().optional(),
   entries: z.array(BenchmarkCaseRunEntrySchema),
 });
 export type BenchmarkRunSummary = z.infer<typeof BenchmarkRunSummarySchema>;
@@ -72,6 +79,16 @@ export interface RunBenchmarkInput {
   concurrency?: number;
   /** Re-run cases even if a valid checkpoint report already exists in `outDir/cases/`. */
   force?: boolean;
+  /**
+   * Fingerprint of the effective configuration for a case (models, request settings, budgets,
+   * flags, tool version). Checkpoints are only resumed when their fingerprint matches, so a run
+   * under new settings never silently reuses reports produced under old ones (V4).
+   */
+  fingerprint?: (spec: BenchmarkCase) => string;
+  /** Resume checkpoints even when their fingerprint differs (recorded as `mixedConfig`). */
+  resumeAny?: boolean;
+  /** Called for each checkpoint that is re-executed because its fingerprint no longer matches. */
+  onStaleCheckpoint?: (caseId: string) => void;
   signal?: AbortSignal;
   onCaseComplete?: (entry: BenchmarkCaseRunEntry) => void;
 }
@@ -81,8 +98,21 @@ export interface RunBenchmarkResult {
   reportsByCaseId: Map<string, PrVerificationReport>;
 }
 
-function safeCaseFileStem(caseId: string): string {
-  return caseId.replace(/[^A-Za-z0-9._-]/g, '_');
+/** Thrown when a run directory holds checkpoints that predate configuration fingerprints. */
+export class LegacyCheckpointError extends Error {
+  constructor(
+    readonly outDir: string,
+    readonly caseIds: readonly string[],
+  ) {
+    super(
+      `${caseIds.length} checkpoint(s) in "${outDir}" predate configuration fingerprints (e.g. ${caseIds
+        .slice(0, 3)
+        .join(
+          ', ',
+        )}). Re-run with --resume-any to reuse them (the summary is marked mixedConfig) or --force to re-execute them.`,
+    );
+    this.name = 'LegacyCheckpointError';
+  }
 }
 
 async function writeJsonAtomic(filePath: string, payload: unknown): Promise<void> {
@@ -121,14 +151,37 @@ export async function runBenchmark(input: RunBenchmarkInput): Promise<RunBenchma
     return lim;
   };
 
+  // Checkpoints written before fingerprints existed cannot be classified as matching or stale.
+  // Re-executing them silently would re-spend the whole corpus's LLM budget, so refuse up front
+  // and let the operator choose (V4 follow-up).
+  if (input.fingerprint !== undefined && !input.force && !input.resumeAny) {
+    const legacy: string[] = [];
+    for (const spec of selected) {
+      const stem = caseFileStem(spec.id);
+      if (
+        (await pathExists(path.join(casesDir, `${stem}.report.json`))) &&
+        !(await pathExists(path.join(casesDir, `${stem}.fingerprint`)))
+      ) {
+        legacy.push(spec.id);
+      }
+    }
+    if (legacy.length > 0) {
+      throw new LegacyCheckpointError(absOutDir, legacy);
+    }
+  }
+
   const reportsByCaseId = new Map<string, PrVerificationReport>();
+  // Mutated from concurrent case callbacks; an object keeps control-flow analysis honest.
+  const resumeState = { mixedConfig: false };
   const entries = new Array<BenchmarkCaseRunEntry>(selected.length);
 
   await Promise.all(
     selected.map(async (spec, index) => {
-      const stem = safeCaseFileStem(spec.id);
+      const stem = caseFileStem(spec.id);
       const reportPath = path.join(casesDir, `${stem}.report.json`);
       const recordingPath = path.join(recordingsDir, `${stem}.llm.jsonl`);
+      const fingerprintPath = path.join(casesDir, `${stem}.fingerprint`);
+      const fingerprint = input.fingerprint?.(spec);
       const replayPath = input.replayDir
         ? path.join(path.resolve(input.replayDir), `${stem}.llm.jsonl`)
         : undefined;
@@ -136,8 +189,18 @@ export async function runBenchmark(input: RunBenchmarkInput): Promise<RunBenchma
       // Resume fast path: reuse valid existing report unless --force
       if (!input.force && (await pathExists(reportPath))) {
         try {
+          const stored = (await pathExists(fingerprintPath))
+            ? (await fs.readFile(fingerprintPath, 'utf8')).trim()
+            : undefined;
+          const matches = fingerprint === undefined || stored === fingerprint;
+          if (!matches && !input.resumeAny) {
+            input.onStaleCheckpoint?.(spec.id);
+            throw new Error('stale checkpoint');
+          }
           const raw = await fs.readFile(reportPath, 'utf8');
           const parsed = PrVerificationReportSchema.parse(JSON.parse(raw));
+          // Only a checkpoint that is actually reused can make the run mixed-config.
+          if (!matches) resumeState.mixedConfig = true;
           reportsByCaseId.set(spec.id, parsed);
           const entry: BenchmarkCaseRunEntry = {
             caseId: spec.id,
@@ -146,6 +209,7 @@ export async function runBenchmark(input: RunBenchmarkInput): Promise<RunBenchma
             split: spec.split,
             status: 'resumed',
             reportPath,
+            ...(stored !== undefined ? { fingerprint: stored } : {}),
             ...((await pathExists(recordingPath)) ? { recordingPath } : {}),
             durationMs: 0,
             surfacedCount: parsed.surfacedCatches.length,
@@ -154,7 +218,7 @@ export async function runBenchmark(input: RunBenchmarkInput): Promise<RunBenchma
           input.onCaseComplete?.(entry);
           return;
         } catch {
-          // Corrupt/partial checkpoint -> re-execute cleanly below
+          // Corrupt, partial, or stale (fingerprint mismatch) checkpoint -> re-execute below
         }
       }
 
@@ -190,6 +254,9 @@ export async function runBenchmark(input: RunBenchmarkInput): Promise<RunBenchma
 
             const validated = PrVerificationReportSchema.parse(report);
             await writeJsonAtomic(reportPath, validated);
+            if (fingerprint !== undefined) {
+              await fs.writeFile(fingerprintPath, `${fingerprint}\n`, 'utf8');
+            }
             reportsByCaseId.set(spec.id, validated);
 
             return {
@@ -199,6 +266,7 @@ export async function runBenchmark(input: RunBenchmarkInput): Promise<RunBenchma
               split: spec.split,
               status: 'ok',
               reportPath,
+              ...(fingerprint !== undefined ? { fingerprint } : {}),
               ...((await pathExists(recordingPath)) ? { recordingPath } : {}),
               durationMs: Math.max(0, Date.now() - t0),
               surfacedCount: validated.surfacedCatches.length,
@@ -237,6 +305,7 @@ export async function runBenchmark(input: RunBenchmarkInput): Promise<RunBenchma
     succeeded,
     resumed,
     failed,
+    ...(resumeState.mixedConfig ? { mixedConfig: true } : {}),
     entries,
   });
 
@@ -256,7 +325,7 @@ export async function loadBenchmarkRunReports(
   const map = new Map<string, PrVerificationReport>();
 
   for (const spec of manifest.cases) {
-    const filePath = path.join(casesDir, `${safeCaseFileStem(spec.id)}.report.json`);
+    const filePath = path.join(casesDir, `${caseFileStem(spec.id)}.report.json`);
     if (!(await pathExists(filePath))) continue;
     const raw = await fs.readFile(filePath, 'utf8');
     map.set(spec.id, PrVerificationReportSchema.parse(JSON.parse(raw)));

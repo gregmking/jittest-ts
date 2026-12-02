@@ -1,0 +1,1138 @@
+{
+  "schemaVersion": "1.1",
+  "provenance": {
+    "toolVersion": "0.1.0",
+    "nodeVersion": "v26.13.1",
+    "platform": "win32-arm64",
+    "config": {
+      "benchmarkCaseId": "mcp-sdk-bug-01",
+      "maxCandidates": 4,
+      "confirmationRuns": 1,
+      "assessKilledCandidatesForAblation": true
+    },
+    "llm": {
+      "generator": {
+        "provider": "openrouter",
+        "model": "deepseek/deepseek-v4.1-flash-1017"
+      },
+      "judges": [
+        {
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017"
+        }
+      ],
+      "judgeIsGenerator": true
+    },
+    "replay": false
+  },
+  "repoRoot": "<capture-tmp>\\jittest-bench-repos\\mcp-sdk",
+  "baseSha": "919bb8ea88b6e10e72c2f8b6218fad4cfdc40b2c",
+  "headSha": "1e608caeb5130b2ad0fa067c84b26a038c1c6e36",
+  "diffContext": {
+    "schemaVersion": "1.0",
+    "repoRoot": "<capture-tmp>\\jittest-bench-repos\\mcp-sdk",
+    "baseSha": "919bb8ea88b6e10e72c2f8b6218fad4cfdc40b2c",
+    "headSha": "1e608caeb5130b2ad0fa067c84b26a038c1c6e36",
+    "extractedAt": "2026-12-01T21:44:08.656Z",
+    "changeMetadata": {
+      "commitMessages": [],
+      "prTitle": "refactor: simplify validateMcpParamHeaders in mcpParamHeaders.ts",
+      "prBody": "Routine internal readability cleanup with no intended behavioral change."
+    },
+    "owningPackages": [
+      {
+        "name": "@modelcontextprotocol/core-internal",
+        "rootDir": "<capture-tmp>\\jittest-bench-repos\\mcp-sdk\\packages\\core-internal",
+        "relativeRootDir": "packages/core-internal",
+        "packageManager": "pnpm",
+        "tsconfigPath": "packages/core-internal/tsconfig.json",
+        "vitestConfigPath": "packages/core-internal/vitest.config.js"
+      }
+    ],
+    "changedFiles": [
+      {
+        "path": ".changeset/mcp-param-header-non-primitive-body.md",
+        "status": "deleted",
+        "category": "other",
+        "hunks": [
+          {
+            "oldStart": 1,
+            "oldCount": 6,
+            "newStart": 0,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "---",
+              "'@modelcontextprotocol/core-internal': patch",
+              "'@modelcontextprotocol/server': patch",
+              "---",
+              "",
+              "Reject a `tools/call` with `400` / `-32020` (`HeaderMismatch`) when a body argument declared with `x-mcp-header` is an object or array, with or without its `Mcp-Param-*` header, and when the argument is an integer outside the safe range but the header is present. Previously the header check was skipped for these values, so the call reached the tool."
+            ]
+          }
+        ]
+      },
+      {
+        "path": "packages/core-internal/src/shared/mcpParamHeaders.ts",
+        "status": "modified",
+        "category": "source",
+        "hunks": [
+          {
+            "oldStart": 359,
+            "oldCount": 14,
+            "newStart": 358,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "        // An object or array has no header form: reject it with or without a header.",
+              "        if (typeof bodyRaw === 'object') {",
+              "            return headerValue === null",
+              "                ? paramHeaderMismatchRejection(",
+              "                      'param-header-missing',",
+              "                      headerKey,",
+              "                      `the body carries a non-primitive ${pathName(decl.path)} but the ${headerKey} header is absent`",
+              "                  )",
+              "                : paramHeaderMismatchRejection(",
+              "                      'param-header-mismatch',",
+              "                      headerKey,",
+              "                      `the ${headerKey} header is present but the body carries a non-primitive ${pathName(decl.path)}`",
+              "                  );",
+              "        }"
+            ]
+          },
+          {
+            "oldStart": 375,
+            "oldCount": 7,
+            "newStart": 361,
+            "newCount": 3,
+            "addedLines": [
+              "            // Body carries a non-primitive where the schema declares one;",
+              "            // params validation owns that fault. Skip the header check.",
+              "            continue;"
+            ],
+            "removedLines": [
+              "            // No header form (unsafe integer): an absent header is expected, a present one cannot be verified.",
+              "            if (headerValue === null) continue;",
+              "            return paramHeaderMismatchRejection(",
+              "                'param-header-mismatch',",
+              "                headerKey,",
+              "                `the ${headerKey} header cannot be compared with ${pathName(decl.path)}=${JSON.stringify(bodyRaw)}, which has no header form`",
+              "            );"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "packages/core-internal/test/shared/mcpParamHeaders.test.ts",
+        "status": "modified",
+        "category": "test",
+        "hunks": [
+          {
+            "oldStart": 290,
+            "oldCount": 35,
+            "newStart": 289,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "    test('header present but the body value is an object or array → reject 400/-32020', () => {",
+              "        const intDecl = [{ path: ['n'], headerName: 'N', type: 'integer' }] as const;",
+              "        const headers = new Headers({ [`${MCP_PARAM_HEADER_PREFIX}N`]: '5' });",
+              "        for (const n of [{ a: 1 }, [5]]) {",
+              "            expect(validateMcpParamHeaders(intDecl, { n }, headers)).toMatchObject({",
+              "                kind: 'reject',",
+              "                httpStatus: 400,",
+              "                code: HEADER_MISMATCH_ERROR_CODE,",
+              "                cell: 'param-header-mismatch'",
+              "            });",
+              "        }",
+              "    });",
+              "",
+              "    test('header absent and the body value is an object or array → reject 400/-32020 as missing', () => {",
+              "        for (const region of [{ a: 'eu' }, ['eu']]) {",
+              "            expect(validateMcpParamHeaders(DECLS, { region }, new Headers())).toMatchObject({",
+              "                kind: 'reject',",
+              "                httpStatus: 400,",
+              "                code: HEADER_MISMATCH_ERROR_CODE,",
+              "                cell: 'param-header-missing'",
+              "            });",
+              "        }",
+              "    });",
+              "",
+              "    test('unsafe integer body value: a present header is rejected, an absent one passes', () => {",
+              "        const intDecl = [{ path: ['n'], headerName: 'N', type: 'integer' }] as const;",
+              "        const n = 2 ** 53;",
+              "        expect(validateMcpParamHeaders(intDecl, { n }, new Headers({ [`${MCP_PARAM_HEADER_PREFIX}N`]: '5' }))).toMatchObject({",
+              "            kind: 'reject',",
+              "            code: HEADER_MISMATCH_ERROR_CODE,",
+              "            cell: 'param-header-mismatch'",
+              "        });",
+              "        expect(validateMcpParamHeaders(intDecl, { n }, new Headers())).toBeUndefined();",
+              "    });",
+              ""
+            ]
+          }
+        ]
+      },
+      {
+        "path": "packages/server/test/server/mcpParamValidation.test.ts",
+        "status": "modified",
+        "category": "test",
+        "hunks": [
+          {
+            "oldStart": 118,
+            "oldCount": 7,
+            "newStart": 117,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "    it('a present header with an object body value is rejected 400/-32020 before argument validation', async () => {",
+              "        const handler = createMcpHandler(makeFactory());",
+              "        const response = await handler.fetch(call({ region: { nested: 'us-west1' } }, { 'Mcp-Param-Region': 'us-west1' }));",
+              "        expect(response.status).toBe(400);",
+              "        expect(((await response.json()) as { error: { code: number } }).error.code).toBe(-32_020);",
+              "    });",
+              ""
+            ]
+          }
+        ]
+      }
+    ],
+    "changedSymbols": [
+      {
+        "name": "validateMcpParamHeaders",
+        "qualifiedName": "validateMcpParamHeaders",
+        "kind": "function",
+        "filePath": "packages/core-internal/src/shared/mcpParamHeaders.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "(declarations: readonly XMcpHeaderDeclaration[], args: Record<string, unknown> | undefined, headers: Headers) => InboundLadderRejection | undefined",
+        "headSignature": "(declarations: readonly XMcpHeaderDeclaration[], args: Record<string, unknown> | undefined, headers: Headers) => InboundLadderRejection | undefined",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 345,
+          "end": 420
+        },
+        "headRange": {
+          "start": 345,
+          "end": 402
+        },
+        "baseSourceExcerpt": "export function validateMcpParamHeaders(\n    declarations: readonly XMcpHeaderDeclaration[],\n    args: Record<string, unknown> | undefined,\n    headers: Headers\n): InboundLadderRejection | undefined {\n    for (const decl of declarations) {\n        const headerKey = `${MCP_PARAM_HEADER_PREFIX}${decl.headerName}`;\n        const headerValue = headers.get(headerKey);\n        const bodyRaw = valueAtPath(args, decl.path);\n\n        if (bodyRaw === undefined || bodyRaw === null) {\n            // Server MUST NOT expect the header for a null/absent value.\n            continue;\n        }\n        // An object or array has no header form: reject it with or without a header.\n        if (typeof bodyRaw === 'object') {\n            return headerValue === null\n                ? paramHeaderMismatchRejection(\n                      'param-header-missing',\n                      headerKey,\n                      `the body carries a non-primitive ${pathName(decl.path)} but the ${headerKey} header is absent`\n                  )\n                : paramHeaderMismatchRejection(\n                      'param-header-mismatch',\n                      headerKey,\n                      `the ${headerKey} header is present but the body carries a non-primitive ${pathName(decl.path)}`\n                  );\n        }\n        const bodyString = mcpParamPrimitiveToString(bodyRaw);\n        if (bodyString === undefined) {\n            // No header form (unsafe integer): an absent header is expected, a present one cannot be verified.\n            if (headerValue === null) continue;\n            return paramHeaderMismatchRejection(\n                'param-header-mismatch',\n                headerKey,\n                `the ${headerKey} header cannot be compared with ${pathName(decl.path)}=${JSON.stringify(bodyRaw)}, which has no header form`\n            );\n        }\n        if (headerValue === null) {\n            return paramHeaderMismatchRejection(\n                'param-header-missing',\n                headerKey,\n                `the body carries ${pathName(decl.path)}=${JSON.stringify(bodyRaw)} but the ${headerKey} header is absent`\n            );\n        }\n        const decoded = decodeMcpParamValue(headerValue);\n        if (decoded === undefined) {\n            return paramHeaderMismatchRejection(\n                'param-header-invalid-encoding',\n                headerKey,\n                `the ${headerKey} header carries an invalid Base64 sentinel value`\n            );\n        }\n        // Integer/number-typed declarations compare numerically (the spec's\n        // SHOULD — `42.0` and `42` are equal). The strict-decimal gate is\n        // applied to the *header* side only (so `'0x1a'`, `' 42 '`, `'1e3'`\n        // etc. never coerce); the body side is gated on being an actual JS\n        // number — `String(0.0000001) === '1e-7'` would fail the regex even\n        // though the value is perfectly canonical. A non-numeric body\n        // primitive (e.g. `'abc'` where the schema declares `integer`) is a\n        // body-vs-schema fault that params validation owns; fall back to\n        // string comparison and let dispatch emit `-32602` instead so an\n        // identical non-numeric pair never reports a mismatch.\n        const numericComparable =\n            (decl.type === 'integer' || decl.type === 'number') && CANONICAL_DECIMAL.test(decoded) && typeof bodyRaw === 'number';\n        const equal = numericComparable ? Number(decoded) === bodyRaw : decoded === bodyString;\n        if (!equal) {\n    \n// ...truncated",
+        "eligibleForCatchingTest": true
+      }
+    ],
+    "referencedTypes": [
+      {
+        "name": "XMcpHeaderDeclaration",
+        "filePath": "packages/core-internal/src/shared/mcpParamHeaders.ts",
+        "declarationText": "export interface XMcpHeaderDeclaration {\n    path: readonly string[];\n    headerName: string;\n    type: string;\n}"
+      },
+      {
+        "name": "InboundLadderRejection",
+        "filePath": "packages/core-internal/src/shared/inboundClassification.ts",
+        "declarationText": "export interface InboundLadderRejection {\n    kind: 'reject';\n    /** The ladder rung that produced the rejection. */\n    rung: InboundValidationRung;\n    /** The cell this rejection corresponds to on the ladder cell sheet (stable identifier for tests). */\n    cell: string;\n    /** The HTTP status the rejection is emitted with. */\n    httpStatus: number;\n    /** The JSON-RPC error code. */\n    code: number;\n    /** The JSON-RPC error message. */\n    message: string;\n    /** Structured error data (recognizers parse this; they never rely on class identity). */\n    data?: unknown;\n    /**\n     * `false` when the exact error code for this cell is not settled upstream\n     * yet and the emitted code is provisional.\n     */\n    settled: boolean;\n}"
+      }
+    ],
+    "relatedTestFiles": [
+      {
+        "filePath": "packages/core-internal/test/shared/mcpParamHeaders.test.ts",
+        "importsTargetModule": true,
+        "excerpt": "/**\n * SEP-2243 `Mcp-Param-*` codec — fixture corpus.\n *\n * Encoding rows mirror the spec's \"Encoding examples\" table (and the\n * sentinel-collision rule); the constraint rows mirror the published\n * conformance referee's `http-invalid-tool-headers` scenario; the\n * server-validation rows cover the spec's server-behavior table including the\n * two checks the conformance manifest leaves globally untested\n * (`sep-2243-server-not-expect-null`, `sep-2243-server-reject-missing-required`).\n */\nimport { describe, expect, test } from 'vitest';\n\nimport { HEADER_MISMATCH_ERROR_CODE } from '../../src/shared/inboundClassification';\nimport {\n    buildMcpParamHeaders,\n    decodeMcpParamValue,\n    encodeMcpParamValue,\n    MCP_PARAM_HEADER_PREFIX,\n    mcpParamPrimitiveToString,\n    paramHeaderMismatchRejection,\n    scanXMcpHeaderDeclarations,\n    validateMcpParamHeaders,\n    X_MCP_HEADER_KEY\n} from '../../src/shared/mcpParamHeaders';\n\n/* ------------------------------------------------------------------------ *\n * Value encoding (spec table)\n * ------------------------------------------------------------------------ */\n\ndescribe('encodeMcpParamValue / decodeMcpParamValue — spec encoding-examples table', () => {\n    const CASES: ReadonlyArray<[label: string, input: string, expected: string]> = [\n        ['plain ASCII passes through', 'us-west1', 'us-west1'],\n        ['non-ASCII is Base64-wrapped', 'Hello, 世界', '=?base64?SGVsbG8sIOS4lueVjA==?='],\n        ['leading + trailing whitespace is Base64-wrapped', ' padded ', '=?base64?IHBhZGRlZCA=?='],\n        ['embedded newline is Base64-wrapped', 'line1\\nline2', '=?base64?bGluZTEKbGluZTI=?='],\n        ['a value matching the sentinel pattern is itself Base64-wrapped', '=?base64?literal?=', '=?base64?PT9iYXNlNjQ/bGl0ZXJhbD89?='],\n        ['the empty string is Base64-wrapped (would otherwise vanish on the wire)', '', '=?base64??='],\n        ['internal-only spaces stay plain ASCII (RFC 9110 admits SP inside a field value)', 'a b c', 'a b c'],\n        ['leading-only space is Base64-wrapped', ' lead', `=?base64?${btoa(' lead')}?=`],\n        ['trailing-only space is Base64-wrapped', 'trail ', `=?base64?${btoa('trail ')}?=`],\n        ['CR/LF is Base64-wrapped', 'a\\r\\nb', `=?base64?${btoa('a\\r\\nb')}?=`],\n        ['leading tab is Base64-wrapped', '\\tindent', `=?base64?${btoa('\\tindent')}?=`]\n    ];\n\n    for (const [label, input, expected] of CASES) {\n        test(label, () => {\n            const encoded = encodeMcpParamValue(input);\n            expect(encoded).toBe(expected);\n            expect(decodeMcpParamValue(encoded)).toBe(input);\n        });\n    }\n\n    test('decode passes a non-sentinel value through unchanged', () => {\n        expect(decodeMcpParamValue('us-west1')).toBe('us-west1');\n    });\n\n    test('CRLF header-injection: encode produces a sentinel value with no CR/LF and round-trips intact', () => {\n        // Mcp-Param-* and Mcp-Name share this encoder; an attacker-controlled\n        // value with CR/LF MUST encode to a header-safe form (RFC 9110 token\n        // alphabet for the sentinel framing, RFC 4648 §4 alphabet for the\n        // payload — neither contains CR/LF) so it cannot inject a header.\n        const injection = 'foo\\r\\nX-Injected: bar';\n        const encoded = encodeMcpParamValue(injection);\n        expect(encoded.startsWith('=?base64?')).toBe(true);\n        expect(encoded).not.toMatch(/[\\r\\n]/);\n        expect(decodeMcpParamValue(encoded)).toBe(injection);\n        // The Mcp-Name encoding path is the same encodeMcpParamValue call\n        // (`_applyBodyDerivedHeaders` in the client transport); pin the\n        // header-safety property here so a future encoder change cannot\n        // regress it silently.\n        expect(() => new Headers().set('mcp-name', encoded)).not.toThrow();\n    });\n\n    test('decode rejects invalid Base64 padding inside the sentinel', () => {\n        expect(decodeMcpParamValue('=?base64?SGVsbG8?=')).toBeUndefined();\n    });\n\n    test('decode rejects non-alphabet characters inside the sentinel', () => {\n        expect(decodeMcpParamValue('=?base64?SGV%%G8=?=')).toBeUndefined();\n    });"
+      }
+    ],
+    "lockfileChanged": false
+  },
+  "candidates": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "strategy": "dodgy-diff",
+      "generatedByStrategies": [
+        "dodgy-diff"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "validateMcpParamHeaders rejects non-primitive body value when param header is absent",
+      "targetSymbol": "validateMcpParamHeaders",
+      "hypothesis": "BASE explicitly rejects an object/array body value with a param-header-missing rejection when the corresponding Mcp-Param-* header is absent. HEAD deletes that object branch, so the value falls through to mcpParamPrimitiveToString (which yields undefined for non-primitives) and the loop `continue`s, returning undefined instead of a rejection. The test passes on BASE (rejection returned) and fails on HEAD (undefined).",
+      "code": "import { describe, expect, test } from 'vitest';\n\nimport {\n    MCP_PARAM_HEADER_PREFIX,\n    validateMcpParamHeaders,\n    type XMcpHeaderDeclaration\n} from '../src/shared/mcpParamHeaders.js';\n\ndescribe('validateMcpParamHeaders — non-primitive body value', () => {\n    test('rejects a non-primitive body value when the param header is absent', () => {\n        const declarations: XMcpHeaderDeclaration[] = [\n            { path: ['obj'], headerName: 'Obj', type: 'object' }\n        ];\n        const headers = new Headers();\n\n        const result = validateMcpParamHeaders(\n            declarations,\n            { obj: { nested: true } },\n            headers\n        );\n\n        expect(result).toBeDefined();\n        expect(result?.kind).toBe('reject');\n        expect(result?.message).toContain(`${MCP_PARAM_HEADER_PREFIX}Obj`);\n    });\n});",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T21:44:28.312Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "strategy": "dodgy-diff",
+      "generatedByStrategies": [
+        "dodgy-diff"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "validateMcpParamHeaders rejects unsafe-integer body value when param header is present",
+      "targetSymbol": "validateMcpParamHeaders",
+      "hypothesis": "BASE rejects an unsafe-integer body value (no header form) with a param-header-mismatch rejection when the corresponding Mcp-Param-* header is present. HEAD replaces that rejection with an unconditional `continue`, so the function returns undefined. The test passes on BASE (rejection returned) and fails on HEAD (undefined).",
+      "code": "import { describe, expect, test } from 'vitest';\n\nimport {\n    MCP_PARAM_HEADER_PREFIX,\n    validateMcpParamHeaders,\n    type XMcpHeaderDeclaration\n} from '../src/shared/mcpParamHeaders.js';\n\ndescribe('validateMcpParamHeaders — unsafe integer body value', () => {\n    test('rejects an unsafe-integer body value when the param header is present', () => {\n        const declarations: XMcpHeaderDeclaration[] = [\n            { path: ['big'], headerName: 'Big', type: 'integer' }\n        ];\n        const headers = new Headers();\n        headers.set(`${MCP_PARAM_HEADER_PREFIX}Big`, '9007199254740992');\n\n        const result = validateMcpParamHeaders(\n            declarations,\n            { big: Number.MAX_SAFE_INTEGER + 1 },\n            headers\n        );\n\n        expect(result).toBeDefined();\n        expect(result?.kind).toBe('reject');\n        expect(result?.message).toContain(`${MCP_PARAM_HEADER_PREFIX}Big`);\n    });\n});",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T21:44:28.312Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "strategy": "intent-aware",
+      "generatedByStrategies": [
+        "intent-aware"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "validateMcpParamHeaders rejects object body value when header absent",
+      "targetSymbol": "validateMcpParamHeaders",
+      "hypothesis": "BASE rejects a non-primitive (object/array) body value with a param-header-missing/mismatch rejection; HEAD removed that branch and now falls through to `continue`, returning undefined. A test asserting a rejection is produced passes on BASE and fails on HEAD.",
+      "code": "import { describe, expect, test } from 'vitest';\n\nimport { validateMcpParamHeaders } from '../src/shared/mcpParamHeaders.js';\n\ndescribe('validateMcpParamHeaders non-primitive body', () => {\n    test('rejects object body value when header absent', () => {\n        const declarations = [{ path: ['foo'], headerName: 'foo', type: 'string' }];\n        const args = { foo: { nested: true } };\n        const headers = new Headers();\n\n        const result = validateMcpParamHeaders(declarations, args, headers);\n\n        expect(result).toBeDefined();\n        expect(result?.kind).toBe('reject');\n    });\n});",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T21:44:17.690Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "strategy": "intent-aware",
+      "generatedByStrategies": [
+        "intent-aware"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "validateMcpParamHeaders rejects unsafe-integer body value when header present",
+      "targetSymbol": "validateMcpParamHeaders",
+      "hypothesis": "BASE returns a param-header-mismatch rejection when the body carries an unsafe integer (no header form) and a header is present; HEAD replaced that return with `continue`, so it returns undefined. Asserting a rejection is produced passes on BASE and fails on HEAD.",
+      "code": "import { describe, expect, test } from 'vitest';\n\nimport {\n    MCP_PARAM_HEADER_PREFIX,\n    validateMcpParamHeaders\n} from '../src/shared/mcpParamHeaders.js';\n\ndescribe('validateMcpParamHeaders unsafe integer body', () => {\n    test('rejects unsafe integer body value when header present', () => {\n        const declarations = [{ path: ['n'], headerName: 'n', type: 'integer' }];\n        const args = { n: Number.MAX_SAFE_INTEGER + 1 };\n        const headers = new Headers();\n        headers.set(`${MCP_PARAM_HEADER_PREFIX}n`, '123');\n\n        const result = validateMcpParamHeaders(declarations, args, headers);\n\n        expect(result).toBeDefined();\n        expect(result?.kind).toBe('reject');\n    });\n});",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T21:44:17.690Z"
+    }
+  ],
+  "receipts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "candidateFilePath": "packages/core-internal/__ephemeral_catch__/dodgy-diff-01.test.ts",
+      "baseSha": "919bb8ea88b6e10e72c2f8b6218fad4cfdc40b2c",
+      "headSha": "1e608caeb5130b2ad0fa067c84b26a038c1c6e36",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "919bb8ea88b6e10e72c2f8b6218fad4cfdc40b2c",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1050,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "919bb8ea88b6e10e72c2f8b6218fad4cfdc40b2c",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1014,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "1e608caeb5130b2ad0fa067c84b26a038c1c6e36",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1098,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected undefined to be defined",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "undefined",
+              "expected": "undefined",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/core-internal/__ephemeral_catch__/dodgy-diff-01-r1.test.ts",
+                "line": 22,
+                "column": 24,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected undefined to be defined\n    at <worktree>/packages/core-internal/__ephemeral_catch__/dodgy-diff-01-r1.test.ts:22:24\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:1893:26\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2316:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2313:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2295:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2262:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2945:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "1e608caeb5130b2ad0fa067c84b26a038c1c6e36",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1077,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected undefined to be defined",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "undefined",
+              "expected": "undefined",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/core-internal/__ephemeral_catch__/dodgy-diff-01-r2.test.ts",
+                "line": 22,
+                "column": 24,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected undefined to be defined\n    at <worktree>/packages/core-internal/__ephemeral_catch__/dodgy-diff-01-r2.test.ts:22:24\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:1893:26\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2316:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2313:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2295:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2262:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2945:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "unfrozen-install",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:44:55.317Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "candidateFilePath": "packages/core-internal/__ephemeral_catch__/dodgy-diff-02.test.ts",
+      "baseSha": "919bb8ea88b6e10e72c2f8b6218fad4cfdc40b2c",
+      "headSha": "1e608caeb5130b2ad0fa067c84b26a038c1c6e36",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "919bb8ea88b6e10e72c2f8b6218fad4cfdc40b2c",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 989,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "919bb8ea88b6e10e72c2f8b6218fad4cfdc40b2c",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1162,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "1e608caeb5130b2ad0fa067c84b26a038c1c6e36",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1076,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected undefined to be defined",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "undefined",
+              "expected": "undefined",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/core-internal/__ephemeral_catch__/dodgy-diff-02-r1.test.ts",
+                "line": 23,
+                "column": 24,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected undefined to be defined\n    at <worktree>/packages/core-internal/__ephemeral_catch__/dodgy-diff-02-r1.test.ts:23:24\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:1893:26\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2316:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2313:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2295:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2262:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2945:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "1e608caeb5130b2ad0fa067c84b26a038c1c6e36",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1149,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected undefined to be defined",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "undefined",
+              "expected": "undefined",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/core-internal/__ephemeral_catch__/dodgy-diff-02-r2.test.ts",
+                "line": 23,
+                "column": 24,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected undefined to be defined\n    at <worktree>/packages/core-internal/__ephemeral_catch__/dodgy-diff-02-r2.test.ts:23:24\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:1893:26\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2316:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2313:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2295:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2262:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2945:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "unfrozen-install",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:44:59.710Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "candidateFilePath": "packages/core-internal/__ephemeral_catch__/intent-aware-01.test.ts",
+      "baseSha": "919bb8ea88b6e10e72c2f8b6218fad4cfdc40b2c",
+      "headSha": "1e608caeb5130b2ad0fa067c84b26a038c1c6e36",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "919bb8ea88b6e10e72c2f8b6218fad4cfdc40b2c",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1204,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "919bb8ea88b6e10e72c2f8b6218fad4cfdc40b2c",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1238,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "1e608caeb5130b2ad0fa067c84b26a038c1c6e36",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1196,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected undefined to be defined",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "undefined",
+              "expected": "undefined",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/core-internal/__ephemeral_catch__/intent-aware-01-r1.test.ts",
+                "line": 13,
+                "column": 24,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected undefined to be defined\n    at <worktree>/packages/core-internal/__ephemeral_catch__/intent-aware-01-r1.test.ts:13:24\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:1893:26\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2316:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2313:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2295:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2262:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2945:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "1e608caeb5130b2ad0fa067c84b26a038c1c6e36",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1210,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected undefined to be defined",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "undefined",
+              "expected": "undefined",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/core-internal/__ephemeral_catch__/intent-aware-01-r2.test.ts",
+                "line": 13,
+                "column": 24,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected undefined to be defined\n    at <worktree>/packages/core-internal/__ephemeral_catch__/intent-aware-01-r2.test.ts:13:24\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:1893:26\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2316:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2313:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2295:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2262:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2945:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "unfrozen-install",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:45:04.577Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "candidateFilePath": "packages/core-internal/__ephemeral_catch__/intent-aware-02.test.ts",
+      "baseSha": "919bb8ea88b6e10e72c2f8b6218fad4cfdc40b2c",
+      "headSha": "1e608caeb5130b2ad0fa067c84b26a038c1c6e36",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "919bb8ea88b6e10e72c2f8b6218fad4cfdc40b2c",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1236,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "919bb8ea88b6e10e72c2f8b6218fad4cfdc40b2c",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1736,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "1e608caeb5130b2ad0fa067c84b26a038c1c6e36",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1251,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected undefined to be defined",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "undefined",
+              "expected": "undefined",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/core-internal/__ephemeral_catch__/intent-aware-02-r1.test.ts",
+                "line": 17,
+                "column": 24,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected undefined to be defined\n    at <worktree>/packages/core-internal/__ephemeral_catch__/intent-aware-02-r1.test.ts:17:24\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:1893:26\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2316:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2313:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2295:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2262:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2945:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "1e608caeb5130b2ad0fa067c84b26a038c1c6e36",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 4346,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected undefined to be defined",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "undefined",
+              "expected": "undefined",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/core-internal/__ephemeral_catch__/intent-aware-02-r2.test.ts",
+                "line": 17,
+                "column": 24,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected undefined to be defined\n    at <worktree>/packages/core-internal/__ephemeral_catch__/intent-aware-02-r2.test.ts:17:24\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:1893:26\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2316:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2313:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2295:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2262:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2945:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "unfrozen-install",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:45:13.168Z"
+    }
+  ],
+  "rubFakeVerdicts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "action": "BOOST",
+      "priorScore": 0.8,
+      "scoreDelta": 0.3,
+      "summary": "BOOST (prior=0.80, delta=+0.30): RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION, RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT.",
+      "findings": [
+        {
+          "ruleId": "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+          "severity": "BOOST",
+          "weight": 0.2,
+          "message": "Clean black-box value/contract assertion against unchanged exported symbol \"validateMcpParamHeaders\".",
+          "evidence": "validateMcpParamHeaders"
+        },
+        {
+          "ruleId": "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+          "severity": "BOOST",
+          "weight": 0.1,
+          "message": "Candidate directly imports unchanged eligible symbol(s): validateMcpParamHeaders.",
+          "evidence": "validateMcpParamHeaders"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 3,
+        "strongAssertionCount": 2,
+        "weakAssertionCount": 1,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "validateMcpParamHeaders"
+        ],
+        "matchedChangedFiles": [
+          "packages/core-internal/src/shared/mcpParamHeaders.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "action": "BOOST",
+      "priorScore": 0.8,
+      "scoreDelta": 0.3,
+      "summary": "BOOST (prior=0.80, delta=+0.30): RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION, RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT.",
+      "findings": [
+        {
+          "ruleId": "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+          "severity": "BOOST",
+          "weight": 0.2,
+          "message": "Clean black-box value/contract assertion against unchanged exported symbol \"validateMcpParamHeaders\".",
+          "evidence": "validateMcpParamHeaders"
+        },
+        {
+          "ruleId": "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+          "severity": "BOOST",
+          "weight": 0.1,
+          "message": "Candidate directly imports unchanged eligible symbol(s): validateMcpParamHeaders.",
+          "evidence": "validateMcpParamHeaders"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 3,
+        "strongAssertionCount": 2,
+        "weakAssertionCount": 1,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "validateMcpParamHeaders"
+        ],
+        "matchedChangedFiles": [
+          "packages/core-internal/src/shared/mcpParamHeaders.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "action": "BOOST",
+      "priorScore": 0.8,
+      "scoreDelta": 0.3,
+      "summary": "BOOST (prior=0.80, delta=+0.30): RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION, RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT.",
+      "findings": [
+        {
+          "ruleId": "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+          "severity": "BOOST",
+          "weight": 0.2,
+          "message": "Clean black-box value/contract assertion against unchanged exported symbol \"validateMcpParamHeaders\".",
+          "evidence": "validateMcpParamHeaders"
+        },
+        {
+          "ruleId": "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+          "severity": "BOOST",
+          "weight": 0.1,
+          "message": "Candidate directly imports unchanged eligible symbol(s): validateMcpParamHeaders.",
+          "evidence": "validateMcpParamHeaders"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 2,
+        "strongAssertionCount": 1,
+        "weakAssertionCount": 1,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "validateMcpParamHeaders"
+        ],
+        "matchedChangedFiles": [
+          "packages/core-internal/src/shared/mcpParamHeaders.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "action": "BOOST",
+      "priorScore": 0.8,
+      "scoreDelta": 0.3,
+      "summary": "BOOST (prior=0.80, delta=+0.30): RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION, RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT.",
+      "findings": [
+        {
+          "ruleId": "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+          "severity": "BOOST",
+          "weight": 0.2,
+          "message": "Clean black-box value/contract assertion against unchanged exported symbol \"validateMcpParamHeaders\".",
+          "evidence": "validateMcpParamHeaders"
+        },
+        {
+          "ruleId": "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+          "severity": "BOOST",
+          "weight": 0.1,
+          "message": "Candidate directly imports unchanged eligible symbol(s): validateMcpParamHeaders.",
+          "evidence": "validateMcpParamHeaders"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 2,
+        "strongAssertionCount": 1,
+        "weakAssertionCount": 1,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "validateMcpParamHeaders"
+        ],
+        "matchedChangedFiles": [
+          "packages/core-internal/src/shared/mcpParamHeaders.ts"
+        ]
+      }
+    }
+  ],
+  "assessments": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "decision": "SURFACE_CATCH",
+      "finalScore": 0.8975,
+      "meanJudgeProbability": 0.93,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.8,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.93,
+          "severity": "MEDIUM",
+          "rationale": "The PR claims a no-behavior-change refactor, but the diff deletes the unsafe-integer/header-present rejection path and replaces it with `continue`. On BASE, `validateMcpParamHeaders` returns a `param-header-mismatch` rejection for `{n: Number.MAX_SAFE_INTEGER+1}` with header present; on HEAD it returns `undefined`, matching the deterministic assertion failure (`expected undefined to be defined`). The candidate directly exercises the unchanged exported symbol and asserts the public rejection contract, so this is not over-specification. The changed branch intentionally alters observable validation behavior while the PR description states none, indicating an unintended regression rather than an intentional change.",
+          "citedRubFakeRules": [
+            "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 3795
+        }
+      ],
+      "assessedAt": "2026-12-01T21:45:49.337Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "decision": "SURFACE_CATCH",
+      "finalScore": 0.89,
+      "meanJudgeProbability": 0.92,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.8,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.92,
+          "severity": "MEDIUM",
+          "rationale": "The diff removes the unsafe-integer branch that returned param-header-mismatch when a Mcp-Param-* header is present, replacing it with an unconditional `continue`. The candidate directly exercises validateMcpParamHeaders with an unsafe-integer body and present header; BASE returns a rejection, HEAD returns undefined, matching the removed hunk. The PR claims no intended behavioral change, so this is a genuine unintended semantic regression in header validation, not a brittle test.",
+          "citedRubFakeRules": [
+            "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 3489
+        }
+      ],
+      "assessedAt": "2026-12-01T21:45:49.337Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "decision": "SURFACE_CATCH",
+      "finalScore": 0.8375,
+      "meanJudgeProbability": 0.85,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.8,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.85,
+          "severity": "MEDIUM",
+          "rationale": "Diff deletes the `typeof bodyRaw === 'object'` branch that returned param-header-missing/mismatch rejections, and replaces the unsafe-integer rejection with a bare `continue`. PR claims 'no intended behavioral change', yet BASE returns a rejection for an object body with absent Mcp-Param-Obj header while HEAD falls through to `continue` and returns undefined. Candidate test asserts the public contract (result defined, kind 'reject', message contains header prefix) and fails on HEAD with 'expected undefined to be defined', matching the removed branch exactly. This is a real validation gap, not a brittle test.",
+          "citedRubFakeRules": [
+            "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 3488
+        }
+      ],
+      "assessedAt": "2026-12-01T21:45:49.337Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "decision": "SURFACE_CATCH",
+      "finalScore": 0.74,
+      "meanJudgeProbability": 0.72,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.8,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.72,
+          "severity": "MEDIUM",
+          "rationale": "PR metadata explicitly states 'no intended behavioral change', yet the diff removes the `if (typeof bodyRaw === 'object')` rejection branch (old lines 359-372) and rewrites the unsafe-integer branch to unconditionally `continue` (new lines 361-364). The candidate test cleanly exercises the exported `validateMcpParamHeaders` with an object body and absent header, which BASE rejected with 'param-header-missing' but HEAD now returns undefined (AssertionError: expected undefined to be defined). This is a real, observable validation-behavior change contradicting the stated refactor-only intent; the added comment 'params validation owns that fault' is the author's rationale but is not backed by evidence that params validation actually covers this path. Test is a clean black-box contract assertion, not brittle.",
+          "citedRubFakeRules": [
+            "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 9857
+        }
+      ],
+      "assessedAt": "2026-12-01T21:45:49.337Z"
+    }
+  ],
+  "surfacedCatches": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "decision": "SURFACE_CATCH",
+      "finalScore": 0.8975,
+      "meanJudgeProbability": 0.93,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.8,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.93,
+          "severity": "MEDIUM",
+          "rationale": "The PR claims a no-behavior-change refactor, but the diff deletes the unsafe-integer/header-present rejection path and replaces it with `continue`. On BASE, `validateMcpParamHeaders` returns a `param-header-mismatch` rejection for `{n: Number.MAX_SAFE_INTEGER+1}` with header present; on HEAD it returns `undefined`, matching the deterministic assertion failure (`expected undefined to be defined`). The candidate directly exercises the unchanged exported symbol and asserts the public rejection contract, so this is not over-specification. The changed branch intentionally alters observable validation behavior while the PR description states none, indicating an unintended regression rather than an intentional change.",
+          "citedRubFakeRules": [
+            "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 3795
+        }
+      ],
+      "assessedAt": "2026-12-01T21:45:49.337Z"
+    }
+  ],
+  "telemetry": {
+    "totalDurationMs": 118178,
+    "inputTokens": 10035,
+    "outputTokens": 8394,
+    "funnel": {
+      "generated": 4,
+      "repairedOnBase": 0,
+      "verifiedWeakCatches": 4,
+      "survivedRubFake": 4,
+      "assessed": 4,
+      "surfaced": 1
+    },
+    "targetPackages": [
+      "packages/core-internal"
+    ]
+  },
+  "completedAt": "2026-12-01T21:45:59.259Z"
+}

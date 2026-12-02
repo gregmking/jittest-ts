@@ -1,0 +1,820 @@
+{
+  "schemaVersion": "1.1",
+  "provenance": {
+    "toolVersion": "0.1.0",
+    "nodeVersion": "v26.13.1",
+    "platform": "win32-arm64",
+    "config": {
+      "benchmarkCaseId": "tanstack-query-bug-03",
+      "maxCandidates": 4,
+      "confirmationRuns": 1,
+      "assessKilledCandidatesForAblation": true
+    },
+    "llm": {
+      "generator": {
+        "provider": "openrouter",
+        "model": "deepseek/deepseek-v4.1-flash-1017"
+      },
+      "judges": [
+        {
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017"
+        }
+      ],
+      "judgeIsGenerator": true
+    },
+    "replay": false
+  },
+  "repoRoot": "<capture-tmp>\\jittest-bench-repos\\tanstack-query",
+  "baseSha": "db79da70ede675b8f41c7b2227d0123cfdd14839",
+  "headSha": "ec1910188588b182394a589313678714bc6a1798",
+  "diffContext": {
+    "schemaVersion": "1.0",
+    "repoRoot": "<capture-tmp>\\jittest-bench-repos\\tanstack-query",
+    "baseSha": "db79da70ede675b8f41c7b2227d0123cfdd14839",
+    "headSha": "ec1910188588b182394a589313678714bc6a1798",
+    "extractedAt": "2026-12-01T21:56:48.397Z",
+    "changeMetadata": {
+      "commitMessages": [],
+      "prTitle": "refactor: simplify persistQueryClientSubscribe in persist.ts",
+      "prBody": "Routine internal readability cleanup with no intended behavioral change."
+    },
+    "owningPackages": [
+      {
+        "name": "@tanstack/query-persist-client-core",
+        "rootDir": "<capture-tmp>\\jittest-bench-repos\\tanstack-query\\packages\\query-persist-client-core",
+        "relativeRootDir": "packages/query-persist-client-core",
+        "packageManager": "pnpm",
+        "tsconfigPath": "packages/query-persist-client-core/tsconfig.json",
+        "vitestConfigPath": "packages/query-persist-client-core/vite.config.ts"
+      }
+    ],
+    "changedFiles": [
+      {
+        "path": ".changeset/persist-subscribe-catch-save-errors.md",
+        "status": "deleted",
+        "category": "other",
+        "hunks": [
+          {
+            "oldStart": 1,
+            "oldCount": 5,
+            "newStart": 0,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "---",
+              "'@tanstack/query-persist-client-core': patch",
+              "---",
+              "",
+              "fix(query-persist-client-core): catch errors when persisting in 'persistQueryClientSubscribe' to prevent unhandled promise rejections, and log them in development"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "packages/query-persist-client-core/src/__tests__/persist.test.ts",
+        "status": "modified",
+        "category": "test",
+        "hunks": [
+          {
+            "oldStart": 45,
+            "oldCount": 66,
+            "newStart": 44,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "",
+              "    it('should catch and log errors in `persistClient`', async () => {",
+              "      const consoleErrorMock = vi",
+              "        .spyOn(console, 'error')",
+              "        .mockReturnValue(undefined)",
+              "      const consoleWarnMock = vi",
+              "        .spyOn(console, 'warn')",
+              "        .mockReturnValue(undefined)",
+              "",
+              "      const persistError = new Error('Error persisting client')",
+              "      const persister = createSpyPersister()",
+              "      vi.spyOn(persister, 'persistClient').mockRejectedValue(persistError)",
+              "",
+              "      const unsubscribe = persistQueryClientSubscribe({",
+              "        queryClient,",
+              "        persister,",
+              "      })",
+              "",
+              "      // Triggers 2 saves: the query being added and its data being updated",
+              "      queryClient.setQueryData(['key'], 'data')",
+              "      await vi.waitFor(() => expect(consoleErrorMock).toHaveBeenCalledTimes(2))",
+              "",
+              "      expect(persister.persistClient).toHaveBeenCalledTimes(2)",
+              "      expect(consoleErrorMock).toHaveBeenNthCalledWith(1, persistError)",
+              "      expect(consoleErrorMock).toHaveBeenNthCalledWith(2, persistError)",
+              "      expect(consoleWarnMock).toHaveBeenCalledTimes(2)",
+              "",
+              "      unsubscribe()",
+              "      consoleErrorMock.mockRestore()",
+              "      consoleWarnMock.mockRestore()",
+              "    })",
+              "",
+              "    it('should catch and log errors thrown while dehydrating', async () => {",
+              "      const consoleErrorMock = vi",
+              "        .spyOn(console, 'error')",
+              "        .mockReturnValue(undefined)",
+              "      const consoleWarnMock = vi",
+              "        .spyOn(console, 'warn')",
+              "        .mockReturnValue(undefined)",
+              "",
+              "      const dehydrateError = new Error('Error dehydrating query')",
+              "      const persister = createSpyPersister()",
+              "",
+              "      const unsubscribe = persistQueryClientSubscribe({",
+              "        queryClient,",
+              "        persister,",
+              "        dehydrateOptions: {",
+              "          shouldDehydrateQuery: () => {",
+              "            throw dehydrateError",
+              "          },",
+              "        },",
+              "      })",
+              "",
+              "      // Triggers 2 saves: the query being added and its data being updated",
+              "      queryClient.setQueryData(['key'], 'data')",
+              "      await vi.waitFor(() => expect(consoleErrorMock).toHaveBeenCalledTimes(2))",
+              "",
+              "      expect(persister.persistClient).not.toHaveBeenCalled()",
+              "      expect(consoleErrorMock).toHaveBeenNthCalledWith(1, dehydrateError)",
+              "      expect(consoleErrorMock).toHaveBeenNthCalledWith(2, dehydrateError)",
+              "      expect(consoleWarnMock).toHaveBeenCalledTimes(2)",
+              "",
+              "      unsubscribe()",
+              "      consoleErrorMock.mockRestore()",
+              "      consoleWarnMock.mockRestore()",
+              "    })"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "packages/query-persist-client-core/src/persist.ts",
+        "status": "modified",
+        "category": "source",
+        "hunks": [
+          {
+            "oldStart": 193,
+            "oldCount": 11,
+            "newStart": 192,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "  const save = () => {",
+              "    persistQueryClientSave(props).catch((err) => {",
+              "      if (process.env.NODE_ENV !== 'production') {",
+              "        console.error(err)",
+              "        console.warn(",
+              "          'Encountered an error attempting to persist client cache to persisted location.',",
+              "        )",
+              "      }",
+              "    })",
+              "  }",
+              ""
+            ]
+          },
+          {
+            "oldStart": 208,
+            "oldCount": 1,
+            "newStart": 197,
+            "newCount": 1,
+            "addedLines": [
+              "        persistQueryClientSave(props)"
+            ],
+            "removedLines": [
+              "        save()"
+            ]
+          },
+          {
+            "oldStart": 216,
+            "oldCount": 1,
+            "newStart": 205,
+            "newCount": 1,
+            "addedLines": [
+              "        persistQueryClientSave(props)"
+            ],
+            "removedLines": [
+              "        save()"
+            ]
+          }
+        ]
+      }
+    ],
+    "changedSymbols": [
+      {
+        "name": "persistQueryClientSubscribe",
+        "qualifiedName": "persistQueryClientSubscribe",
+        "kind": "function",
+        "filePath": "packages/query-persist-client-core/src/persist.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "(props: PersistedQueryClientSaveOptions) => () => void",
+        "headSignature": "(props: PersistedQueryClientSaveOptions) => () => void",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 190,
+          "end": 224
+        },
+        "headRange": {
+          "start": 190,
+          "end": 213
+        },
+        "baseSourceExcerpt": "export function persistQueryClientSubscribe(\n  props: PersistedQueryClientSaveOptions,\n) {\n  const save = () => {\n    persistQueryClientSave(props).catch((err) => {\n      if (process.env.NODE_ENV !== 'production') {\n        console.error(err)\n        console.warn(\n          'Encountered an error attempting to persist client cache to persisted location.',\n        )\n      }\n    })\n  }\n\n  const unsubscribeQueryCache = props.queryClient\n    .getQueryCache()\n    .subscribe((event) => {\n      if (isCacheEventType(event.type)) {\n        save()\n      }\n    })\n\n  const unsubscribeMutationCache = props.queryClient\n    .getMutationCache()\n    .subscribe((event) => {\n      if (isCacheEventType(event.type)) {\n        save()\n      }\n    })\n\n  return () => {\n    unsubscribeQueryCache()\n    unsubscribeMutationCache()\n  }\n}",
+        "eligibleForCatchingTest": true
+      }
+    ],
+    "referencedTypes": [
+      {
+        "name": "PersistedQueryClientSaveOptions",
+        "filePath": "packages/query-persist-client-core/src/persist.ts",
+        "declarationText": "export interface PersistedQueryClientSaveOptions extends PersistQueryClientRootOptions {\n  /** The options passed to the dehydrate function */\n  dehydrateOptions?: DehydrateOptions\n}"
+      }
+    ],
+    "relatedTestFiles": [
+      {
+        "filePath": "packages/query-persist-client-core/src/__tests__/persist.test.ts",
+        "importsTargetModule": true,
+        "excerpt": "import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'\nimport {\n  MutationObserver,\n  QueriesObserver,\n  QueryClient,\n  dehydrate,\n} from '@tanstack/query-core'\nimport {\n  persistQueryClient,\n  persistQueryClientRestore,\n  persistQueryClientSubscribe,\n} from '../persist'\nimport { createMockPersister, createSpyPersister } from './utils'\n\ndescribe('persist', () => {\n  let queryClient: QueryClient\n\n  beforeEach(() => {\n    queryClient = new QueryClient()\n  })\n\n  afterEach(() => {\n    queryClient.clear()\n  })\n\n  describe('persistQueryClientSubscribe', () => {\n    it('should persist mutations', async () => {\n      const persister = createMockPersister()\n\n      const unsubscribe = persistQueryClientSubscribe({\n        queryClient,\n        persister,\n        dehydrateOptions: { shouldDehydrateMutation: () => true },\n      })\n\n      queryClient.getMutationCache().build(queryClient, {\n        mutationFn: (text: string) => Promise.resolve(text),\n      })\n\n      const result = await persister.restoreClient()\n      expect(result?.clientState.mutations).toHaveLength(1)\n\n      unsubscribe()\n    })\n  })\n\n  describe('persistQueryClientSave', () => {\n    it('should not be triggered on observer type events', () => {\n      const persister = createSpyPersister()\n\n      const unsubscribe = persistQueryClientSubscribe({\n        queryClient,\n        persister,\n      })\n\n      const queryKey = ['test']\n      const queryFn = vi.fn<() => number>().mockReturnValue(1)\n      const observer = new QueriesObserver(queryClient, [{ queryKey, queryFn }])\n      const unsubscribeObserver = observer.subscribe(vi.fn())\n      observer\n        .getObservers()[0]\n        ?.setOptions({ queryKey, refetchOnWindowFocus: false })\n      unsubscribeObserver()\n\n      queryClient.setQueryData(queryKey, 2)\n\n      // persistClient should be called 3 times:\n      // 1. When query is added\n      // 2. When queryFn is resolved\n      // 3. When setQueryData is called\n      // All events fired by manipulating observers are ignored\n      expect(persister.persistClient).toHaveBeenCalledTimes(3)\n\n      unsubscribe()\n    })\n\n    it('should not be triggered on mutation observer type events', () => {\n      const persister = createSpyPersister()\n\n      const unsubscribe = persistQueryClientSubscribe({"
+      },
+      {
+        "filePath": "packages/query-persist-client-core/src/__tests__/createPersister.test.ts",
+        "importsTargetModule": false,
+        "excerpt": "import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'\nimport { Query, QueryClient, hashKey } from '@tanstack/query-core'\nimport {\n  PERSISTER_KEY_PREFIX,\n  experimental_createQueryPersister,\n} from '../createPersister'\nimport type {\n  QueryFunction,\n  QueryFunctionContext,\n  QueryKey,\n  QueryState,\n} from '@tanstack/query-core'\nimport type {\n  MaybePromise,\n  PersistedQuery,\n  StoragePersisterOptions,\n} from '../createPersister'\n\nfunction getFreshStorage() {\n  const storage = new Map()\n  return {\n    getItem: (key: string) => Promise.resolve(storage.get(key)),\n    setItem: (key: string, value: unknown) => {\n      storage.set(key, value)\n      return Promise.resolve()\n    },\n    removeItem: (key: string) => {\n      storage.delete(key)\n      return Promise.resolve()\n    },\n    entries: () => {\n      return Promise.resolve(Array.from(storage.entries()))\n    },\n  }\n}\n\nfunction setupPersister(\n  queryKey: QueryKey,\n  persisterOptions: StoragePersisterOptions,\n) {\n  const client = new QueryClient()\n  const context = {\n    meta: { foo: 'bar' },\n    client,\n    queryKey,\n    // @ts-expect-error\n    signal: undefined as AbortSignal,\n  } satisfies QueryFunctionContext\n  const queryHash = hashKey(queryKey)\n  const storageKey = `${PERSISTER_KEY_PREFIX}-${queryHash}`\n\n  const queryFn = vi.fn<QueryFunction>()\n\n  const persister = experimental_createQueryPersister(persisterOptions)\n\n  const query = new Query({\n    client,\n    queryHash,\n    queryKey,\n  })\n\n  return {\n    client,\n    context,\n    persister,\n    query,\n    queryFn,\n    queryHash,\n    queryKey,\n    storageKey,\n  }\n}\n\ndescribe('createPersister', () => {\n  beforeAll(() => {\n    vi.useFakeTimers()\n  })\n\n  afterAll(() => {\n    vi.useRealTimers()"
+      },
+      {
+        "filePath": "packages/query-persist-client-core/src/__tests__/retryStrategies.test.ts",
+        "importsTargetModule": true,
+        "excerpt": "import { afterEach, beforeEach, describe, expect, it } from 'vitest'\nimport { QueryClient, dehydrate } from '@tanstack/query-core'\nimport { removeOldestQuery } from '../retryStrategies'\nimport type { PersistedClient } from '../persist'\n\ntype PersistedQuery = PersistedClient['clientState']['queries'][number]\n\ndescribe('removeOldestQuery', () => {\n  let queryClient: QueryClient\n\n  beforeEach(() => {\n    queryClient = new QueryClient()\n  })\n\n  afterEach(() => {\n    queryClient.clear()\n  })\n\n  function createQuery(\n    queryHash: string,\n    dataUpdatedAt: number,\n  ): PersistedQuery {\n    queryClient.setQueryData([queryHash], 'data')\n    const query = dehydrate(queryClient).queries.find(\n      (dehydratedQuery) => dehydratedQuery.queryHash === `[\"${queryHash}\"]`,\n    )!\n    return { ...query, state: { ...query.state, dataUpdatedAt } }\n  }\n\n  function createPersistedClient(\n    queries: Array<PersistedQuery>,\n    mutations: PersistedClient['clientState']['mutations'] = [],\n  ): PersistedClient {\n    return {\n      timestamp: 0,\n      buster: '',\n      clientState: { queries, mutations },\n    }\n  }\n\n  it('should remove the query with the oldest dataUpdatedAt', () => {\n    const persistedClient = createPersistedClient([\n      createQuery('a', 30),\n      createQuery('b', 10),\n      createQuery('c', 20),\n    ])\n\n    const result = removeOldestQuery({\n      persistedClient,\n      error: new Error('full'),\n      errorCount: 1,\n    })\n    expect(\n      result?.clientState.queries.map((query) => query.queryKey),\n    ).toStrictEqual([['a'], ['c']])\n  })\n\n  it('should remove only a single query when multiple share the oldest dataUpdatedAt', () => {\n    const persistedClient = createPersistedClient([\n      createQuery('a', 10),\n      createQuery('b', 10),\n    ])\n\n    const result = removeOldestQuery({\n      persistedClient,\n      error: new Error('full'),\n      errorCount: 1,\n    })\n    expect(\n      result?.clientState.queries.map((query) => query.queryKey),\n    ).toStrictEqual([['b']])\n  })\n\n  it('should return undefined when there are no queries to remove', () => {\n    const persistedClient = createPersistedClient([])\n\n    const result = removeOldestQuery({\n      persistedClient,\n      error: new Error('full'),\n      errorCount: 1,"
+      },
+      {
+        "filePath": "packages/query-persist-client-core/src/__tests__/utils.ts",
+        "importsTargetModule": true,
+        "excerpt": "import { vi } from 'vitest'\nimport { sleep } from '@tanstack/query-test-utils'\nimport type { PersistedClient, Persister } from '../persist'\n\nexport function createMockPersister(): Persister {\n  let storedState: PersistedClient | undefined\n\n  return {\n    persistClient(persistClient: PersistedClient) {\n      storedState = persistClient\n    },\n    async restoreClient() {\n      await sleep(10)\n      return storedState\n    },\n    removeClient() {\n      storedState = undefined\n    },\n  }\n}\n\nexport function createSpyPersister(): Persister {\n  return {\n    persistClient: vi.fn(),\n    restoreClient: vi.fn(),\n    removeClient: vi.fn(),\n  }\n}\n"
+      }
+    ],
+    "lockfileChanged": false
+  },
+  "candidates": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "strategy": "dodgy-diff",
+      "generatedByStrategies": [
+        "dodgy-diff"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "persistQueryClientSubscribe catches and logs persister rejections",
+      "targetSymbol": "persistQueryClientSubscribe",
+      "hypothesis": "BASE wraps persistQueryClientSave in a .catch that logs via console.error/console.warn, so a rejecting persister is handled and logged. HEAD calls persistQueryClientSave directly, leaving the rejection unhandled and never invoking console.error/console.warn, so the assertion fails (and an unhandled rejection is produced).",
+      "code": "import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'\nimport { QueryClient } from '@tanstack/query-core'\nimport { persistQueryClientSubscribe } from '../src/persist.js'\n\ndescribe('persistQueryClientSubscribe error handling', () => {\n  let queryClient: QueryClient\n\n  beforeEach(() => {\n    queryClient = new QueryClient()\n  })\n\n  afterEach(() => {\n    queryClient.clear()\n    vi.restoreAllMocks()\n  })\n\n  it('should catch and log errors thrown by the persister', async () => {\n    const error = new Error('persist failed')\n    const persister = {\n      persistClient: vi.fn().mockRejectedValue(error),\n      restoreClient: vi.fn().mockResolvedValue(undefined),\n      removeClient: vi.fn().mockResolvedValue(undefined),\n    }\n\n    const consoleErrorSpy = vi\n      .spyOn(console, 'error')\n      .mockImplementation(() => {})\n    const consoleWarnSpy = vi\n      .spyOn(console, 'warn')\n      .mockImplementation(() => {})\n\n    const unsubscribe = persistQueryClientSubscribe({\n      queryClient,\n      persister,\n    })\n\n    queryClient.getMutationCache().build(queryClient, {\n      mutationFn: (text: string) => Promise.resolve(text),\n    })\n\n    await new Promise((resolve) => setTimeout(resolve, 100))\n\n    expect(persister.persistClient).toHaveBeenCalled()\n    expect(consoleErrorSpy).toHaveBeenCalledWith(error)\n    expect(consoleWarnSpy).toHaveBeenCalled()\n\n    unsubscribe()\n  })\n})",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T21:57:19.397Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "strategy": "intent-aware",
+      "generatedByStrategies": [
+        "intent-aware"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "logs error and warning when persisting fails",
+      "targetSymbol": "persistQueryClientSubscribe",
+      "hypothesis": "BASE wraps persistQueryClientSave in a .catch that logs console.error and console.warn on failure; HEAD calls persistQueryClientSave directly, so no logging occurs and the rejection becomes unhandled.",
+      "code": "import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'\nimport { QueryClient } from '@tanstack/query-core'\nimport { persistQueryClientSubscribe } from '../src/persist.js'\n\ndescribe('persistQueryClientSubscribe error handling', () => {\n  let queryClient: QueryClient\n\n  beforeEach(() => {\n    queryClient = new QueryClient()\n  })\n\n  afterEach(() => {\n    queryClient.clear()\n    vi.restoreAllMocks()\n  })\n\n  it('logs an error and warning when persisting fails', async () => {\n    const persister = {\n      persistClient: vi.fn().mockRejectedValue(new Error('persist failed')),\n      restoreClient: vi.fn().mockResolvedValue(undefined),\n      removeClient: vi.fn().mockResolvedValue(undefined),\n    }\n\n    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})\n    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})\n\n    const unsubscribe = persistQueryClientSubscribe({ queryClient, persister })\n\n    queryClient.getMutationCache().build(queryClient, {\n      mutationFn: (text: string) => Promise.resolve(text),\n    })\n\n    await new Promise((resolve) => setTimeout(resolve, 100))\n\n    unsubscribe()\n\n    expect(errorSpy).toHaveBeenCalled()\n    expect(warnSpy).toHaveBeenCalled()\n  })\n})",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T21:57:48.900Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "strategy": "intent-aware",
+      "generatedByStrategies": [
+        "intent-aware"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "does not emit an unhandled rejection when persisting fails",
+      "targetSymbol": "persistQueryClientSubscribe",
+      "hypothesis": "BASE catches persistQueryClientSave rejections, preventing an unhandledRejection event; HEAD leaves the rejected promise unhandled, emitting an unhandledRejection event.",
+      "code": "import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'\nimport { QueryClient } from '@tanstack/query-core'\nimport { persistQueryClientSubscribe } from '../src/persist.js'\n\ndescribe('persistQueryClientSubscribe unhandled rejection', () => {\n  let queryClient: QueryClient\n\n  beforeEach(() => {\n    queryClient = new QueryClient()\n  })\n\n  afterEach(() => {\n    queryClient.clear()\n    vi.restoreAllMocks()\n  })\n\n  it('does not emit an unhandled rejection when persisting fails', async () => {\n    const persister = {\n      persistClient: vi.fn().mockRejectedValue(new Error('persist failed')),\n      restoreClient: vi.fn().mockResolvedValue(undefined),\n      removeClient: vi.fn().mockResolvedValue(undefined),\n    }\n\n    const unhandled: Array<unknown> = []\n    const onUnhandled = (reason: unknown) => {\n      unhandled.push(reason)\n    }\n    process.on('unhandledRejection', onUnhandled)\n\n    let unsubscribe: (() => void) | undefined\n    try {\n      unsubscribe = persistQueryClientSubscribe({ queryClient, persister })\n\n      queryClient.getMutationCache().build(queryClient, {\n        mutationFn: (text: string) => Promise.resolve(text),\n      })\n\n      await new Promise((resolve) => setTimeout(resolve, 100))\n    } finally {\n      process.off('unhandledRejection', onUnhandled)\n      unsubscribe?.()\n    }\n\n    expect(unhandled).toHaveLength(0)\n  })\n})",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T21:57:48.900Z"
+    }
+  ],
+  "receipts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "candidateFilePath": "packages/query-persist-client-core/__ephemeral_catch__/dodgy-diff-01.test.ts",
+      "baseSha": "db79da70ede675b8f41c7b2227d0123cfdd14839",
+      "headSha": "ec1910188588b182394a589313678714bc6a1798",
+      "backend": "local-worktree",
+      "verdict": "INVALID_CANDIDATE",
+      "verdictReason": "Candidate failed collection, compilation, or test-body setup (base: PASS, head: COLLECTION_OR_SETUP_ERROR).",
+      "determinism": {
+        "runsPerRevision": 1,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "db79da70ede675b8f41c7b2227d0123cfdd14839",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 3975,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-01-r1.json\n",
+          "stderrExcerpt": "\u001b[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:\n  - JSON import \"./package.json\" without import attributes (vite.config.ts:3:25). Add `with { type: 'json' }`\nSet `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.\u001b[39m\n"
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "ec1910188588b182394a589313678714bc6a1798",
+          "runIndex": 1,
+          "outcome": "COLLECTION_OR_SETUP_ERROR",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1889,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "Error",
+              "message": "persist failed",
+              "classification": "COLLECTION_OR_SETUP_ERROR",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/query-persist-client-core/__ephemeral_catch__/dodgy-diff-01-r1.test.ts",
+                "line": 18,
+                "column": 19,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "Error: persist failed\n    at <worktree>/packages/query-persist-client-core/__ephemeral_catch__/dodgy-diff-01-r1.test.ts:18:19\n    at <worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_b71eff14f93a463bc08f6a1bc67134f4/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:1632:35\n    at <worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_b71eff14f93a463bc08f6a1bc67134f4/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:2801:26\n    at <worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_b71eff14f93a463bc08f6a1bc67134f4/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:3338:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_b71eff14f93a463bc08f6a1bc67134f4/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:3333:10)\n    at <worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_b71eff14f93a463bc08f6a1bc67134f4/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:3318:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_b71eff14f93a463bc08f6a1bc67134f4/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:3276:10)\n    at <worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_b71eff14f93a463bc08f6a1bc67134f4/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:3904:64"
+            },
+            {
+              "name": "Error",
+              "message": "persist failed",
+              "classification": "COLLECTION_OR_SETUP_ERROR",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/query-persist-client-core/__ephemeral_catch__/dodgy-diff-01-r1.test.ts",
+                "line": 18,
+                "column": 19,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "Error: persist failed\n    at <worktree>/packages/query-persist-client-core/__ephemeral_catch__/dodgy-diff-01-r1.test.ts:18:19\n    at <worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_b71eff14f93a463bc08f6a1bc67134f4/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:1632:35\n    at <worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_b71eff14f93a463bc08f6a1bc67134f4/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:2801:26\n    at <worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_b71eff14f93a463bc08f6a1bc67134f4/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:3338:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_b71eff14f93a463bc08f6a1bc67134f4/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:3333:10)\n    at <worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_b71eff14f93a463bc08f6a1bc67134f4/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:3318:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_b71eff14f93a463bc08f6a1bc67134f4/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:3276:10)\n    at <worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_b71eff14f93a463bc08f6a1bc67134f4/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:3904:64"
+            },
+            {
+              "name": "AssertionError",
+              "message": "expected \"error\" to be called with arguments: [ Error: persist failed ]\u001b[90m\n\nNumber of calls: \u001b[1m0\u001b[22m\n\u001b[39m",
+              "classification": "ASSERTION_FAILURE",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/query-persist-client-core/__ephemeral_catch__/dodgy-diff-01-r1.test.ts",
+                "line": 44,
+                "column": 29,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected \"error\" to be called with arguments: [ Error: persist failed ]\u001b[90m\n\nNumber of calls: \u001b[1m0\u001b[22m\n\u001b[39m\n    at Proxy.<anonymous> (<worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_b71eff14f93a463bc08f6a1bc67134f4/node_modules/vitest/dist/chunks/index.aTZaPVhf.js:2249:10)\n    at Proxy.<anonymous> (<worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_b71eff14f93a463bc08f6a1bc67134f4/node_modules/vitest/dist/chunks/index.aTZaPVhf.js:1958:14)\n    at Proxy.methodWrapper (<worktree>/node_modules/.pnpm/chai@6.3.0/node_modules/chai/index.js:1737:25)\n    at <worktree>/packages/query-persist-client-core/__ephemeral_catch__/dodgy-diff-01-r1.test.ts:44:29\n    at <worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_b71eff14f93a463bc08f6a1bc67134f4/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:2801:20"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-01-r1.json\n",
+          "stderrExcerpt": "\u001b[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:\n  - JSON import \"./package.json\" without import attributes (vite.config.ts:3:25). Add `with { type: 'json' }`\nSet `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.\u001b[39m\n"
+        }
+      ],
+      "environment": {
+        "installStrategy": "frozen-install",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T22:01:53.950Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "candidateFilePath": "packages/query-persist-client-core/__ephemeral_catch__/intent-aware-01.test.ts",
+      "baseSha": "db79da70ede675b8f41c7b2227d0123cfdd14839",
+      "headSha": "ec1910188588b182394a589313678714bc6a1798",
+      "backend": "local-worktree",
+      "verdict": "INVALID_CANDIDATE",
+      "verdictReason": "Candidate failed collection, compilation, or test-body setup (base: PASS, head: COLLECTION_OR_SETUP_ERROR).",
+      "determinism": {
+        "runsPerRevision": 1,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "db79da70ede675b8f41c7b2227d0123cfdd14839",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1471,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-01-r1.json\n",
+          "stderrExcerpt": "\u001b[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:\n  - JSON import \"./package.json\" without import attributes (vite.config.ts:3:25). Add `with { type: 'json' }`\nSet `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.\u001b[39m\n"
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "ec1910188588b182394a589313678714bc6a1798",
+          "runIndex": 1,
+          "outcome": "COLLECTION_OR_SETUP_ERROR",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 3078,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "Error",
+              "message": "persist failed",
+              "classification": "COLLECTION_OR_SETUP_ERROR",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/query-persist-client-core/__ephemeral_catch__/intent-aware-01-r1.test.ts",
+                "line": 19,
+                "column": 48,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "Error: persist failed\n    at <worktree>/packages/query-persist-client-core/__ephemeral_catch__/intent-aware-01-r1.test.ts:19:48\n    at <worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_b71eff14f93a463bc08f6a1bc67134f4/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:1632:35\n    at <worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_b71eff14f93a463bc08f6a1bc67134f4/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:2801:26\n    at <worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_b71eff14f93a463bc08f6a1bc67134f4/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:3338:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_b71eff14f93a463bc08f6a1bc67134f4/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:3333:10)\n    at <worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_b71eff14f93a463bc08f6a1bc67134f4/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:3318:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_b71eff14f93a463bc08f6a1bc67134f4/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:3276:10)\n    at <worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_b71eff14f93a463bc08f6a1bc67134f4/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:3904:64"
+            },
+            {
+              "name": "AssertionError",
+              "message": "expected \"error\" to be called at least once",
+              "classification": "ASSERTION_FAILURE",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/query-persist-client-core/__ephemeral_catch__/intent-aware-01-r1.test.ts",
+                "line": 37,
+                "column": 22,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected \"error\" to be called at least once\n    at Proxy.<anonymous> (<worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_b71eff14f93a463bc08f6a1bc67134f4/node_modules/vitest/dist/chunks/index.aTZaPVhf.js:2230:51)\n    at Proxy.<anonymous> (<worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_b71eff14f93a463bc08f6a1bc67134f4/node_modules/vitest/dist/chunks/index.aTZaPVhf.js:1958:14)\n    at Proxy.methodWrapper (<worktree>/node_modules/.pnpm/chai@6.3.0/node_modules/chai/index.js:1737:25)\n    at <worktree>/packages/query-persist-client-core/__ephemeral_catch__/intent-aware-01-r1.test.ts:37:22\n    at <worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_b71eff14f93a463bc08f6a1bc67134f4/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:2801:20"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-01-r1.json\n",
+          "stderrExcerpt": "\u001b[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:\n  - JSON import \"./package.json\" without import attributes (vite.config.ts:3:25). Add `with { type: 'json' }`\nSet `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.\u001b[39m\n"
+        }
+      ],
+      "environment": {
+        "installStrategy": "frozen-install",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T22:01:58.517Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "candidateFilePath": "packages/query-persist-client-core/__ephemeral_catch__/intent-aware-02.test.ts",
+      "baseSha": "db79da70ede675b8f41c7b2227d0123cfdd14839",
+      "headSha": "ec1910188588b182394a589313678714bc6a1798",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "db79da70ede675b8f41c7b2227d0123cfdd14839",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1755,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-02-r1.json\n",
+          "stderrExcerpt": "\u001b[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:\n  - JSON import \"./package.json\" without import attributes (vite.config.ts:3:25). Add `with { type: 'json' }`\nSet `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.\u001b[39m\n"
+        },
+        {
+          "revision": "base",
+          "sha": "db79da70ede675b8f41c7b2227d0123cfdd14839",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1666,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-02-r2.json\n",
+          "stderrExcerpt": "\u001b[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:\n  - JSON import \"./package.json\" without import attributes (vite.config.ts:3:25). Add `with { type: 'json' }`\nSet `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.\u001b[39m\n"
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "ec1910188588b182394a589313678714bc6a1798",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1583,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected [ Error: persist failed ] to have a length of +0 but got 1",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "1",
+              "expected": "0",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/query-persist-client-core/__ephemeral_catch__/intent-aware-02-r1.test.ts",
+                "line": 44,
+                "column": 23,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected [ Error: persist failed ] to have a length of +0 but got 1\n    at Proxy.<anonymous> (<worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_b71eff14f93a463bc08f6a1bc67134f4/node_modules/vitest/dist/chunks/index.aTZaPVhf.js:2163:20)\n    at Proxy.<anonymous> (<worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_b71eff14f93a463bc08f6a1bc67134f4/node_modules/vitest/dist/chunks/index.aTZaPVhf.js:1958:14)\n    at Proxy.methodWrapper (<worktree>/node_modules/.pnpm/chai@6.3.0/node_modules/chai/index.js:1737:25)\n    at <worktree>/packages/query-persist-client-core/__ephemeral_catch__/intent-aware-02-r1.test.ts:44:23\n    at <worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_b71eff14f93a463bc08f6a1bc67134f4/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:2801:20"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-02-r1.json\n",
+          "stderrExcerpt": "\u001b[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:\n  - JSON import \"./package.json\" without import attributes (vite.config.ts:3:25). Add `with { type: 'json' }`\nSet `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.\u001b[39m\n"
+        },
+        {
+          "revision": "head",
+          "sha": "ec1910188588b182394a589313678714bc6a1798",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1575,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected [ Error: persist failed ] to have a length of +0 but got 1",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "1",
+              "expected": "0",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/query-persist-client-core/__ephemeral_catch__/intent-aware-02-r2.test.ts",
+                "line": 44,
+                "column": 23,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected [ Error: persist failed ] to have a length of +0 but got 1\n    at Proxy.<anonymous> (<worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_b71eff14f93a463bc08f6a1bc67134f4/node_modules/vitest/dist/chunks/index.aTZaPVhf.js:2163:20)\n    at Proxy.<anonymous> (<worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_b71eff14f93a463bc08f6a1bc67134f4/node_modules/vitest/dist/chunks/index.aTZaPVhf.js:1958:14)\n    at Proxy.methodWrapper (<worktree>/node_modules/.pnpm/chai@6.3.0/node_modules/chai/index.js:1737:25)\n    at <worktree>/packages/query-persist-client-core/__ephemeral_catch__/intent-aware-02-r2.test.ts:44:23\n    at <worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_b71eff14f93a463bc08f6a1bc67134f4/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:2801:20"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-02-r2.json\n",
+          "stderrExcerpt": "\u001b[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:\n  - JSON import \"./package.json\" without import attributes (vite.config.ts:3:25). Add `with { type: 'json' }`\nSet `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.\u001b[39m\n"
+        }
+      ],
+      "environment": {
+        "installStrategy": "frozen-install",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T22:02:05.126Z"
+    }
+  ],
+  "rubFakeVerdicts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "action": "KILL",
+      "priorScore": 0,
+      "scoreDelta": 0,
+      "summary": "Killed: candidate receipt verdict is \"INVALID_CANDIDATE\" (expected \"VERIFIED_WEAK_CATCH\").",
+      "findings": [
+        {
+          "ruleId": "RF_KILL_NON_WEAK_CATCH",
+          "severity": "KILL",
+          "weight": 0,
+          "message": "Receipt verdict \"INVALID_CANDIDATE\" is not VERIFIED_WEAK_CATCH.",
+          "evidence": "Candidate failed collection, compilation, or test-body setup (base: PASS, head: COLLECTION_OR_SETUP_ERROR)."
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 3,
+        "strongAssertionCount": 0,
+        "weakAssertionCount": 0,
+        "mockCallCount": 5,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "persistQueryClientSubscribe"
+        ],
+        "matchedChangedFiles": [
+          "packages/query-persist-client-core/src/persist.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "action": "KILL",
+      "priorScore": 0,
+      "scoreDelta": 0,
+      "summary": "Killed: candidate receipt verdict is \"INVALID_CANDIDATE\" (expected \"VERIFIED_WEAK_CATCH\").",
+      "findings": [
+        {
+          "ruleId": "RF_KILL_NON_WEAK_CATCH",
+          "severity": "KILL",
+          "weight": 0,
+          "message": "Receipt verdict \"INVALID_CANDIDATE\" is not VERIFIED_WEAK_CATCH.",
+          "evidence": "Candidate failed collection, compilation, or test-body setup (base: PASS, head: COLLECTION_OR_SETUP_ERROR)."
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 2,
+        "strongAssertionCount": 0,
+        "weakAssertionCount": 0,
+        "mockCallCount": 5,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "persistQueryClientSubscribe"
+        ],
+        "matchedChangedFiles": [
+          "packages/query-persist-client-core/src/persist.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "action": "PASS",
+      "priorScore": 0.55,
+      "scoreDelta": 0.05,
+      "summary": "PASS (prior=0.55, delta=+0.05): RF_DOWNRANK_EXCESSIVE_MOCKING, RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION, RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT.",
+      "findings": [
+        {
+          "ruleId": "RF_DOWNRANK_EXCESSIVE_MOCKING",
+          "severity": "DOWNRANK",
+          "weight": -0.25,
+          "message": "Candidate has 3 mock/spy setups exceeding its 1 assertions."
+        },
+        {
+          "ruleId": "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+          "severity": "BOOST",
+          "weight": 0.2,
+          "message": "Clean black-box value/contract assertion against unchanged exported symbol \"persistQueryClientSubscribe\".",
+          "evidence": "persistQueryClientSubscribe"
+        },
+        {
+          "ruleId": "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+          "severity": "BOOST",
+          "weight": 0.1,
+          "message": "Candidate directly imports unchanged eligible symbol(s): persistQueryClientSubscribe.",
+          "evidence": "persistQueryClientSubscribe"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 1,
+        "strongAssertionCount": 1,
+        "weakAssertionCount": 0,
+        "mockCallCount": 3,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "persistQueryClientSubscribe"
+        ],
+        "matchedChangedFiles": [
+          "packages/query-persist-client-core/src/persist.ts"
+        ]
+      }
+    }
+  ],
+  "assessments": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "decision": "SURFACE_CATCH",
+      "finalScore": 0.775,
+      "meanJudgeProbability": 0.85,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "PASS",
+      "rubFakePriorScore": 0.55,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.85,
+          "severity": "MEDIUM",
+          "rationale": "Diff removes the `save` wrapper whose `.catch` swallowed persistQueryClientSave rejections (and logged them in non-production), replacing both call sites with bare `persistQueryClientSave(props)`. HEAD therefore leaves the rejected promise unhandled, which the test observes as an unhandledRejection (actual=1 vs expected=0). PR claims 'no intended behavioral change', so this lost error handling is an unintended regression, not an intentional refactor. Test is a clean black-box assertion on the unchanged exported symbol; only mild over-mocking downrank.",
+          "citedRubFakeRules": [
+            "RF_DOWNRANK_EXCESSIVE_MOCKING",
+            "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 15417
+        }
+      ],
+      "assessedAt": "2026-12-01T22:03:01.980Z"
+    }
+  ],
+  "surfacedCatches": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "decision": "SURFACE_CATCH",
+      "finalScore": 0.775,
+      "meanJudgeProbability": 0.85,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "PASS",
+      "rubFakePriorScore": 0.55,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.85,
+          "severity": "MEDIUM",
+          "rationale": "Diff removes the `save` wrapper whose `.catch` swallowed persistQueryClientSave rejections (and logged them in non-production), replacing both call sites with bare `persistQueryClientSave(props)`. HEAD therefore leaves the rejected promise unhandled, which the test observes as an unhandledRejection (actual=1 vs expected=0). PR claims 'no intended behavioral change', so this lost error handling is an unintended regression, not an intentional refactor. Test is a clean black-box assertion on the unchanged exported symbol; only mild over-mocking downrank.",
+          "citedRubFakeRules": [
+            "RF_DOWNRANK_EXCESSIVE_MOCKING",
+            "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 15417
+        }
+      ],
+      "assessedAt": "2026-12-01T22:03:01.980Z"
+    }
+  ],
+  "telemetry": {
+    "totalDurationMs": 397437,
+    "inputTokens": 5289,
+    "outputTokens": 24171,
+    "funnel": {
+      "generated": 3,
+      "repairedOnBase": 0,
+      "verifiedWeakCatches": 1,
+      "survivedRubFake": 1,
+      "assessed": 1,
+      "surfaced": 1
+    },
+    "targetPackages": [
+      "packages/query-persist-client-core"
+    ]
+  },
+  "completedAt": "2026-12-01T22:03:17.399Z"
+}

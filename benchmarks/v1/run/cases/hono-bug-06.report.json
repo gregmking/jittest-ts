@@ -1,0 +1,486 @@
+{
+  "schemaVersion": "1.1",
+  "provenance": {
+    "toolVersion": "0.1.0",
+    "nodeVersion": "v26.13.1",
+    "platform": "win32-arm64",
+    "config": {
+      "benchmarkCaseId": "hono-bug-06",
+      "maxCandidates": 4,
+      "confirmationRuns": 1,
+      "assessKilledCandidatesForAblation": true
+    },
+    "llm": {
+      "generator": {
+        "provider": "openrouter",
+        "model": "deepseek/deepseek-v4.1-flash-1017"
+      },
+      "judges": [
+        {
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017"
+        }
+      ],
+      "judgeIsGenerator": true
+    },
+    "replay": false
+  },
+  "repoRoot": "<capture-tmp>\\jittest-bench-repos\\hono",
+  "baseSha": "a8ae5b1d6e8502ce61cd9e7b853d8107e377fc7b",
+  "headSha": "fd7a3305afcc26cc180c4e0417e1bcf4df3125b0",
+  "diffContext": {
+    "schemaVersion": "1.0",
+    "repoRoot": "<capture-tmp>\\jittest-bench-repos\\hono",
+    "baseSha": "a8ae5b1d6e8502ce61cd9e7b853d8107e377fc7b",
+    "headSha": "fd7a3305afcc26cc180c4e0417e1bcf4df3125b0",
+    "extractedAt": "2026-12-01T21:52:11.750Z",
+    "changeMetadata": {
+      "commitMessages": [],
+      "prTitle": "refactor: simplify WSContext in index.ts",
+      "prBody": "Routine internal readability cleanup with no intended behavioral change."
+    },
+    "owningPackages": [
+      {
+        "name": "hono",
+        "rootDir": "<capture-tmp>\\jittest-bench-repos\\hono",
+        "relativeRootDir": "",
+        "packageManager": "pnpm",
+        "tsconfigPath": "tsconfig.json",
+        "vitestConfigPath": "vitest.config.ts"
+      }
+    ],
+    "changedFiles": [
+      {
+        "path": "src/helper/websocket/index.test.ts",
+        "status": "modified",
+        "category": "test",
+        "hunks": [
+          {
+            "oldStart": 1,
+            "oldCount": 1,
+            "newStart": 1,
+            "newCount": 1,
+            "addedLines": [
+              "import type { WSContextInit } from '.'"
+            ],
+            "removedLines": [
+              "import type { WSBinaryType, WSContextInit, WSEvents, WSMessageEvent, WSMessageReceive } from '.'"
+            ]
+          },
+          {
+            "oldStart": 17,
+            "oldCount": 8,
+            "newStart": 16,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "describe('WebSocket helper types', () => {",
+              "  it('Should not depend on the DOM-only `BinaryType` and generic `MessageEvent`', () => {",
+              "    expectTypeOf<WSMessageEvent['data']>().toEqualTypeOf<WSMessageReceive>()",
+              "    expectTypeOf<WSContext['binaryType']>().toEqualTypeOf<WSBinaryType>()",
+              "    expectTypeOf<NonNullable<WSEvents['onMessage']>>().parameter(0).toEqualTypeOf<WSMessageEvent>()",
+              "    expectTypeOf(createWSMessageEvent('')).toEqualTypeOf<WSMessageEvent>()",
+              "  })",
+              "})"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "src/helper/websocket/index.ts",
+        "status": "modified",
+        "category": "source",
+        "hunks": [
+          {
+            "oldStart": 11,
+            "oldCount": 10,
+            "newStart": 10,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "/**",
+              " * The message event of a WebSocket. `MessageEvent` is not generic without the DOM lib.",
+              " */",
+              "export type WSMessageEvent = Omit<MessageEvent, 'data'> & { readonly data: WSMessageReceive }",
+              "",
+              "/**",
+              " * The binary type of a WebSocket. `BinaryType` is not declared without the DOM lib.",
+              " */",
+              "export type WSBinaryType = 'blob' | 'arraybuffer'",
+              ""
+            ]
+          },
+          {
+            "oldStart": 26,
+            "oldCount": 1,
+            "newStart": 16,
+            "newCount": 1,
+            "addedLines": [
+              "  onMessage?: (evt: MessageEvent<WSMessageReceive>, ws: WSContext<T>) => void"
+            ],
+            "removedLines": [
+              "  onMessage?: (evt: WSMessageEvent, ws: WSContext<T>) => void"
+            ]
+          },
+          {
+            "oldStart": 92,
+            "oldCount": 1,
+            "newStart": 82,
+            "newCount": 1,
+            "addedLines": [
+              "  binaryType: BinaryType = 'arraybuffer'"
+            ],
+            "removedLines": [
+              "  binaryType: WSBinaryType = 'arraybuffer'"
+            ]
+          },
+          {
+            "oldStart": 105,
+            "oldCount": 2,
+            "newStart": 95,
+            "newCount": 2,
+            "addedLines": [
+              "export const createWSMessageEvent = (source: WSMessageReceive): MessageEvent<WSMessageReceive> => {",
+              "  return new MessageEvent<WSMessageReceive>('message', {"
+            ],
+            "removedLines": [
+              "export const createWSMessageEvent = (source: WSMessageReceive): WSMessageEvent => {",
+              "  return new MessageEvent('message', {"
+            ]
+          }
+        ]
+      }
+    ],
+    "changedSymbols": [
+      {
+        "name": "WSContext",
+        "qualifiedName": "WSContext",
+        "kind": "class",
+        "filePath": "src/helper/websocket/index.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "WSContext<T>",
+        "headSignature": "WSContext<T>",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 80,
+          "end": 101
+        },
+        "headRange": {
+          "start": 70,
+          "end": 91
+        },
+        "baseSourceExcerpt": "export class WSContext<T = unknown> {\n  #init: WSContextInit<T>\n  constructor(init: WSContextInit<T>) {\n    this.#init = init\n    this.raw = init.raw\n    this.url = init.url ? new URL(init.url) : null\n    this.protocol = init.protocol ?? null\n  }\n  send(source: string | ArrayBuffer | Uint8Array<ArrayBuffer>, options?: SendOptions): void {\n    this.#init.send(source, options ?? {})\n  }\n  raw?: T\n  binaryType: WSBinaryType = 'arraybuffer'\n  get readyState(): WSReadyState {\n    return this.#init.readyState\n  }\n  url: URL | null\n  protocol: string | null\n  close(code?: number, reason?: string) {\n    this.#init.close(code, reason)\n  }\n}",
+        "eligibleForCatchingTest": true
+      },
+      {
+        "name": "createWSMessageEvent",
+        "qualifiedName": "createWSMessageEvent",
+        "kind": "arrow_function",
+        "filePath": "src/helper/websocket/index.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "(source: WSMessageReceive) => WSMessageEvent",
+        "headSignature": "(source: WSMessageReceive) => MessageEvent<WSMessageReceive>",
+        "signatureChanged": true,
+        "baseRange": {
+          "start": 105,
+          "end": 109
+        },
+        "headRange": {
+          "start": 95,
+          "end": 99
+        },
+        "baseSourceExcerpt": "createWSMessageEvent = (source: WSMessageReceive): WSMessageEvent => {\n  return new MessageEvent('message', {\n    data: source,\n  })\n}",
+        "eligibleForCatchingTest": true
+      }
+    ],
+    "referencedTypes": [
+      {
+        "name": "WSContextInit",
+        "filePath": "src/helper/websocket/index.ts",
+        "declarationText": "export interface WSContextInit<T = unknown> {\n  send(data: string | ArrayBuffer | Uint8Array<ArrayBuffer>, options: SendOptions): void\n  close(code?: number, reason?: string): void\n\n  raw?: T\n  readyState: WSReadyState\n  url?: string | URL | null\n  protocol?: string | null\n}"
+      },
+      {
+        "name": "SendOptions",
+        "filePath": "src/helper/websocket/index.ts",
+        "declarationText": "export interface SendOptions {\n  compress?: boolean\n}"
+      },
+      {
+        "name": "WSReadyState",
+        "filePath": "src/helper/websocket/index.ts",
+        "declarationText": "export type WSReadyState = 0 | 1 | 2 | 3"
+      },
+      {
+        "name": "WSMessageReceive",
+        "filePath": "src/helper/websocket/index.ts",
+        "declarationText": "export type WSMessageReceive = string | Blob | ArrayBufferLike"
+      }
+    ],
+    "relatedTestFiles": [
+      {
+        "filePath": "src/helper/websocket/index.test.ts",
+        "importsTargetModule": false,
+        "excerpt": "import type { WSContextInit } from '.'\nimport { WSContext, createWSMessageEvent, defineWebSocketHelper } from '.'\nimport { Context } from '../../context'\n\ndescribe('`createWSMessageEvent`', () => {\n  it('Should `createWSMessageEvent` is working for string', () => {\n    const randomString = Math.random().toString()\n    const event = createWSMessageEvent(randomString)\n\n    expect(event.data).toBe(randomString)\n  })\n  it('Should `createWSMessageEvent` type is `message`', () => {\n    const event = createWSMessageEvent('')\n    expect(event.type).toBe('message')\n  })\n})\ndescribe('defineWebSocketHelper', () => {\n  it('defineWebSocketHelper should work', async () => {\n    const upgradeWebSocket = defineWebSocketHelper(() => {\n      return new Response('Hello World', {\n        status: 200,\n      })\n    })\n    const response = await upgradeWebSocket(() => ({}))(\n      new Context(new Request('http://localhost')),\n      () => Promise.resolve()\n    )\n    expect(response).toBeTruthy()\n    expect((response as Response).status).toBe(200)\n  })\n  it('When response is undefined, should call next()', async () => {\n    const upgradeWebSocket = defineWebSocketHelper(() => {\n      return\n    })\n    const next = vi.fn()\n    await upgradeWebSocket(() => ({}))(new Context(new Request('http://localhost')), next)\n    expect(next).toBeCalled()\n  })\n  it('Use upgradeWebSocket in return', async () => {\n    const upgradeWebSocket = defineWebSocketHelper(() => {\n      return new Response('Hello World', {\n        status: 200,\n      })\n    })\n    const c = new Context(new Request('http://localhost'))\n    const res = await upgradeWebSocket(c, {})\n    expect(res.status).toBe(200)\n  })\n  it('When upgrading failed and use it in handler, it should throw error', async () => {\n    const upgradeWebSocket = defineWebSocketHelper(() => {\n      return\n    })\n    const c = new Context(new Request('http://localhost'))\n    await expect(() => upgradeWebSocket(c, {})).rejects.toThrow()\n  })\n})\ndescribe('WSContext', () => {\n  it('Should close() works', async () => {\n    type Result = [number | undefined, string | undefined]\n    let ws!: WSContext\n    const promise = new Promise<Result>((resolve) => {\n      ws = new WSContext({\n        close(code, reason) {\n          resolve([code, reason])\n        },\n      } as WSContextInit)\n    })\n    ws.close(0, 'reason')\n    const [code, reason] = await promise\n    expect(code).toBe(0)\n    expect(reason).toBe('reason')\n  })\n  it('Should send() works', async () => {\n    let ws!: WSContext\n    const promise = new Promise<string | ArrayBuffer | Uint8Array<ArrayBuffer>>((resolve) => {\n      ws = new WSContext({\n        send(data: string | ArrayBuffer | Uint8Array<ArrayBuffer>, _options) {\n          resolve(data)\n        },\n      } as WSContextInit)"
+      },
+      {
+        "filePath": "adapters/aws-lambda/test/index.test.ts",
+        "importsTargetModule": false,
+        "excerpt": "import { Readable } from 'stream'\nimport { Hono } from 'hono'\nimport { basicAuth } from 'hono/basic-auth'\nimport { getCookie, setCookie } from 'hono/cookie'\nimport { streamSSE, streamText } from 'hono/streaming'\nimport {\n  ALBProcessor,\n  EventV1Processor,\n  EventV2Processor,\n  getProcessor,\n  handle,\n  streamHandle,\n} from '../src/handler'\nimport type {\n  ALBProxyEvent,\n  APIGatewayProxyEventV2,\n  LatticeProxyEventV2,\n  LambdaEvent,\n} from '../src/handler'\nimport type {\n  ApiGatewayRequestContext,\n  ApiGatewayRequestContextV2,\n  LatticeRequestContextV2,\n  LambdaContext,\n} from '../src/types'\nimport './mock'\n\ntype Bindings = {\n  event: LambdaEvent\n  lambdaContext: LambdaContext\n  requestContext: ApiGatewayRequestContext | ApiGatewayRequestContextV2\n}\n\nconst testApiGatewayRequestContextV2 = {\n  accountId: '123456789012',\n  apiId: 'urlid',\n  authentication: null,\n  authorizer: {\n    iam: {\n      accessKey: 'AKIA...',\n      accountId: '111122223333',\n      callerId: 'AIDA...',\n      cognitoIdentity: null,\n      principalOrgId: null,\n      userArn: 'arn:aws:iam::111122223333:user/example-user',\n      userId: 'AIDA...',\n    },\n  },\n  domainName: 'example.com',\n  domainPrefix: '<url-id>',\n  http: {\n    method: 'POST',\n    path: '/my/path',\n    protocol: 'HTTP/1.1',\n    sourceIp: '123.123.123.123',\n    userAgent: 'agent',\n  },\n  requestId: 'id',\n  routeKey: '$default',\n  stage: '$default',\n  time: '12/Mar/2020:19:03:58 +0000',\n  timeEpoch: 1583348638390,\n  customProperty: 'customValue',\n}\n\nconst testLatticeRequestContext: LatticeRequestContextV2 = {\n  serviceNetworkArn: 'arn:aws:vpc-lattice:us-east-1:111122223333:servicenetwork/sn-a1b2c3',\n  serviceArn: 'arn:aws:vpc-lattice:us-east-1:111122223333:service/svc-a1b2c3',\n  targetGroupArn: 'arn:aws:vpc-lattice:us-east-1:111122223333:targetgroup/tg-a1b2c3',\n  region: 'us-east-1',\n  timeEpoch: '1759915938150314',\n  identity: {\n    sourceVpcArn: 'arn:aws:ec2:us-east-1:111122223333:vpc/vpc-a1b2c3',\n  },\n}\n\ndescribe('AWS Lambda Adapter for Hono', () => {\n  const app = new Hono<{ Bindings: Bindings }>()\n\n  app.get('/', (c) => {"
+      },
+      {
+        "filePath": "adapters/bun/test/index.test.ts",
+        "importsTargetModule": true,
+        "excerpt": "import { afterAll, beforeEach, describe, expect, it, mock } from 'bun:test'\nimport fs from 'node:fs/promises'\nimport path from 'node:path'\nimport { Hono } from 'hono'\nimport type { WSMessageReceive } from 'hono/ws'\nimport { createBunWebSocket, serveStatic, toSSG } from '../src/index'\nimport type { BunWebSocketData } from '../src/index'\n\ndescribe('serveStatic', () => {\n  const app = new Hono()\n  const onNotFound = mock(() => {})\n  app.all('/favicon.ico', serveStatic({ path: './test/favicon.ico' }))\n  app.all('/favicon-notfound.ico', serveStatic({ path: './test/favicon-notfound.ico', onNotFound }))\n  app.use('/favicon-notfound.ico', async (c, next) => {\n    await next()\n    c.header('X-Custom', 'Bun')\n  })\n  app.get(\n    '/static/*',\n    serveStatic({\n      root: './test/',\n      onNotFound,\n    })\n  )\n  app.get(\n    '/dot-static/*',\n    serveStatic({\n      root: './test/',\n      rewriteRequestPath: (path) => path.replace(/^\\/dot-static/, './.static'),\n    })\n  )\n  app.all('/static-absolute-root/*', serveStatic({ root: path.dirname(__filename) }))\n\n  beforeEach(() => onNotFound.mockClear())\n\n  it('Should return static file correctly', async () => {\n    const res = await app.request(new Request('http://localhost/favicon.ico'))\n    await res.arrayBuffer()\n    expect(res.status).toBe(200)\n    expect(res.headers.get('Content-Type')).toBe('image/x-icon')\n  })\n\n  it('Should return 404 response', async () => {\n    const res = await app.request(new Request('http://localhost/favicon-notfound.ico'))\n    expect(res.status).toBe(404)\n    expect(res.headers.get('X-Custom')).toBe('Bun')\n    expect(onNotFound).toHaveBeenCalledWith(\n      process.platform === 'win32' ? 'test\\\\favicon-notfound.ico' : 'test/favicon-notfound.ico',\n      expect.anything()\n    )\n  })\n\n  it('Should return 200 response - /static/plain.txt', async () => {\n    const res = await app.request(new Request('http://localhost/static/plain.txt'))\n    expect(res.status).toBe(200)\n    expect(await res.text()).toMatch(/^Bun!(\\r?\\n)?$/)\n    expect(onNotFound).not.toHaveBeenCalled()\n  })\n\n  it('Should return 200 response - /static/download', async () => {\n    const res = await app.request(new Request('http://localhost/static/download'))\n    expect(res.status).toBe(200)\n    expect(await res.text()).toMatch(/^download(\\r?\\n)?$/)\n    expect(onNotFound).not.toHaveBeenCalled()\n  })\n\n  it('Should return 200 response - /dot-static/plain.txt', async () => {\n    const res = await app.request(new Request('http://localhost/dot-static/plain.txt'))\n    expect(res.status).toBe(200)\n    expect(await res.text()).toMatch(/^Bun!!(\\r?\\n)?$/)\n  })\n\n  it('Should return 200 response - /static/helloworld', async () => {\n    const res = await app.request('http://localhost/static/helloworld')\n    expect(res.status).toBe(200)\n    expect(await res.text()).toMatch(/Hi\\r?\\n/)\n  })\n\n  it('Should return 200 response - /static/hello.world', async () => {\n    const res = await app.request('http://localhost/static/hello.world')"
+      },
+      {
+        "filePath": "adapters/lambda-edge/test/index.test.ts",
+        "importsTargetModule": false,
+        "excerpt": "import { Hono } from 'hono'\nimport { basicAuth } from 'hono/basic-auth'\nimport type {\n  Callback,\n  CloudFrontConfig,\n  CloudFrontRequest,\n  CloudFrontResponse,\n} from '../src/handler'\nimport { handle } from '../src/handler'\n\ntype Bindings = {\n  callback: Callback\n  config: CloudFrontConfig\n  request: CloudFrontRequest\n  response: CloudFrontResponse\n}\n\ndescribe('Lambda@Edge Adapter for Hono', () => {\n  const app = new Hono<{ Bindings: Bindings }>()\n\n  app.get('/', (c) => {\n    return c.text('Hello Lambda!')\n  })\n\n  app.get('/binary', (c) => {\n    return c.body('Fake Image', 200, {\n      'Content-Type': 'image/png',\n    })\n  })\n\n  app.post('/post', async (c) => {\n    const body = (await c.req.parseBody()) as { message: string }\n    return c.text(body.message)\n  })\n\n  app.get('/callback/request', async (c, next) => {\n    await next()\n    c.env.callback(null, c.env.request)\n  })\n\n  app.get('/config/eventCheck', async (c, next) => {\n    await next()\n    if (c.env.config.eventType in ['viewer-request', 'origin-request']) {\n      c.env.callback(null, c.env.request)\n    } else {\n      c.env.callback(null, c.env.response)\n    }\n  })\n\n  app.get('/callback/response', async (c, next) => {\n    await next()\n    c.env.callback(null, c.env.response)\n  })\n\n  app.post('/post/binary', async (c) => {\n    const body = await c.req.blob()\n    return c.text(`${body.size} bytes`)\n  })\n\n  const username = 'hono-user-a'\n  const password = 'hono-password-a'\n  app.use('/auth/*', basicAuth({ username, password }))\n  app.get('/auth/abc', (c) => c.text('Good Night Lambda!'))\n\n  app.get('/header/add', async (c, next) => {\n    c.env.response.headers['Strict-Transport-Security'.toLowerCase()] = [\n      {\n        key: 'Strict-Transport-Security',\n        value: 'max-age=63072000; includeSubdomains; preload',\n      },\n    ]\n    c.env.response.headers['X-Custom'.toLowerCase()] = [\n      {\n        key: 'X-Custom',\n        value: 'Foo',\n      },\n    ]\n    await next()\n    c.env.callback(null, c.env.response)\n  })"
+      }
+    ],
+    "lockfileChanged": false
+  },
+  "candidates": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "strategy": "intent-aware",
+      "generatedByStrategies": [
+        "intent-aware"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "WSContext constructor normalizes url/protocol/raw from init",
+      "targetSymbol": "WSContext",
+      "hypothesis": "BASE's constructor copies raw, parses a provided url string into a URL, and normalizes a missing protocol to null with `?? null`. A 'simplification' refactor could drop these assignments or switch to class-field defaults, making url/protocol always null or dropping raw; the test pins these invariants.",
+      "code": "import { describe, it, expect, vi } from 'vitest'\nimport { WSContext } from '../src/helper/websocket/index.js'\nimport type { WSContextInit } from '../src/helper/websocket/index.js'\n\ndescribe('WSContext constructor normalization', () => {\n  it('parses url, keeps protocol and raw from init', () => {\n    const raw = { id: 42 }\n    const init: WSContextInit<{ id: number }> = {\n      send: vi.fn(),\n      close: vi.fn(),\n      readyState: 1,\n      url: 'ws://example.com/chat',\n      protocol: 'graphql-ws',\n      raw,\n    }\n    const ws = new WSContext(init)\n\n    expect(ws.url).toBeInstanceOf(URL)\n    expect(ws.url?.href).toBe('ws://example.com/chat')\n    expect(ws.protocol).toBe('graphql-ws')\n    expect(ws.raw).toBe(raw)\n    expect(ws.readyState).toBe(1)\n    expect(ws.binaryType).toBe('arraybuffer')\n  })\n\n  it('defaults missing url/protocol to null and preserves an empty-string protocol', () => {\n    const ws = new WSContext({ send: vi.fn(), close: vi.fn(), readyState: 0 })\n    expect(ws.url).toBeNull()\n    expect(ws.protocol).toBeNull()\n\n    const emptyProtocol = new WSContext({\n      send: vi.fn(),\n      close: vi.fn(),\n      readyState: 3,\n      protocol: '',\n    })\n    expect(emptyProtocol.protocol).toBe('')\n  })\n})",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T21:52:39.909Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "strategy": "intent-aware",
+      "generatedByStrategies": [
+        "intent-aware"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "WSContext send forwards default options and close forwards arguments",
+      "targetSymbol": "WSContext",
+      "hypothesis": "BASE's send calls init.send(source, options ?? {}) and close forwards code/reason. An over-eager simplification could pass undefined options instead of {}, or drop argument forwarding to close, breaking the documented WSContextInit contract.",
+      "code": "import { describe, it, expect, vi } from 'vitest'\nimport { WSContext } from '../src/helper/websocket/index.js'\nimport type { SendOptions } from '../src/helper/websocket/index.js'\n\ndescribe('WSContext delegation', () => {\n  it('forwards send with default empty options and explicit options', () => {\n    const send = vi.fn()\n    const ws = new WSContext({ send, close: vi.fn(), readyState: 1 })\n\n    ws.send('hello')\n    expect(send).toHaveBeenCalledTimes(1)\n    expect(send).toHaveBeenCalledWith('hello', {})\n\n    const options: SendOptions = { compress: true }\n    ws.send('world', options)\n    expect(send).toHaveBeenCalledTimes(2)\n    expect(send).toHaveBeenCalledWith('world', options)\n  })\n\n  it('forwards close code and reason, and binaryType defaults to arraybuffer', () => {\n    const close = vi.fn()\n    const ws = new WSContext({ send: vi.fn(), close, readyState: 2 })\n\n    expect(ws.binaryType).toBe('arraybuffer')\n    ws.close(1000, 'done')\n    expect(close).toHaveBeenCalledTimes(1)\n    expect(close).toHaveBeenCalledWith(1000, 'done')\n\n    ws.close()\n    expect(close).toHaveBeenCalledTimes(2)\n    expect(close).toHaveBeenLastCalledWith(undefined, undefined)\n  })\n})",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T21:52:39.909Z"
+    }
+  ],
+  "receipts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "candidateFilePath": "__ephemeral_catch__/intent-aware-01.test.ts",
+      "baseSha": "a8ae5b1d6e8502ce61cd9e7b853d8107e377fc7b",
+      "headSha": "fd7a3305afcc26cc180c4e0417e1bcf4df3125b0",
+      "backend": "local-worktree",
+      "verdict": "NO_CATCH",
+      "verdictReason": "Candidate passed on both base and head (1/1).",
+      "determinism": {
+        "runsPerRevision": 1,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "a8ae5b1d6e8502ce61cd9e7b853d8107e377fc7b",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 714,
+          "numTotalTests": 2,
+          "numPassedTests": 2,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-01-r1.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "fd7a3305afcc26cc180c4e0417e1bcf4df3125b0",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 634,
+          "numTotalTests": 2,
+          "numPassedTests": 2,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-01-r1.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "linked-node-modules",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:52:41.937Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "candidateFilePath": "__ephemeral_catch__/intent-aware-02.test.ts",
+      "baseSha": "a8ae5b1d6e8502ce61cd9e7b853d8107e377fc7b",
+      "headSha": "fd7a3305afcc26cc180c4e0417e1bcf4df3125b0",
+      "backend": "local-worktree",
+      "verdict": "NO_CATCH",
+      "verdictReason": "Candidate passed on both base and head (1/1).",
+      "determinism": {
+        "runsPerRevision": 1,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "a8ae5b1d6e8502ce61cd9e7b853d8107e377fc7b",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 641,
+          "numTotalTests": 2,
+          "numPassedTests": 2,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-02-r1.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "fd7a3305afcc26cc180c4e0417e1bcf4df3125b0",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 640,
+          "numTotalTests": 2,
+          "numPassedTests": 2,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-02-r1.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "linked-node-modules",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:52:43.232Z"
+    }
+  ],
+  "rubFakeVerdicts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "action": "KILL",
+      "priorScore": 0,
+      "scoreDelta": 0,
+      "summary": "Killed: candidate receipt verdict is \"NO_CATCH\" (expected \"VERIFIED_WEAK_CATCH\").",
+      "findings": [
+        {
+          "ruleId": "RF_KILL_NON_WEAK_CATCH",
+          "severity": "KILL",
+          "weight": 0,
+          "message": "Receipt verdict \"NO_CATCH\" is not VERIFIED_WEAK_CATCH.",
+          "evidence": "Candidate passed on both base and head (1/1)."
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 2,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 9,
+        "strongAssertionCount": 7,
+        "weakAssertionCount": 2,
+        "mockCallCount": 6,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "WSContext"
+        ],
+        "matchedChangedFiles": [
+          "src/helper/websocket/index.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "action": "KILL",
+      "priorScore": 0,
+      "scoreDelta": 0,
+      "summary": "Killed: candidate receipt verdict is \"NO_CATCH\" (expected \"VERIFIED_WEAK_CATCH\").",
+      "findings": [
+        {
+          "ruleId": "RF_KILL_NON_WEAK_CATCH",
+          "severity": "KILL",
+          "weight": 0,
+          "message": "Receipt verdict \"NO_CATCH\" is not VERIFIED_WEAK_CATCH.",
+          "evidence": "Candidate passed on both base and head (1/1)."
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 2,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 9,
+        "strongAssertionCount": 1,
+        "weakAssertionCount": 0,
+        "mockCallCount": 4,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "WSContext"
+        ],
+        "matchedChangedFiles": [
+          "src/helper/websocket/index.ts"
+        ]
+      }
+    }
+  ],
+  "assessments": [],
+  "surfacedCatches": [],
+  "telemetry": {
+    "totalDurationMs": 33633,
+    "inputTokens": 4703,
+    "outputTokens": 7178,
+    "funnel": {
+      "generated": 2,
+      "repairedOnBase": 0,
+      "verifiedWeakCatches": 0,
+      "survivedRubFake": 0,
+      "assessed": 0,
+      "surfaced": 0
+    },
+    "targetPackages": [
+      ""
+    ]
+  },
+  "completedAt": "2026-12-01T21:52:43.513Z"
+}

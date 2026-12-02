@@ -5,6 +5,14 @@
 **Tool / Harness:** `@jittest-ts/benchmark` ([ADR-010](../adr/010-benchmark-and-ablations.md)), `jittest-ts` `v0.1.0` + commit `7eb19d8`  
 **Configuration:** Single-model budget baseline — `openrouter:deepseek/deepseek-v4.1-flash-1017` as both generator and judge (`--max-candidates 4 --confirm 1 --concurrency 4 --assess-killed`)
 
+**Captured run:** [`benchmarks/v1/run`](../../benchmarks/v1/run) (all 52 case reports and LLM recordings; regenerate any table below offline with `jittest-ts benchmark ablate --manifest benchmarks/v1/manifest.json --run-dir benchmarks/v1/run`)
+
+> **Re-analysis note (post-Phase-5 review, 2026-12-01):** §1–§9 are the results **as captured and
+> published**, and they remain the headline numbers. [§10](#10-re-analysis-with-post-review-tooling-2026-12-01)
+> regenerates the offline analysis from the committed run with the corrected tooling. Its baseline
+> recall is one case higher (77.8%), because a RubFake fix made after seeing an `eval` case now
+> applies; that number is therefore **not** a clean held-out estimate.
+
 ---
 
 ## 1. Executive Summary
@@ -134,7 +142,7 @@ This directly validates the two-stage Catching JiTTests defense-in-depth thesis:
 
 ### Why RubFake Did Not Prevent Additional FPs on This Run — And What We Learned
 
-1. **Concrete AST edge case in `RF_KILL_EMPTY_OR_NO_ACTIVE_TESTS`:** On `tanstack-query-bug-04` (`@tanstack/eslint-plugin-query`), the generator wrote a valid `@typescript-eslint/rule-tester` test calling `ruleTester.run(...)`, which registers Vitest tests dynamically at runtime (`numTotalTests > 0`) without a static `it(...)` call in the AST. `RF_KILL_EMPTY_OR_NO_ACTIVE_TESTS` killed this verified `0.92` `TRUE_REGRESSION` catch (`+7.7pp` recall on `eval` when fixed). **Planned fix:** gate `RF_KILL_EMPTY_OR_NO_ACTIVE_TESTS` on `activeTestCount === 0 && receipt.baseRuns[0].numTotalTests === 0`.
+1. **Concrete AST edge case in `RF_KILL_EMPTY_OR_NO_ACTIVE_TESTS`:** On `tanstack-query-bug-04` (`@tanstack/eslint-plugin-query`), the generator wrote a valid `@typescript-eslint/rule-tester` test calling `ruleTester.run(...)`, which registers Vitest tests dynamically at runtime (`numTotalTests > 0`) without a static `it(...)` call in the AST. `RF_KILL_EMPTY_OR_NO_ACTIVE_TESTS` killed this verified `0.92` `TRUE_REGRESSION` catch (`+7.7pp` recall on `eval` when fixed). **Fixed after publication** (`6ad3593`, narrowed in the post-Phase-5 review to require a known dynamic test harness import): see §10 for its effect, and why it is not a held-out result.
 2. **Prior-blending pull-down on well-calibrated judges:** Because DeepSeek's judge already achieved `0.0%` FPR on all 25 negative PRs, the `0.25` prior blend pulled `0.85–0.95` judge probabilities toward `0.50–0.80` (worsening ECE from `0.121` to `0.231` and pushing `hono-bug-02` from `0.85` to `0.6875`).
 3. **Why RubFake remains valuable:** Note that `RF_DOWNRANK_CALL_COUNT_OR_ORDER_ASSERTION` (`2` neg / `0` pos) and `RF_DOWNRANK_WALL_CLOCK_OR_RANDOM` (`2` neg / `0` pos) fired exclusively on clean-change candidates, and RubFake's structural findings are passed into the assessor prompt as explicit rubric context. Testing weaker/faster non-reasoning generators or higher-recall thresholds in future multi-model runs will test RubFake's KILL guardrails under higher candidate noise.
 
@@ -192,5 +200,66 @@ To verify full experimental reproducibility without network access or API creden
 2. **`reverted_fix_proxy` positive construction:** All `27` positive cases were constructed by reversing historical bugfix commits (`fixCommit -> fixCommit~1`) and pairing them with plausible PR titles. While faithful for differential execution, `true_historical_bug` commits (original bug-introducing commits before a later fix) carry natural non-reverted diffs and real author PR descriptions; adding `true_historical_bug` cases is planned for `v2`.
 3. **Single confirmation run (`--confirm 1`):** Used to fit the single-model budget run; production CI defaults to `--confirm 2` (3 total runs per revision) to catch low-probability flakes.
 4. **Immediate engineering follow-ups surfaced by this benchmark:**
-   - Gate `RF_KILL_EMPTY_OR_NO_ACTIVE_TESTS` on `receipt.baseRuns[0].numTotalTests === 0` so dynamic test runners (`@typescript-eslint/rule-tester`, `test.each` wrappers) are never falsely killed.
+   - ~~Gate `RF_KILL_EMPTY_OR_NO_ACTIVE_TESTS` so dynamic test runners (`@typescript-eslint/rule-tester`) are never falsely killed.~~ Done (§10).
    - Run a heterogeneous multi-model judge ensemble study on `benchmarks/v1/manifest.json` to compare cross-family ensemble calibration against this single-model baseline.
+
+---
+
+## 10. Re-analysis with Post-Review Tooling (2026-12-01)
+
+The captured run was recovered from the machine that produced it and committed to
+[`benchmarks/v1/run`](../../benchmarks/v1/run). Absolute paths of that machine's temp directory
+were replaced with `<capture-tmp>`; nothing else was changed, and the committed copy reproduces the
+analysis of the original byte for byte. No LLM calls were made: every number below is an offline
+re-scoring of the same 52 captured reports.
+
+### What changed versus §3–§6
+
+| Change                                                                                                | Effect on the tables                                                                                                                                                             |
+| ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| RubFake is re-evaluated for **every** arm with current rules (V2), instead of reusing stored verdicts | The `full` baseline now includes the RuleTester fix below, so baseline and LORO arms are compared on the same rules.                                                             |
+| `RF_KILL_EMPTY_OR_NO_ACTIVE_TESTS` no longer kills dynamic test harnesses (`6ad3593`)                 | `tanstack-query-bug-04` (`eval`) flips from missed to caught: baseline recall 74.1% → **77.8%** (all), 69.2% → **76.9%** (`eval`). The rule's LORO delta drops from +3.7pp to 0. |
+| Holm-adjusted McNemar p-values (V5)                                                                   | Only `judges:rubfake-only` differs significantly from `full` (all: Holm p < 0.0001; on `eval` alone Holm p = 0.094). Unchanged conclusion.                                       |
+| Per-arm token attribution (V1)                                                                        | **Not recoverable for this run:** its reports predate schema 1.2, so every arm still shows the full-run totals (marked `*`). Only a re-capture can cost arms individually.       |
+| Calibration snippet includes `disagreementPenalty` (V3)                                               | Calibrated parameters are unchanged: `rubFakeWeight=0`, `surfaceThreshold=0.7`, `disagreementPenalty=0.15`.                                                                      |
+
+**Held-out caveat.** The RuleTester fix was identified by inspecting `tanstack-query-bug-04`, which
+is in the `eval` split (§5). Any number that includes that fix has been informed by an `eval`
+case, so the as-captured §1 results (74.1% all, 69.2% `eval`) stay the headline. A clean held-out
+estimate of the fix needs either new `eval` cases or moving `tanstack-query-bug-04` to `dev` in a
+future manifest version.
+
+**Mixed reasoning settings.** As disclosed in §2, cases were captured under three OpenRouter
+reasoning settings (default, `effort: low`, `enabled: false`). These reports predate per-model
+request settings in provenance, so the setting per case is recorded only in §2.
+
+### 10.1 Full corpus (`split = all`, N = 52)
+
+| Arm                                        |   Precision (95% CI)   |   Recall (95% CI)    |  F1   |     FPR (95% CI)     | PR-AUC | McNemar p (Holm) vs full |
+| :----------------------------------------- | :--------------------: | :------------------: | :---: | :------------------: | :----: | :----------------------: |
+| `full`                                     | 100.0% [84.5%, 100.0%] | 77.8% [59.2%, 89.4%] | 0.875 |  0.0% [0.0%, 13.3%]  | 0.927  |            —             |
+| `strategy:dodgy-diff`                      | 100.0% [81.6%, 100.0%] | 63.0% [44.2%, 78.5%] | 0.773 |  0.0% [0.0%, 13.3%]  | 0.847  |     0.1250 (0.6250)      |
+| `strategy:intent-aware`                    | 100.0% [82.4%, 100.0%] | 66.7% [47.8%, 81.4%] | 0.800 |  0.0% [0.0%, 13.3%]  | 0.884  |     0.2500 (1.0000)      |
+| `rubfake:kill-only`                        | 100.0% [85.1%, 100.0%] | 81.5% [63.3%, 91.8%] | 0.898 |  0.0% [0.0%, 13.3%]  | 0.927  |     1.0000 (1.0000)      |
+| `rubfake:none`                             | 100.0% [85.1%, 100.0%] | 81.5% [63.3%, 91.8%] | 0.898 |  0.0% [0.0%, 13.3%]  | 0.927  |     1.0000 (1.0000)      |
+| `judges:rubfake-only`                      |  56.0% [37.1%, 73.3%]  | 51.8% [34.0%, 69.3%] | 0.538 | 44.0% [26.7%, 62.9%] | 0.475  |     0.0000 (0.0000)      |
+| `judge:openrouter:deepseek/…` (self-judge) | 100.0% [84.5%, 100.0%] | 77.8% [59.2%, 89.4%] | 0.875 |  0.0% [0.0%, 13.3%]  | 0.927  |     1.0000 (1.0000)      |
+
+### 10.2 Held-out `eval` split (N = 25)
+
+| Arm                     |   Precision (95% CI)   |   Recall (95% CI)    |  F1   |     FPR (95% CI)     | McNemar p (Holm) vs full |
+| :---------------------- | :--------------------: | :------------------: | :---: | :------------------: | :----------------------: |
+| `full`                  | 100.0% [72.3%, 100.0%] | 76.9% [49.7%, 91.8%] | 0.870 |  0.0% [0.0%, 24.3%]  |            —             |
+| `strategy:dodgy-diff`   | 100.0% [70.1%, 100.0%] | 69.2% [42.4%, 87.3%] | 0.818 |  0.0% [0.0%, 24.3%]  |     1.0000 (1.0000)      |
+| `strategy:intent-aware` | 100.0% [64.6%, 100.0%] | 53.8% [29.1%, 76.8%] | 0.700 |  0.0% [0.0%, 24.3%]  |     0.2500 (1.0000)      |
+| `rubfake:kill-only`     | 100.0% [72.3%, 100.0%] | 76.9% [49.7%, 91.8%] | 0.870 |  0.0% [0.0%, 24.3%]  |     1.0000 (1.0000)      |
+| `rubfake:none`          | 100.0% [72.3%, 100.0%] | 76.9% [49.7%, 91.8%] | 0.870 |  0.0% [0.0%, 24.3%]  |     1.0000 (1.0000)      |
+| `judges:rubfake-only`   |  61.5% [35.5%, 82.3%]  | 61.5% [35.5%, 82.3%] | 0.615 | 41.7% [19.3%, 68.0%] |     0.0156 (0.0936)      |
+
+### 10.3 LORO (current rules, `split = all`)
+
+Only two rules still change any metric when disabled: `RF_DOWNRANK_TYPE_ESCAPE_HATCH` and
+`RF_DOWNRANK_BRITTLE_ERROR_MESSAGE` (each +3.7pp recall, no precision or FPR change). Every other
+rule, including `RF_KILL_EMPTY_OR_NO_ACTIVE_TESTS`, now has a 0.0pp effect on this corpus. The
+conclusion of §5 stands: on this single-model run, RubFake's prior costs recall without preventing
+any false positive, and calibration on `dev` again selects `rubFakeWeight = 0`.

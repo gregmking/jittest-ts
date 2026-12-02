@@ -4,6 +4,7 @@ import type {
   PrVerificationReport,
   RubFakeVerdict,
 } from '@jittest-ts/core';
+import { collectReportNotices } from './notices.js';
 
 export const shortSha = (sha: string): string => sha.slice(0, 7);
 export const signed = (n: number): string => `${n >= 0 ? '+' : ''}${n.toFixed(2)}`;
@@ -66,12 +67,7 @@ export function renderReportText(report: PrVerificationReport): string {
     `PrVerificationReport (${shortSha(report.baseSha)}..${shortSha(report.headSha)})`,
     `  Funnel    : generated=${f.generated} (repaired=${f.repairedOnBase}) -> weakCatches=${f.verifiedWeakCatches} -> survivedRubFake=${f.survivedRubFake} -> assessed=${f.assessed} -> surfaced=${f.surfaced}`,
     `  Telemetry : duration=${t.totalDurationMs}ms, tokens=${t.inputTokens}in/${t.outputTokens}out`,
-    (t.packageErrors?.length ?? 0) > 0 &&
-      `  Warnings  : ${t.packageErrors?.map((e) => `package ${e.packageRelativeDir || '.'} failed: ${e.message}`).join('; ')}`,
-    (t.strategyErrors?.length ?? 0) > 0 &&
-      `  Warnings  : ${t.strategyErrors?.map((e) => `${e.strategy} failed: ${e.message}`).join('; ')}`,
-    report.provenance?.llm.judgeIsGenerator === true &&
-      '  Warnings  : a judge uses the same model as the generator (self-preference risk)',
+    ...collectReportNotices(report).map((n) => `  Warning   : ${n.message}`),
     `  Surfaced  : ${report.surfacedCatches.length}`,
     ...report.surfacedCatches.map(
       (c) =>

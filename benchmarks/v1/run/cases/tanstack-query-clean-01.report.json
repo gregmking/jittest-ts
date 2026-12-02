@@ -1,0 +1,191 @@
+{
+  "schemaVersion": "1.1",
+  "provenance": {
+    "toolVersion": "0.1.0",
+    "nodeVersion": "v26.13.1",
+    "platform": "win32-arm64",
+    "config": {
+      "benchmarkCaseId": "tanstack-query-clean-01",
+      "maxCandidates": 4,
+      "confirmationRuns": 1,
+      "assessKilledCandidatesForAblation": true
+    },
+    "llm": {
+      "generator": {
+        "provider": "openrouter",
+        "model": "deepseek/deepseek-v4.1-flash-1017"
+      },
+      "judges": [
+        {
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017"
+        }
+      ],
+      "judgeIsGenerator": true
+    },
+    "replay": false
+  },
+  "repoRoot": "<capture-tmp>\\jittest-bench-repos\\tanstack-query",
+  "baseSha": "d7c0418f871052e45afc866f4520c062ebd5561a",
+  "headSha": "4f3dba5782478b3216706476266e90b75dfffd18",
+  "diffContext": {
+    "schemaVersion": "1.0",
+    "repoRoot": "<capture-tmp>\\jittest-bench-repos\\tanstack-query",
+    "baseSha": "d7c0418f871052e45afc866f4520c062ebd5561a",
+    "headSha": "4f3dba5782478b3216706476266e90b75dfffd18",
+    "extractedAt": "2026-12-01T22:08:13.621Z",
+    "changeMetadata": {
+      "commitMessages": [
+        "refactor(vue-query/utils): type 'isPlainObject' as 'Record<PropertyKey, unknown>' instead of the 'Object' wrapper type, like 'query-core' (#12343)"
+      ],
+      "prTitle": "refactor(vue-query/utils): type 'isPlainObject' as 'Record<PropertyKey, unknown>' instead of the 'Object' wrapper type, like 'query-core' (#12343)",
+      "prBody": "Original upstream commit 4f3dba57: refactor(vue-query/utils): type 'isPlainObject' as 'Record<PropertyKey, unknown>' instead of the 'Object' wrapper type, like 'query-core' (#12343)"
+    },
+    "owningPackages": [
+      {
+        "name": "@tanstack/vue-query",
+        "rootDir": "<capture-tmp>\\jittest-bench-repos\\tanstack-query\\packages\\vue-query",
+        "relativeRootDir": "packages/vue-query",
+        "packageManager": "pnpm",
+        "tsconfigPath": "packages/vue-query/tsconfig.json",
+        "vitestConfigPath": "packages/vue-query/vite.config.ts"
+      }
+    ],
+    "changedFiles": [
+      {
+        "path": "packages/vue-query/src/utils.ts",
+        "status": "modified",
+        "category": "source",
+        "hunks": [
+          {
+            "oldStart": 73,
+            "oldCount": 4,
+            "newStart": 73,
+            "newCount": 3,
+            "addedLines": [
+              "    const entries = Object.entries(value as Record<string, any>).map(",
+              "      ([key, val]) => [key, _cloneDeep(val, customize, key, currentLevel + 1)],",
+              "    )"
+            ],
+            "removedLines": [
+              "    const entries = Object.entries(value).map(([key, val]) => [",
+              "      key,",
+              "      _cloneDeep(val, customize, key, currentLevel + 1),",
+              "    ])"
+            ]
+          },
+          {
+            "oldStart": 149,
+            "oldCount": 2,
+            "newStart": 148,
+            "newCount": 1,
+            "addedLines": [
+              "function isPlainObject(value: unknown): value is Record<PropertyKey, unknown> {"
+            ],
+            "removedLines": [
+              "// oxlint-disable-next-line typescript/no-wrapper-object-types",
+              "function isPlainObject(value: unknown): value is Object {"
+            ]
+          }
+        ]
+      }
+    ],
+    "changedSymbols": [
+      {
+        "name": "_cloneDeep",
+        "qualifiedName": "_cloneDeep",
+        "kind": "function",
+        "filePath": "packages/vue-query/src/utils.ts",
+        "exported": false,
+        "status": "modified",
+        "baseSignature": "<T>(value: MaybeRefDeep<T>, customize?: (val: MaybeRefDeep<T>, key: string, level: number) => T | undefined, currentKey?: string, currentLevel?: number) => T",
+        "headSignature": "<T>(value: MaybeRefDeep<T>, customize?: (val: MaybeRefDeep<T>, key: string, level: number) => T | undefined, currentKey?: string, currentLevel?: number) => T",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 46,
+          "end": 81
+        },
+        "headRange": {
+          "start": 46,
+          "end": 80
+        },
+        "baseSourceExcerpt": "function _cloneDeep<T>(\n  value: MaybeRefDeep<T>,\n  customize?: (\n    val: MaybeRefDeep<T>,\n    key: string,\n    level: number,\n  ) => T | undefined,\n  currentKey: string = '',\n  currentLevel: number = 0,\n): T {\n  if (customize) {\n    const result = customize(value, currentKey, currentLevel)\n    if (result === undefined && isRef(value)) {\n      return result as T\n    }\n    if (result !== undefined) {\n      return result\n    }\n  }\n\n  if (Array.isArray(value)) {\n    return value.map((val, index) =>\n      _cloneDeep(val, customize, String(index), currentLevel + 1),\n    ) as unknown as T\n  }\n\n  if (typeof value === 'object' && isPlainObject(value)) {\n    const entries = Object.entries(value).map(([key, val]) => [\n      key,\n      _cloneDeep(val, customize, key, currentLevel + 1),\n    ])\n    return Object.fromEntries(entries)\n  }\n\n  return value as T\n}",
+        "eligibleForCatchingTest": true
+      },
+      {
+        "name": "isPlainObject",
+        "qualifiedName": "isPlainObject",
+        "kind": "function",
+        "filePath": "packages/vue-query/src/utils.ts",
+        "exported": false,
+        "status": "modified",
+        "baseSignature": "(value: unknown) => value is Object",
+        "headSignature": "(value: unknown) => value is Record<PropertyKey, unknown>",
+        "signatureChanged": true,
+        "baseRange": {
+          "start": 150,
+          "end": 157
+        },
+        "headRange": {
+          "start": 148,
+          "end": 155
+        },
+        "baseSourceExcerpt": "function isPlainObject(value: unknown): value is Object {\n  if (Object.prototype.toString.call(value) !== '[object Object]') {\n    return false\n  }\n\n  const prototype = Object.getPrototypeOf(value)\n  return prototype === null || prototype === Object.prototype\n}",
+        "eligibleForCatchingTest": true
+      }
+    ],
+    "referencedTypes": [
+      {
+        "name": "MaybeRefDeep",
+        "filePath": "packages/vue-query/src/types.ts",
+        "declarationText": "export type MaybeRefDeep<T> = MaybeRef<\n  T extends Function\n    ? T\n    : T extends object\n      ? {\n          [Property in keyof T]: MaybeRefDeep<T[Property]>\n        }\n      : T\n>"
+      }
+    ],
+    "relatedTestFiles": [
+      {
+        "filePath": "packages/vue-query/src/__tests__/utils.test.ts",
+        "importsTargetModule": true,
+        "excerpt": "import { describe, expect, it } from 'vitest'\nimport { reactive, ref } from 'vue-demi'\nimport { cloneDeep, cloneDeepUnref, updateState } from '../utils'\n\ndescribe('utils', () => {\n  describe('updateState', () => {\n    it('should update first object with values from the second one', () => {\n      const origin = { option1: 'a', option2: 'b', option3: 'c' }\n      const update = { option1: 'x', option2: 'y', option3: 'z' }\n      const expected = { option1: 'x', option2: 'y', option3: 'z' }\n\n      updateState(origin, update)\n      expect(origin).toStrictEqual(expected)\n    })\n\n    it('should update only existing keys', () => {\n      const origin = { option1: 'a', option2: 'b' }\n      const update = { option1: 'x', option2: 'y', option3: 'z' }\n      const expected = { option1: 'x', option2: 'y' }\n\n      updateState(origin, update)\n      expect(origin).toStrictEqual(expected)\n    })\n\n    it('should set keys missing from the update to undefined', () => {\n      const origin = { option1: 'a', option2: 'b', option3: 'c' }\n      const update = { option1: 'x', option2: 'y' }\n      const expected = { option1: 'x', option2: 'y', option3: undefined }\n\n      updateState(origin, update)\n      expect(origin).toStrictEqual(expected)\n    })\n  })\n\n  describe('cloneDeep', () => {\n    it('should copy primitives and functions AS-IS', () => {\n      expect(cloneDeep(3456)).toBe(3456)\n      expect(cloneDeep('theString')).toBe('theString')\n      expect(cloneDeep(null)).toBeNull()\n    })\n\n    it('should copy Maps and Sets AS-IS', () => {\n      const setVal = new Set([3, 4, 5])\n      const setValCopy = cloneDeep(setVal)\n      expect(setValCopy).toBe(setVal)\n      expect(setValCopy).toStrictEqual(new Set([3, 4, 5]))\n\n      const mapVal = new Map([\n        ['a', 'aVal'],\n        ['b', 'bVal'],\n      ])\n      const mapValCopy = cloneDeep(mapVal)\n      expect(mapValCopy).toBe(mapVal)\n      expect(mapValCopy).toStrictEqual(\n        new Map([\n          ['a', 'aVal'],\n          ['b', 'bVal'],\n        ]),\n      )\n    })\n\n    it('should deeply copy arrays', () => {\n      const val = [\n        25,\n        'str',\n        null,\n        new Set([3, 4]),\n        [5, 6, { a: 1 }],\n        undefined,\n      ]\n      const cp = cloneDeep(val)\n      expect(cp).toStrictEqual([\n        25,\n        'str',\n        null,\n        new Set([3, 4]),\n        [5, 6, { a: 1 }],\n        undefined,\n      ])\n      expect(cp).not.toBe(val)"
+      },
+      {
+        "filePath": "packages/lit-query/src/__tests__/utils.ts",
+        "importsTargetModule": false,
+        "excerpt": "let elementNameIndex = 0\n\nexport const generateElementName = () => `x-${elementNameIndex++}`\n"
+      },
+      {
+        "filePath": "packages/preact-query/src/__tests__/utils.tsx",
+        "importsTargetModule": false,
+        "excerpt": "import { environmentManager } from '@tanstack/query-core'\nimport { act, render } from '@testing-library/preact'\nimport { useEffect, useState } from 'preact/hooks'\nimport { vi } from 'vitest'\nimport { QueryClientProvider, onlineManager } from '..'\nimport type { MockInstance } from 'vitest'\n\nimport type { ComponentChildren, VNode } from 'preact'\nimport type { QueryClient } from '..'\n\nexport function renderWithClient(\n  client: QueryClient,\n  ui: VNode,\n): ReturnType<typeof render> {\n  const { rerender, ...result } = render(\n    <QueryClientProvider client={client}>{ui}</QueryClientProvider>,\n  )\n  return {\n    ...result,\n    rerender: (rerenderUi: VNode) =>\n      rerender(\n        <QueryClientProvider client={client}>{rerenderUi}</QueryClientProvider>,\n      ),\n  } as any\n}\n\nexport function Blink({\n  duration,\n  children,\n}: {\n  duration: number\n  children: ComponentChildren\n}) {\n  const [shouldShow, setShouldShow] = useState<boolean>(true)\n\n  useEffect(() => {\n    setShouldShow(true)\n    const timeout = setActTimeout(() => setShouldShow(false), duration)\n    return () => {\n      clearTimeout(timeout)\n    }\n  }, [duration, children])\n\n  return shouldShow ? <>{children}</> : <>off</>\n}\n\nexport function mockOnlineManagerIsOnline(\n  value: boolean,\n): MockInstance<() => boolean> {\n  return vi.spyOn(onlineManager, 'isOnline').mockReturnValue(value)\n}\n\nexport function setActTimeout(fn: () => void, ms?: number) {\n  return setTimeout(() => {\n    act(() => {\n      fn()\n    })\n  }, ms)\n}\n\nexport function setIsServer(value: boolean) {\n  const originalIsServer = environmentManager.isServer()\n  environmentManager.setIsServer(() => value)\n  return () => {\n    environmentManager.setIsServer(() => originalIsServer)\n  }\n}\n"
+      },
+      {
+        "filePath": "packages/query-core/src/__tests__/utils.test.tsx",
+        "importsTargetModule": true,
+        "excerpt": "import { describe, expect, it, vi } from 'vitest'\nimport { createKey } from '@tanstack/query-test-utils'\nimport { QueryClient } from '..'\nimport {\n  addConsumeAwareSignal,\n  addToEnd,\n  addToStart,\n  ensureQueryFn,\n  hashKey,\n  hashQueryKeyByOptions,\n  isPlainArray,\n  isPlainObject,\n  isValidTimeout,\n  keepPreviousData,\n  matchMutation,\n  partialMatchKey,\n  replaceEqualDeep,\n  shallowEqualObjects,\n  shouldThrowError,\n  skipToken,\n} from '../utils'\nimport { Mutation } from '../mutation'\nimport type { QueryFunctionContext } from '..'\n\ndescribe('core/utils', () => {\n  describe('hashQueryKeyByOptions', () => {\n    it('should use custom hash function when provided in options', () => {\n      const key = ['test', { a: 1, b: 2 }]\n      const customHashFn = vi.fn<() => string>(() => 'custom-hash')\n\n      const result = hashQueryKeyByOptions(key, {\n        queryKeyHashFn: customHashFn,\n      })\n\n      expect(customHashFn).toHaveBeenCalledWith(key)\n      expect(result).toBe('custom-hash')\n    })\n\n    it('should use default hash function when no options provided', () => {\n      const key = ['test', { a: 1, b: 2 }]\n      const defaultResult = hashKey(key)\n      const result = hashQueryKeyByOptions(key)\n\n      expect(result).toStrictEqual(defaultResult)\n    })\n  })\n\n  describe('shallowEqualObjects', () => {\n    it('should return `true` for shallow equal objects', () => {\n      expect(shallowEqualObjects({ a: 1 }, { a: 1 })).toBe(true)\n    })\n\n    it('should return `false` for non shallow equal objects', () => {\n      expect(shallowEqualObjects({ a: 1 }, { a: 2 })).toBe(false)\n    })\n\n    it('should return `false` if lengths are not equal', () => {\n      expect(shallowEqualObjects({ a: 1 }, { a: 1, b: 2 })).toBe(false)\n    })\n\n    it('should return false if b is undefined', () => {\n      expect(shallowEqualObjects({ a: 1 }, undefined)).toBe(false)\n    })\n  })\n\n  describe('isPlainObject', () => {\n    it('should return `true` for a plain object', () => {\n      expect(isPlainObject({})).toBe(true)\n    })\n\n    it('should return `true` for a plain object with an own null constructor property', () => {\n      expect(isPlainObject(JSON.parse('{\"constructor\":null}'))).toBe(true)\n    })\n\n    it('should return `false` for an array', () => {\n      expect(isPlainObject([])).toBe(false)\n    })\n\n    it('should return `false` for null', () => {\n      expect(isPlainObject(null)).toBe(false)"
+      }
+    ],
+    "lockfileChanged": false
+  },
+  "candidates": [],
+  "receipts": [],
+  "rubFakeVerdicts": [],
+  "assessments": [],
+  "surfacedCatches": [],
+  "telemetry": {
+    "totalDurationMs": 9419,
+    "inputTokens": 3950,
+    "outputTokens": 1950,
+    "funnel": {
+      "generated": 0,
+      "repairedOnBase": 0,
+      "verifiedWeakCatches": 0,
+      "survivedRubFake": 0,
+      "assessed": 0,
+      "surfaced": 0
+    },
+    "targetPackages": [
+      "packages/vue-query"
+    ]
+  },
+  "completedAt": "2026-12-01T22:08:17.970Z"
+}

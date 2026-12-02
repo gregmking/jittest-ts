@@ -1,0 +1,411 @@
+{
+  "schemaVersion": "1.1",
+  "provenance": {
+    "toolVersion": "0.1.0",
+    "nodeVersion": "v26.13.1",
+    "platform": "win32-arm64",
+    "config": {
+      "benchmarkCaseId": "valibot-clean-05",
+      "maxCandidates": 4,
+      "confirmationRuns": 1,
+      "assessKilledCandidatesForAblation": true
+    },
+    "llm": {
+      "generator": {
+        "provider": "openrouter",
+        "model": "deepseek/deepseek-v4.1-flash-1017"
+      },
+      "judges": [
+        {
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017"
+        }
+      ],
+      "judgeIsGenerator": true
+    },
+    "replay": false
+  },
+  "repoRoot": "<capture-tmp>\\jittest-bench-repos\\valibot",
+  "baseSha": "4acda1b9979e80700c5a2c5f5bb6a34754d04f7a",
+  "headSha": "5e449cdab745a6816c9e23931877cdaddcb1dfd6",
+  "diffContext": {
+    "schemaVersion": "1.0",
+    "repoRoot": "<capture-tmp>\\jittest-bench-repos\\valibot",
+    "baseSha": "4acda1b9979e80700c5a2c5f5bb6a34754d04f7a",
+    "headSha": "5e449cdab745a6816c9e23931877cdaddcb1dfd6",
+    "extractedAt": "2026-12-01T22:01:58.609Z",
+    "changeMetadata": {
+      "commitMessages": [
+        "perf(url): use URL.canParse for validation (#1608)\n\n* perf(url): use URL.canParse for validation\n\n* fix(url): catch ReferenceError for URL\n\n* perf(url): move it out of the try/catch block for better performance\n\n* perf(url): add tests for URL.canParse support and environment handling\n\n* fix(url): update requirement check to return boolean for URL validation\n\n* refactor(url): simplify feature detection and expand fallback tests\n\n---------\n\nCo-authored-by: Fabian Hiller <hillerfabian11@gmail.com>"
+      ],
+      "prTitle": "perf(url): use URL.canParse for validation (#1608)",
+      "prBody": "Original upstream commit 5e449cda: perf(url): use URL.canParse for validation (#1608)"
+    },
+    "owningPackages": [
+      {
+        "name": "valibot",
+        "rootDir": "<capture-tmp>\\jittest-bench-repos\\valibot\\library",
+        "relativeRootDir": "library",
+        "packageManager": "pnpm",
+        "tsconfigPath": "library/tsconfig.json",
+        "vitestConfigPath": "library/vitest.config.ts"
+      }
+    ],
+    "changedFiles": [
+      {
+        "path": "library/CHANGELOG.md",
+        "status": "modified",
+        "category": "other",
+        "hunks": [
+          {
+            "oldStart": 9,
+            "oldCount": 0,
+            "newStart": 10,
+            "newCount": 1,
+            "addedLines": [
+              "- Change `url` action to use `URL.canParse` when available to avoid constructing URL objects (pull request #1608)"
+            ],
+            "removedLines": []
+          }
+        ]
+      },
+      {
+        "path": "library/src/actions/url/url.test.ts",
+        "status": "modified",
+        "category": "test",
+        "hunks": [
+          {
+            "oldStart": 1,
+            "oldCount": 1,
+            "newStart": 1,
+            "newCount": 1,
+            "addedLines": [
+              "import { afterEach, describe, expect, test, vi } from 'vitest';"
+            ],
+            "removedLines": [
+              "import { describe, expect, test } from 'vitest';"
+            ]
+          },
+          {
+            "oldStart": 42,
+            "oldCount": 0,
+            "newStart": 43,
+            "newCount": 59,
+            "addedLines": [
+              "  describe('should detect URL.canParse support', () => {",
+              "    const inputs: [string, boolean][] = [",
+              "      ['https://example.com', true],",
+              "      ['example.com', false],",
+              "      ['abc:1234', true],",
+              "      ['mailto:user@example.com', true],",
+              "      ['https://例え.テスト', true],",
+              "      ['/relative/path', false],",
+              "      ['https://', false],",
+              "      ['https://[::1', false],",
+              "    ];",
+              "",
+              "    afterEach(() => {",
+              "      vi.unstubAllGlobals();",
+              "      vi.restoreAllMocks();",
+              "    });",
+              "",
+              "    test('for environment with URL.canParse', () => {",
+              "      const canParseSpy = vi.spyOn(URL, 'canParse');",
+              "      const action = url();",
+              "      for (const [input, expected] of inputs) {",
+              "        expect(action.requirement(input)).toBe(expected);",
+              "      }",
+              "      expect(canParseSpy).toHaveBeenCalledTimes(inputs.length);",
+              "    });",
+              "",
+              "    test('for environment without URL.canParse', () => {",
+              "      const constructorSpy = vi.fn();",
+              "      class MockURL extends globalThis.URL {",
+              "        constructor(input: string) {",
+              "          constructorSpy(input);",
+              "          super(input);",
+              "        }",
+              "      }",
+              "      Object.defineProperty(MockURL, 'canParse', { value: undefined });",
+              "      vi.stubGlobal('URL', MockURL);",
+              "      expect(typeof URL.canParse).toBe('undefined');",
+              "      const action = url();",
+              "      for (const [input, expected] of inputs) {",
+              "        expect(action.requirement(input)).toBe(expected);",
+              "      }",
+              "      expect(constructorSpy).toHaveBeenCalledTimes(inputs.length);",
+              "    });",
+              "",
+              "    test('for environment without URL', () => {",
+              "      const urlDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'URL');",
+              "      if (!urlDescriptor) {",
+              "        throw new Error('Expected URL to be defined on globalThis');",
+              "      }",
+              "      try {",
+              "        expect(Reflect.deleteProperty(globalThis, 'URL')).toBe(true);",
+              "        const action = url();",
+              "        expect(action.requirement('https://example.com')).toBe(false);",
+              "      } finally {",
+              "        Object.defineProperty(globalThis, 'URL', urlDescriptor);",
+              "      }",
+              "    });",
+              "  });",
+              ""
+            ],
+            "removedLines": []
+          }
+        ]
+      },
+      {
+        "path": "library/src/actions/url/url.ts",
+        "status": "modified",
+        "category": "source",
+        "hunks": [
+          {
+            "oldStart": 66,
+            "oldCount": 1,
+            "newStart": 66,
+            "newCount": 1,
+            "addedLines": [
+              " * Hint: The value is checked with the [URL parser](https://developer.mozilla.org/en-US/docs/Web/API/URL/URL)."
+            ],
+            "removedLines": [
+              " * Hint: The value is passed to the URL constructor to check if it is valid."
+            ]
+          },
+          {
+            "oldStart": 76,
+            "oldCount": 1,
+            "newStart": 76,
+            "newCount": 1,
+            "addedLines": [
+              " * Hint: The value is checked with the [URL parser](https://developer.mozilla.org/en-US/docs/Web/API/URL/URL)."
+            ],
+            "removedLines": [
+              " * Hint: The value is passed to the URL constructor to check if it is valid."
+            ]
+          },
+          {
+            "oldStart": 99,
+            "oldCount": 0,
+            "newStart": 100,
+            "newCount": 4,
+            "addedLines": [
+              "        // Use `URL.canParse` when available to avoid constructing a URL object",
+              "        if (URL.canParse) {",
+              "          return URL.canParse(input);",
+              "        }"
+            ],
+            "removedLines": []
+          }
+        ]
+      },
+      {
+        "path": "website/src/routes/api/(actions)/url/index.mdx",
+        "status": "modified",
+        "category": "other",
+        "hunks": [
+          {
+            "oldStart": 34,
+            "oldCount": 0,
+            "newStart": 35,
+            "newCount": 2,
+            "addedLines": [
+              "> The value is checked with the [URL parser](https://developer.mozilla.org/en-US/docs/Web/API/URL/URL). This check is not perfect. For example, values like \"abc:1234\" are accepted.",
+              ""
+            ],
+            "removedLines": []
+          }
+        ]
+      }
+    ],
+    "changedSymbols": [
+      {
+        "name": "url",
+        "qualifiedName": "url",
+        "kind": "function",
+        "filePath": "library/src/actions/url/url.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "{ <TInput extends string>(): UrlAction<TInput, undefined>; <TInput extends string, const TMessage extends ErrorMessage<UrlIssue<TInput>> | undefined>(message: TMessage): UrlAction<TInput, TMessage>; }",
+        "headSignature": "{ <TInput extends string>(): UrlAction<TInput, undefined>; <TInput extends string, const TMessage extends ErrorMessage<UrlIssue<TInput>> | undefined>(message: TMessage): UrlAction<TInput, TMessage>; }",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 89,
+          "end": 114
+        },
+        "headRange": {
+          "start": 89,
+          "end": 118
+        },
+        "baseSourceExcerpt": "export function url(\n  message?: ErrorMessage<UrlIssue<string>> | undefined\n): UrlAction<string, ErrorMessage<UrlIssue<string>> | undefined> {\n  return {\n    kind: 'validation',\n    type: 'url',\n    reference: url,\n    async: false,\n    expects: null,\n    requirement(input) {\n      try {\n        new URL(input);\n        return true;\n      } catch {\n        return false;\n      }\n    },\n    message,\n    '~run'(dataset, config) {\n      if (dataset.typed && !this.requirement(dataset.value)) {\n        _addIssue(this, 'URL', dataset, config);\n      }\n      return dataset;\n    },\n  };\n}",
+        "eligibleForCatchingTest": true
+      }
+    ],
+    "referencedTypes": [
+      {
+        "name": "ErrorMessage",
+        "filePath": "library/src/types/other.ts",
+        "declarationText": "export type ErrorMessage<TIssue extends BaseIssue<unknown>> =\n  | ((issue: TIssue) => string)\n  | string;"
+      },
+      {
+        "name": "UrlIssue",
+        "filePath": "library/src/actions/url/url.ts",
+        "declarationText": "export interface UrlIssue<TInput extends string> extends BaseIssue<TInput> {\n  /**\n   * The issue kind.\n   */\n  readonly kind: 'validation';\n  /**\n   * The issue type.\n   */\n  readonly type: 'url';\n  /**\n   * The expected property.\n   */\n  readonly expected: null;\n  /**\n   * The received property.\n   */\n  readonly received: `\"${string}\"`;\n  /**\n   * The validation function.\n   */\n  readonly requirement: (input: string) => boolean;\n}"
+      },
+      {
+        "name": "UrlAction",
+        "filePath": "library/src/actions/url/url.ts",
+        "declarationText": "export interface UrlAction<\n  TInput extends string,\n  TMessage extends ErrorMessage<UrlIssue<TInput>> | undefined,\n> extends BaseValidation<TInput, TInput, UrlIssue<TInput>> {\n  /**\n   * The action type.\n   */\n  readonly type: 'url';\n  /**\n   * The action reference.\n   */\n  readonly reference: typeof url;\n  /**\n   * The expected property.\n   */\n  readonly expects: null;\n  /**\n   * The validation function.\n   */\n  readonly requirement: (input: string) => boolean;\n  /**\n   * The error message.\n   */\n  readonly message: TMessage;\n}"
+      }
+    ],
+    "relatedTestFiles": [
+      {
+        "filePath": "library/src/actions/url/url.test.ts",
+        "importsTargetModule": true,
+        "excerpt": "import { afterEach, describe, expect, test, vi } from 'vitest';\nimport type { StringIssue } from '../../schemas/index.ts';\nimport { expectActionIssue, expectNoActionIssue } from '../../vitest/index.ts';\nimport { url, type UrlAction, type UrlIssue } from './url.ts';\n\ndescribe('url', () => {\n  describe('should return action object', () => {\n    const baseAction: Omit<UrlAction<string, never>, 'message'> = {\n      kind: 'validation',\n      type: 'url',\n      reference: url,\n      expects: null,\n      requirement: expect.any(Function),\n      async: false,\n      '~run': expect.any(Function),\n    };\n\n    test('with undefined message', () => {\n      const action: UrlAction<string, undefined> = {\n        ...baseAction,\n        message: undefined,\n      };\n      expect(url()).toStrictEqual(action);\n      expect(url(undefined)).toStrictEqual(action);\n    });\n\n    test('with string message', () => {\n      expect(url('message')).toStrictEqual({\n        ...baseAction,\n        message: 'message',\n      } satisfies UrlAction<string, string>);\n    });\n\n    test('with function message', () => {\n      const message = () => 'message';\n      expect(url(message)).toStrictEqual({\n        ...baseAction,\n        message,\n      } satisfies UrlAction<string, typeof message>);\n    });\n  });\n\n  describe('should detect URL.canParse support', () => {\n    const inputs: [string, boolean][] = [\n      ['https://example.com', true],\n      ['example.com', false],\n      ['abc:1234', true],\n      ['mailto:user@example.com', true],\n      ['https://例え.テスト', true],\n      ['/relative/path', false],\n      ['https://', false],\n      ['https://[::1', false],\n    ];\n\n    afterEach(() => {\n      vi.unstubAllGlobals();\n      vi.restoreAllMocks();\n    });\n\n    test('for environment with URL.canParse', () => {\n      const canParseSpy = vi.spyOn(URL, 'canParse');\n      const action = url();\n      for (const [input, expected] of inputs) {\n        expect(action.requirement(input)).toBe(expected);\n      }\n      expect(canParseSpy).toHaveBeenCalledTimes(inputs.length);\n    });\n\n    test('for environment without URL.canParse', () => {\n      const constructorSpy = vi.fn();\n      class MockURL extends globalThis.URL {\n        constructor(input: string) {\n          constructorSpy(input);\n          super(input);\n        }\n      }\n      Object.defineProperty(MockURL, 'canParse', { value: undefined });\n      vi.stubGlobal('URL', MockURL);\n      expect(typeof URL.canParse).toBe('undefined');\n      const action = url();"
+      }
+    ],
+    "lockfileChanged": false
+  },
+  "candidates": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "strategy": "intent-aware",
+      "generatedByStrategies": [
+        "intent-aware"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "url requirement returns false instead of throwing when URL global is unavailable",
+      "targetSymbol": "url",
+      "hypothesis": "BASE wraps `new URL(input)` in try/catch, so if the global `URL` is undefined (ReferenceError/TypeError) the requirement safely returns false. HEAD accesses `URL.canParse` outside the try/catch, so an unavailable `URL` global throws an uncaught TypeError instead of returning false, breaking the previous graceful-degradation invariant.",
+      "code": "import { afterEach, describe, expect, test, vi } from 'vitest';\nimport { url } from '../src/actions/url/url.js';\n\ndescribe('url requirement when URL global is unavailable', () => {\n  afterEach(() => {\n    vi.unstubAllGlobals();\n  });\n\n  test('returns false instead of throwing when URL is undefined', () => {\n    const action = url();\n    vi.stubGlobal('URL', undefined);\n    let result: boolean | undefined;\n    try {\n      result = action.requirement('https://example.com');\n    } finally {\n      vi.unstubAllGlobals();\n    }\n    expect(result).toBe(false);\n  });\n});",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T22:03:17.403Z"
+    }
+  ],
+  "receipts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "candidateFilePath": "library/__ephemeral_catch__/intent-aware-01.test.ts",
+      "baseSha": "4acda1b9979e80700c5a2c5f5bb6a34754d04f7a",
+      "headSha": "5e449cdab745a6816c9e23931877cdaddcb1dfd6",
+      "backend": "local-worktree",
+      "verdict": "NO_CATCH",
+      "verdictReason": "Candidate passed on both base and head (1/1).",
+      "determinism": {
+        "runsPerRevision": 1,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "4acda1b9979e80700c5a2c5f5bb6a34754d04f7a",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1930,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-01-r1.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "5e449cdab745a6816c9e23931877cdaddcb1dfd6",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1765,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-01-r1.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "frozen-install",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T22:04:14.987Z"
+    }
+  ],
+  "rubFakeVerdicts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "action": "KILL",
+      "priorScore": 0,
+      "scoreDelta": 0,
+      "summary": "Killed: candidate receipt verdict is \"NO_CATCH\" (expected \"VERIFIED_WEAK_CATCH\").",
+      "findings": [
+        {
+          "ruleId": "RF_KILL_NON_WEAK_CATCH",
+          "severity": "KILL",
+          "weight": 0,
+          "message": "Receipt verdict \"NO_CATCH\" is not VERIFIED_WEAK_CATCH.",
+          "evidence": "Candidate passed on both base and head (1/1)."
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 1,
+        "strongAssertionCount": 1,
+        "weakAssertionCount": 0,
+        "mockCallCount": 1,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "url"
+        ],
+        "matchedChangedFiles": [
+          "library/src/actions/url/url.ts"
+        ]
+      }
+    }
+  ],
+  "assessments": [],
+  "surfacedCatches": [],
+  "telemetry": {
+    "totalDurationMs": 154160,
+    "inputTokens": 2017,
+    "outputTokens": 5226,
+    "funnel": {
+      "generated": 1,
+      "repairedOnBase": 0,
+      "verifiedWeakCatches": 0,
+      "survivedRubFake": 0,
+      "assessed": 0,
+      "surfaced": 0
+    },
+    "strategyErrors": [
+      {
+        "strategy": "dodgy-diff",
+        "message": "[openrouter:deepseek/deepseek-v4.1-flash-1017] Empty or missing string content in completion response (finish_reason=length)."
+      }
+    ],
+    "targetPackages": [
+      "library"
+    ]
+  },
+  "completedAt": "2026-12-01T22:04:29.700Z"
+}

@@ -5,10 +5,20 @@ export {
   DEFAULT_DOCKER_MEMORY,
   DEFAULT_DOCKER_PIDS_LIMIT,
   DEFAULT_DOCKER_TMPFS_MB,
+  DOCKER_SANDBOX_ERROR_CODES,
   DockerSandboxBackend,
+  FOREIGN_CONTAINER_SWEEP_AGE_MS,
+  PACKAGE_MANAGER_CONFIG_PATHS,
+  alignPackageManagerConfig,
+  bindMountArg,
   buildDockerInstallArgs,
   buildDockerRunArgs,
+  buildInstallCommand,
+  dockerHostLabel,
   isDockerAvailable,
+  isYarnBerry,
+  selectStaleContainers,
+  worktreeChownTarget,
   type DockerCommandResult,
   type DockerCommandRunner,
   type DockerInstallArgSpec,
@@ -29,6 +39,7 @@ export {
 } from './local-worktree-backend.js';
 export {
   generateVitestOverlayConfigSource,
+  posixPathToFileUrl,
   type GenerateOverlayConfigInput,
 } from './overlay-config.js';
 export {

@@ -1,0 +1,657 @@
+{
+  "schemaVersion": "1.1",
+  "provenance": {
+    "toolVersion": "0.1.0",
+    "nodeVersion": "v26.13.1",
+    "platform": "win32-arm64",
+    "config": {
+      "benchmarkCaseId": "valibot-bug-04",
+      "maxCandidates": 4,
+      "confirmationRuns": 1,
+      "assessKilledCandidatesForAblation": true
+    },
+    "llm": {
+      "generator": {
+        "provider": "openrouter",
+        "model": "deepseek/deepseek-v4.1-flash-1017"
+      },
+      "judges": [
+        {
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017"
+        }
+      ],
+      "judgeIsGenerator": true
+    },
+    "replay": false
+  },
+  "repoRoot": "<capture-tmp>\\jittest-bench-repos\\valibot",
+  "baseSha": "88c6ea86137e2c6eac6d3d4f6323968a555b508e",
+  "headSha": "3d711df696a0b90ff732ac8e6b8323911142a718",
+  "diffContext": {
+    "schemaVersion": "1.0",
+    "repoRoot": "<capture-tmp>\\jittest-bench-repos\\valibot",
+    "baseSha": "88c6ea86137e2c6eac6d3d4f6323968a555b508e",
+    "headSha": "3d711df696a0b90ff732ac8e6b8323911142a718",
+    "extractedAt": "2026-12-01T21:49:17.074Z",
+    "changeMetadata": {
+      "commitMessages": [],
+      "prTitle": "refactor: simplify convertSchema in convertSchema.ts",
+      "prBody": "Routine internal readability cleanup with no intended behavioral change."
+    },
+    "owningPackages": [
+      {
+        "name": "@valibot/to-json-schema",
+        "rootDir": "<capture-tmp>\\jittest-bench-repos\\valibot\\packages\\to-json-schema",
+        "relativeRootDir": "packages/to-json-schema",
+        "packageManager": "pnpm",
+        "tsconfigPath": "packages/to-json-schema/tsconfig.json",
+        "vitestConfigPath": "packages/to-json-schema/vitest.config.ts"
+      }
+    ],
+    "changedFiles": [
+      {
+        "path": "packages/to-json-schema/CHANGELOG.md",
+        "status": "modified",
+        "category": "other",
+        "hunks": [
+          {
+            "oldStart": 5,
+            "oldCount": 4,
+            "newStart": 4,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "## vX.X.X (Month DD, YYYY)",
+              "",
+              "- Fix `typeMode: 'input'` to stop the conversion before `parseBoolean` and `mapItems` actions (pull request #1751)",
+              ""
+            ]
+          }
+        ]
+      },
+      {
+        "path": "packages/to-json-schema/src/converters/convertSchema/convertSchema.test.ts",
+        "status": "modified",
+        "category": "test",
+        "hunks": [
+          {
+            "oldStart": 266,
+            "oldCount": 34,
+            "newStart": 265,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "    test('should stop input conversion before parse boolean action', () => {",
+              "      expect(",
+              "        convertSchema(",
+              "          {},",
+              "          v.pipe(v.string(), v.nonEmpty(), v.parseBoolean(), v.value(true)),",
+              "          { typeMode: 'input' },",
+              "          createContext()",
+              "        )",
+              "      ).toStrictEqual({",
+              "        type: 'string',",
+              "        minLength: 1,",
+              "      });",
+              "    });",
+              "",
+              "    test('should stop input conversion before map items action', () => {",
+              "      expect(",
+              "        convertSchema(",
+              "          {},",
+              "          v.pipe(",
+              "            v.array(v.string()),",
+              "            v.minLength(1),",
+              "            v.mapItems(Number),",
+              "            v.maxLength(5)",
+              "          ),",
+              "          { typeMode: 'input' },",
+              "          createContext()",
+              "        )",
+              "      ).toStrictEqual({",
+              "        type: 'array',",
+              "        items: { type: 'string' },",
+              "        minItems: 1,",
+              "      });",
+              "    });",
+              ""
+            ]
+          }
+        ]
+      },
+      {
+        "path": "packages/to-json-schema/src/converters/convertSchema/convertSchema.ts",
+        "status": "modified",
+        "category": "source",
+        "hunks": [
+          {
+            "oldStart": 193,
+            "oldCount": 2,
+            "newStart": 192,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "                item.type === 'map_items' ||",
+              "                item.type === 'parse_boolean' ||"
+            ]
+          }
+        ]
+      }
+    ],
+    "changedSymbols": [
+      {
+        "name": "convertSchema",
+        "qualifiedName": "convertSchema",
+        "kind": "function",
+        "filePath": "packages/to-json-schema/src/converters/convertSchema/convertSchema.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "(jsonSchema: JsonSchema, valibotSchema: SchemaOrPipe, config: ConversionConfig | undefined, context: ConversionContext, skipRef?: boolean) => JsonSchema",
+        "headSignature": "(jsonSchema: JsonSchema, valibotSchema: SchemaOrPipe, config: ConversionConfig | undefined, context: ConversionContext, skipRef?: boolean) => JsonSchema",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 148,
+          "end": 679
+        },
+        "headRange": {
+          "start": 148,
+          "end": 677
+        },
+        "baseSourceExcerpt": "export function convertSchema(\n  jsonSchema: JsonSchema,\n  valibotSchema: SchemaOrPipe,\n  config: ConversionConfig | undefined,\n  context: ConversionContext,\n  skipRef = false\n): JsonSchema {\n  if (!skipRef) {\n    // If schema is in reference map use reference and skip conversion\n    const referenceId = context.referenceMap.get(valibotSchema);\n    if (referenceId) {\n      jsonSchema.$ref = getDefinitionRef(referenceId);\n      if (config?.overrideRef) {\n        const refOverride = config.overrideRef({\n          ...context,\n          referenceId,\n          valibotSchema,\n          jsonSchema,\n        });\n        if (refOverride) {\n          jsonSchema.$ref = refOverride;\n        }\n      }\n      return jsonSchema;\n    }\n  }\n\n  // If it is schema with pipe, convert each item of pipe\n  if ('pipe' in valibotSchema) {\n    // Flatten pipe by expanding nested pipes\n    const flatPipe = flattenPipe(valibotSchema.pipe);\n\n    // Create start and stop index variables\n    let startIndex = 0;\n    let stopIndex = flatPipe.length - 1;\n\n    // If type mode is set to input, update stop index\n    if (config?.typeMode === 'input') {\n      const inputStopIndex = flatPipe\n        .slice(1)\n        .findIndex(\n          (item) =>\n            item.kind === 'schema' ||\n            (item.kind === 'transformation' &&\n              (item.type === 'find_item' ||\n                item.type === 'map_items' ||\n                item.type === 'parse_boolean' ||\n                item.type === 'parse_json' ||\n                item.type === 'raw_transform' ||\n                item.type === 'reduce_items' ||\n                item.type === 'stringify_json' ||\n                item.type === 'to_bigint' ||\n                item.type === 'to_boolean' ||\n                item.type === 'to_date' ||\n                item.type === 'to_number' ||\n                item.type === 'to_string' ||\n                item.type === 'transform'))\n        );\n      if (inputStopIndex !== -1) {\n        stopIndex = inputStopIndex;\n      }\n\n      // Otherwise, if type mode is set to output, update start index\n    } else if (config?.typeMode === 'output') {\n      const outputStartIndex = flatPipe.findLastIndex(\n        (item) => item.kind === 'schema'\n      );\n      if (outputStartIndex !== -1) {\n        startIndex = outputStartIndex;\n      }\n    }\n\n    // Convert each item of pipe in specified range\n    for (let index = startIndex; index <= stopIndex; index++) {\n      // Get current pipe item\n      const valibotPipeItem = flatPipe[index];\n\n      // Convert Valibot schema or action to JSON Schema\n      if (valibotPipeItem.kind === 'schema') {\n        // Handle error if pipe contains another schema after start index\n        if (index > startIndex) {\n          handleError(\n            'Set the \"typeMode\" config to \"input\" or \"output\" to convert pipelines with multiple schemas.',\n            config\n          );\n        }\n\n        // Convert Valibot schema to JSON Schema\n        jsonSchema = convertSchema(\n          jsonSchema,\n          valibotPipeItem,\n          config,\n          context,\n          // Hint: We skip using a reference because subsequent pipe elements\n          // may change the JSON schema, which could result in invalid output\n          // if we were to use a reference.\n          true\n        );\n\n        // Convert Valibot action to JSON Schema\n      } else {\n        // @ts-expect-error\n        jsonSchema = convertAction(jsonSchema, valibotPipeItem, config);\n      }\n    }\n\n    // Return converted JS\n// ...truncated",
+        "eligibleForCatchingTest": true
+      }
+    ],
+    "referencedTypes": [
+      {
+        "name": "JsonSchema",
+        "filePath": "packages/to-json-schema/src/types/schema.ts",
+        "declarationText": "export interface JsonSchema {\n  $id?: string | undefined;\n  $ref?: string | undefined;\n  $schema?: string | undefined;\n  $comment?: string | undefined;\n  $defs?: Record<string, JsonSchemaDefinition> | undefined;\n  type?: JsonSchemaTypeName | JsonSchemaTypeName[] | undefined;\n  nullable?: boolean | undefined;\n  enum?: JsonSchemaType[] | undefined;\n  const?: JsonSchemaType | undefined;\n  multipleOf?: number | undefined;\n  maximum?: number | undefined;\n  exclusiveMaximum?: number | undefined;\n  minimum?: number | undefined;\n  exclusiveMinimum?: number | undefined;\n  maxLength?: number | undefined;\n  minLength?: number | undefined;\n  pattern?: string | undefined;\n  items?: JsonSchemaDefinition | JsonSchemaDefinition[] | undefined;\n  prefixItems?: JsonSchemaDefinition[] | undefined;\n  additionalItems?: JsonSchemaDefinition | undefined;\n  maxItems?: number | undefined;\n  minItems?: number | undefined;\n  uniqueItems?: boolean | undefined;\n  contains?: JsonSchemaDefinition | undefined;\n  maxProperties?: number | undefined;\n  minProperties?: number | undefined;\n  required?: string[] | undefined;\n  properties?: Record<string, JsonSchemaDefinition> | undefined;\n  patternProperties?: Record<st\n// ...truncated"
+      },
+      {
+        "name": "SchemaOrPipe",
+        "filePath": "packages/to-json-schema/src/converters/convertSchema/convertSchema.ts",
+        "declarationText": "type SchemaOrPipe = Schema | v.SchemaWithPipe<readonly [Schema, ...Pipe]>;"
+      },
+      {
+        "name": "ConversionConfig",
+        "filePath": "packages/to-json-schema/src/types/config.ts",
+        "declarationText": "export interface ConversionConfig {\n  /**\n   * The target JSON Schema draft version. Defaults to 'draft-07'.\n   */\n  readonly target?: 'draft-07' | 'draft-2020-12' | 'openapi-3.0';\n  /**\n   * Whether to convert the input or output type of the Valibot schema to JSON Schema.\n   *\n   * When set to 'input', conversion stops before the first potential type\n   * transformation action or second schema in any pipeline.\n   *\n   * When set to 'output', conversion of any pipelines starts from the last\n   * schema in the pipeline. Therefore, the output type must be specified\n   * explicitly with a schema after the last type transformation action.\n   *\n   * @beta\n   */\n  readonly typeMode?: 'ignore' | 'input' | 'output';\n  /**\n   * The policy for handling incompatible schemas and actions.\n   */\n  readonly errorMode?: 'throw' | 'warn' | 'ignore';\n  /**\n   * The schema definitions for constructing recursive schemas. If not\n   * specified, the definitions are generated automatically as needed.\n   */\n  readonly definitions?: Record<\n    string,\n    v.BaseSchema<unknown, unknown, v.BaseIssue<unknown>>\n  >;\n  /**\n   * Overrides the JSON Schema conversion for a specific Valibot schema.\n   *\n   * Only \n// ...truncated"
+      },
+      {
+        "name": "ConversionContext",
+        "filePath": "packages/to-json-schema/src/types/config.ts",
+        "declarationText": "export interface ConversionContext {\n  /**\n   * The JSON Schema definitions that have already been created.\n   */\n  readonly definitions: Record<string, JsonSchema>;\n  /**\n   * The JSON Schema reference map that is used to look up the reference ID\n   * for a given Valibot schema.\n   */\n  readonly referenceMap: ReferenceMap;\n  /**\n   * The lazy schema getter map that is used internally to ensure that\n   * recursive lazy schemas are unwrapped only once.\n   */\n  readonly getterMap: Map<\n    (input: unknown) => v.BaseSchema<unknown, unknown, v.BaseIssue<unknown>>,\n    v.BaseSchema<unknown, unknown, v.BaseIssue<unknown>>\n  >;\n}"
+      }
+    ],
+    "relatedTestFiles": [
+      {
+        "filePath": "packages/to-json-schema/src/converters/convertSchema/convertSchema.test.ts",
+        "importsTargetModule": true,
+        "excerpt": "import * as v from 'valibot';\nimport { describe, expect, test, vi } from 'vitest';\nimport { ReferenceMap } from '../../utils/index.ts';\nimport { createContext } from '../../vitest/index.ts';\nimport { convertSchema } from './convertSchema.ts';\n\nconsole.warn = vi.fn();\n\ndescribe('convertSchema', () => {\n  describe('definitions', () => {\n    test('should convert schema using definitions', () => {\n      const schema = v.string();\n      expect(\n        convertSchema(\n          {},\n          schema,\n          undefined,\n          createContext({\n            definitions: { foo: { type: 'string' } },\n            referenceMap: new ReferenceMap().set(schema, 'foo'),\n          })\n        )\n      ).toStrictEqual({\n        $ref: '#/$defs/foo',\n      });\n    });\n\n    test('should encode definition key as JSON Pointer in reference', () => {\n      const schema = v.string();\n      expect(\n        convertSchema(\n          {},\n          schema,\n          undefined,\n          createContext({\n            definitions: { 'Shared/User~': { type: 'string' } },\n            referenceMap: new ReferenceMap().set(schema, 'Shared/User~'),\n          })\n        )\n      ).toStrictEqual({\n        $ref: '#/$defs/Shared~1User~0',\n      });\n    });\n\n    test('should skip definition if specified', () => {\n      const stringSchema = v.string();\n      expect(\n        convertSchema(\n          {},\n          stringSchema,\n          undefined,\n          createContext({\n            definitions: { foo: { type: 'string' } },\n            referenceMap: new ReferenceMap().set(stringSchema, 'foo'),\n          }),\n          true\n        )\n      ).toStrictEqual({\n        type: 'string',\n      });\n    });\n\n    test('should not skip definition if specified', () => {\n      const stringSchema = v.string();\n      expect(\n        convertSchema(\n          {},\n          stringSchema,\n          undefined,\n          createContext({\n            definitions: { foo: { type: 'string' } },\n            referenceMap: new ReferenceMap().set(stringSchema, 'foo'),\n          }),\n          false\n        )\n      ).toStrictEqual({\n        $ref: '#/$defs/foo',\n      });\n    });\n"
+      }
+    ],
+    "lockfileChanged": false
+  },
+  "candidates": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "strategy": "intent-aware",
+      "generatedByStrategies": [
+        "intent-aware"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "input typeMode stops before parse_boolean transformation",
+      "targetSymbol": "convertSchema",
+      "hypothesis": "BASE includes 'parse_boolean' in the input-mode stop-detection list, so for `v.pipe(v.string(), v.parseBoolean())` with typeMode 'input' conversion halts at the string schema and yields {type:'string'}. HEAD removed 'parse_boolean' from that list, so the loop continues and processes the parse_boolean transformation (whose output type is boolean), producing a different schema (or crashing), causing the strict-equality assertion to fail.",
+      "code": "import * as v from 'valibot';\nimport { describe, expect, test } from 'vitest';\nimport { ReferenceMap } from '../src/utils/index.js';\nimport { convertSchema } from '../src/converters/convertSchema/convertSchema.js';\n\nfunction createCtx() {\n  return {\n    definitions: {},\n    referenceMap: new ReferenceMap(),\n    getterMap: new Map(),\n  };\n}\n\ndescribe('convertSchema input typeMode with parse_boolean', () => {\n  test('uses the input type and stops before the parse_boolean transformation', () => {\n    const schema = v.pipe(v.string(), v.parseBoolean());\n    const result = convertSchema({}, schema, { typeMode: 'input' }, createCtx());\n    expect(result).toStrictEqual({ type: 'string' });\n  });\n});",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T21:50:52.812Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "strategy": "intent-aware",
+      "generatedByStrategies": [
+        "intent-aware"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "input typeMode stops before map_items transformation",
+      "targetSymbol": "convertSchema",
+      "hypothesis": "BASE includes 'map_items' in the input-mode stop-detection list, so for `v.pipe(v.array(v.number()), v.mapItems(...))` with typeMode 'input' conversion halts right after the array schema and yields {type:'array', items:{type:'number'}}. HEAD removed 'map_items' from that list, so the loop continues past the array schema into the map_items transformation (whose output item type is not statically known), altering or dropping the items schema so the strict-equality assertion fails.",
+      "code": "import * as v from 'valibot';\nimport { describe, expect, test } from 'vitest';\nimport { ReferenceMap } from '../src/utils/index.js';\nimport { convertSchema } from '../src/converters/convertSchema/convertSchema.js';\n\nfunction createCtx() {\n  return {\n    definitions: {},\n    referenceMap: new ReferenceMap(),\n    getterMap: new Map(),\n  };\n}\n\ndescribe('convertSchema input typeMode with map_items', () => {\n  test('uses the input array type and stops before the map_items transformation', () => {\n    const schema = v.pipe(\n      v.array(v.number()),\n      v.mapItems((item) => item)\n    );\n    const result = convertSchema({}, schema, { typeMode: 'input' }, createCtx());\n    expect(result).toStrictEqual({ type: 'array', items: { type: 'number' } });\n  });\n});",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T21:50:52.812Z"
+    }
+  ],
+  "receipts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "candidateFilePath": "packages/to-json-schema/__ephemeral_catch__/intent-aware-01.test.ts",
+      "baseSha": "88c6ea86137e2c6eac6d3d4f6323968a555b508e",
+      "headSha": "3d711df696a0b90ff732ac8e6b8323911142a718",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with SUT_RUNTIME_CRASH (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "88c6ea86137e2c6eac6d3d4f6323968a555b508e",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 950,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "88c6ea86137e2c6eac6d3d4f6323968a555b508e",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 911,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "3d711df696a0b90ff732ac8e6b8323911142a718",
+          "runIndex": 1,
+          "outcome": "SUT_RUNTIME_CRASH",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 980,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "Error",
+              "message": "The \"parse_boolean\" action cannot be converted to JSON Schema.",
+              "classification": "SUT_RUNTIME_CRASH",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/to-json-schema/src/utils/handleError.ts",
+                "line": 22,
+                "column": 13,
+                "functionName": "handleError",
+                "isInsideCandidateTest": false,
+                "isNodeModules": false
+              },
+              "rawStack": "Error: The \"parse_boolean\" action cannot be converted to JSON Schema.\n    at handleError (<worktree>/packages/to-json-schema/src/utils/handleError.ts:22:13)\n    at convertAction (<worktree>/packages/to-json-schema/src/converters/convertAction/convertAction.ts:898:7)\n    at convertSchema (<worktree>/packages/to-json-schema/src/converters/convertSchema/convertSchema.ts:248:22)\n    at <worktree>/packages/to-json-schema/__ephemeral_catch__/intent-aware-01-r1.test.ts:17:20\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "3d711df696a0b90ff732ac8e6b8323911142a718",
+          "runIndex": 2,
+          "outcome": "SUT_RUNTIME_CRASH",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 868,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "Error",
+              "message": "The \"parse_boolean\" action cannot be converted to JSON Schema.",
+              "classification": "SUT_RUNTIME_CRASH",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/to-json-schema/src/utils/handleError.ts",
+                "line": 22,
+                "column": 13,
+                "functionName": "handleError",
+                "isInsideCandidateTest": false,
+                "isNodeModules": false
+              },
+              "rawStack": "Error: The \"parse_boolean\" action cannot be converted to JSON Schema.\n    at handleError (<worktree>/packages/to-json-schema/src/utils/handleError.ts:22:13)\n    at convertAction (<worktree>/packages/to-json-schema/src/converters/convertAction/convertAction.ts:898:7)\n    at convertSchema (<worktree>/packages/to-json-schema/src/converters/convertSchema/convertSchema.ts:248:22)\n    at <worktree>/packages/to-json-schema/__ephemeral_catch__/intent-aware-01-r2.test.ts:17:20\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "linked-node-modules",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:51:25.493Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "candidateFilePath": "packages/to-json-schema/__ephemeral_catch__/intent-aware-02.test.ts",
+      "baseSha": "88c6ea86137e2c6eac6d3d4f6323968a555b508e",
+      "headSha": "3d711df696a0b90ff732ac8e6b8323911142a718",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with SUT_RUNTIME_CRASH (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "88c6ea86137e2c6eac6d3d4f6323968a555b508e",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 885,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "88c6ea86137e2c6eac6d3d4f6323968a555b508e",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 854,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "3d711df696a0b90ff732ac8e6b8323911142a718",
+          "runIndex": 1,
+          "outcome": "SUT_RUNTIME_CRASH",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 856,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "Error",
+              "message": "The \"map_items\" action cannot be converted to JSON Schema.",
+              "classification": "SUT_RUNTIME_CRASH",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/to-json-schema/src/utils/handleError.ts",
+                "line": 22,
+                "column": 13,
+                "functionName": "handleError",
+                "isInsideCandidateTest": false,
+                "isNodeModules": false
+              },
+              "rawStack": "Error: The \"map_items\" action cannot be converted to JSON Schema.\n    at handleError (<worktree>/packages/to-json-schema/src/utils/handleError.ts:22:13)\n    at convertAction (<worktree>/packages/to-json-schema/src/converters/convertAction/convertAction.ts:898:7)\n    at convertSchema (<worktree>/packages/to-json-schema/src/converters/convertSchema/convertSchema.ts:248:22)\n    at <worktree>/packages/to-json-schema/__ephemeral_catch__/intent-aware-02-r1.test.ts:20:20\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "3d711df696a0b90ff732ac8e6b8323911142a718",
+          "runIndex": 2,
+          "outcome": "SUT_RUNTIME_CRASH",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 868,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "Error",
+              "message": "The \"map_items\" action cannot be converted to JSON Schema.",
+              "classification": "SUT_RUNTIME_CRASH",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/to-json-schema/src/utils/handleError.ts",
+                "line": 22,
+                "column": 13,
+                "functionName": "handleError",
+                "isInsideCandidateTest": false,
+                "isNodeModules": false
+              },
+              "rawStack": "Error: The \"map_items\" action cannot be converted to JSON Schema.\n    at handleError (<worktree>/packages/to-json-schema/src/utils/handleError.ts:22:13)\n    at convertAction (<worktree>/packages/to-json-schema/src/converters/convertAction/convertAction.ts:898:7)\n    at convertSchema (<worktree>/packages/to-json-schema/src/converters/convertSchema/convertSchema.ts:248:22)\n    at <worktree>/packages/to-json-schema/__ephemeral_catch__/intent-aware-02-r2.test.ts:20:20\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at <repo>/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "linked-node-modules",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:51:28.981Z"
+    }
+  ],
+  "rubFakeVerdicts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "action": "PASS",
+      "priorScore": 0.6,
+      "scoreDelta": 0.1,
+      "summary": "PASS (prior=0.60, delta=+0.10): RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT.",
+      "findings": [
+        {
+          "ruleId": "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+          "severity": "BOOST",
+          "weight": 0.1,
+          "message": "Candidate directly imports unchanged eligible symbol(s): convertSchema.",
+          "evidence": "convertSchema"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 1,
+        "strongAssertionCount": 1,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "convertSchema"
+        ],
+        "matchedChangedFiles": [
+          "packages/to-json-schema/src/converters/convertSchema/convertSchema.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "action": "PASS",
+      "priorScore": 0.6,
+      "scoreDelta": 0.1,
+      "summary": "PASS (prior=0.60, delta=+0.10): RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT.",
+      "findings": [
+        {
+          "ruleId": "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+          "severity": "BOOST",
+          "weight": 0.1,
+          "message": "Candidate directly imports unchanged eligible symbol(s): convertSchema.",
+          "evidence": "convertSchema"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 1,
+        "strongAssertionCount": 1,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "convertSchema"
+        ],
+        "matchedChangedFiles": [
+          "packages/to-json-schema/src/converters/convertSchema/convertSchema.ts"
+        ]
+      }
+    }
+  ],
+  "assessments": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "decision": "SURFACE_CATCH",
+      "finalScore": 0.84,
+      "meanJudgeProbability": 0.92,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "PASS",
+      "rubFakePriorScore": 0.6,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.92,
+          "severity": "HIGH",
+          "rationale": "The diff removes `item.type === 'parse_boolean'` from the input-mode stop-detection condition in convertSchema.ts. The candidate test shows BASE returns `{ type: 'string' }` for `v.pipe(v.string(), v.parseBoolean())` with `typeMode: 'input'`, while HEAD continues into the parse_boolean action and crashes with `The \"parse_boolean\" action cannot be converted to JSON Schema.` This contradicts the PR's stated no-behavioral-change intent and is a genuine runtime regression.",
+          "citedRubFakeRules": [
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 3944
+        }
+      ],
+      "assessedAt": "2026-12-01T21:51:30.503Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "decision": "SURFACE_CATCH",
+      "finalScore": 0.8175,
+      "meanJudgeProbability": 0.89,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "PASS",
+      "rubFakePriorScore": 0.6,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.89,
+          "severity": "MEDIUM",
+          "rationale": "The PR claims a behavior-preserving refactor, but the diff removes the `item.type === 'map_items' || item.type === 'parse_boolean' ||` stop conditions from convertSchema. On BASE, input-mode conversion of `v.pipe(v.array(v.number()), v.mapItems(...))` halts before the map_items action and returns the array schema. On HEAD, the loop continues into map_items and deterministically crashes with `The \"map_items\" action cannot be converted to JSON Schema.` at handleError.ts:22. This directly contradicts the stated no-behavioral-change intent and is a genuine runtime regression, though the affected surface is narrow.",
+          "citedRubFakeRules": [
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 4559
+        }
+      ],
+      "assessedAt": "2026-12-01T21:51:30.503Z"
+    }
+  ],
+  "surfacedCatches": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "decision": "SURFACE_CATCH",
+      "finalScore": 0.84,
+      "meanJudgeProbability": 0.92,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "PASS",
+      "rubFakePriorScore": 0.6,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.92,
+          "severity": "HIGH",
+          "rationale": "The diff removes `item.type === 'parse_boolean'` from the input-mode stop-detection condition in convertSchema.ts. The candidate test shows BASE returns `{ type: 'string' }` for `v.pipe(v.string(), v.parseBoolean())` with `typeMode: 'input'`, while HEAD continues into the parse_boolean action and crashes with `The \"parse_boolean\" action cannot be converted to JSON Schema.` This contradicts the PR's stated no-behavioral-change intent and is a genuine runtime regression.",
+          "citedRubFakeRules": [
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 3944
+        }
+      ],
+      "assessedAt": "2026-12-01T21:51:30.503Z"
+    }
+  ],
+  "telemetry": {
+    "totalDurationMs": 211577,
+    "inputTokens": 4738,
+    "outputTokens": 10287,
+    "funnel": {
+      "generated": 2,
+      "repairedOnBase": 0,
+      "verifiedWeakCatches": 2,
+      "survivedRubFake": 2,
+      "assessed": 2,
+      "surfaced": 1
+    },
+    "strategyErrors": [
+      {
+        "strategy": "dodgy-diff",
+        "message": "[openrouter:deepseek/deepseek-v4.1-flash-1017] Empty or missing string content in completion response (finish_reason=length)."
+      }
+    ],
+    "targetPackages": [
+      "packages/to-json-schema"
+    ]
+  },
+  "completedAt": "2026-12-01T21:51:35.063Z"
+}

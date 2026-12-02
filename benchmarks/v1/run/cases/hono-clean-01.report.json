@@ -1,0 +1,627 @@
+{
+  "schemaVersion": "1.1",
+  "provenance": {
+    "toolVersion": "0.1.0",
+    "nodeVersion": "v26.13.1",
+    "platform": "win32-arm64",
+    "config": {
+      "benchmarkCaseId": "hono-clean-01",
+      "maxCandidates": 4,
+      "confirmationRuns": 1,
+      "assessKilledCandidatesForAblation": true
+    },
+    "llm": {
+      "generator": {
+        "provider": "openrouter",
+        "model": "deepseek/deepseek-v4.1-flash-1017"
+      },
+      "judges": [
+        {
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017"
+        }
+      ],
+      "judgeIsGenerator": true
+    },
+    "replay": false
+  },
+  "repoRoot": "<capture-tmp>\\jittest-bench-repos\\hono",
+  "baseSha": "6dc11ed09e253f8b38374f21b60837803d66c756",
+  "headSha": "265f36be629379967d90ccd6f6d5f121a3c6901c",
+  "diffContext": {
+    "schemaVersion": "1.0",
+    "repoRoot": "<capture-tmp>\\jittest-bench-repos\\hono",
+    "baseSha": "6dc11ed09e253f8b38374f21b60837803d66c756",
+    "headSha": "265f36be629379967d90ccd6f6d5f121a3c6901c",
+    "extractedAt": "2026-12-01T21:55:17.512Z",
+    "changeMetadata": {
+      "commitMessages": [
+        "fix(combine): continue the chain when a Condition returns true in every() (#5392)\n\n`every()` accepts `Condition` functions alongside middleware, and its\nJSDoc documents the false half: \"If returns false the evaluation will be\nhalted, and rest of the middleware will not be executed.\"\n\nThe true half was never handled. A Condition does not call `next()`, so\nthe composed chain stopped at that wrapper, and the wrapper returned the\nraw boolean. `compose` assigns a truthy result to `c.res`, so the app\nresolved to the primitive `true` instead of a `Response`, and every later\nmiddleware and the route handler were skipped.\n\n    app.use('/', every(() => true, mw))\n    app.get('/', (c) => c.text('OK'))\n    await app.request('/')   // was: boolean true, mw and handler skipped\n\n`some()` already handles a passing Condition by continuing the chain.\nThis mirrors it, and returns nothing so the boolean is never used as a\nresponse."
+      ],
+      "prTitle": "fix(combine): continue the chain when a Condition returns true in every() (#5392)",
+      "prBody": "Original upstream commit 265f36be: fix(combine): continue the chain when a Condition returns true in every() (#5392)"
+    },
+    "owningPackages": [
+      {
+        "name": "hono",
+        "rootDir": "<capture-tmp>\\jittest-bench-repos\\hono",
+        "relativeRootDir": "",
+        "packageManager": "pnpm",
+        "tsconfigPath": "tsconfig.json",
+        "vitestConfigPath": "vitest.config.ts"
+      }
+    ],
+    "changedFiles": [
+      {
+        "path": "src/middleware/combine/index.test.ts",
+        "status": "modified",
+        "category": "test",
+        "hunks": [
+          {
+            "oldStart": 228,
+            "oldCount": 0,
+            "newStart": 229,
+            "newCount": 14,
+            "addedLines": [
+              "  it('Should continue the chain when a condition returns true', async () => {",
+              "    const condition = vi.fn(() => true)",
+              "    const middleware = vi.fn(nextMiddleware)",
+              "",
+              "    app.use('/', every(condition, middleware))",
+              "    app.get('/', (c) => c.text('Hello World'))",
+              "    const res = await app.request('http://localhost/')",
+              "",
+              "    expect(condition).toBeCalled()",
+              "    expect(middleware).toBeCalled()",
+              "    expect(res.status).toBe(200)",
+              "    expect(await res.text()).toBe('Hello World')",
+              "  })",
+              ""
+            ],
+            "removedLines": []
+          }
+        ]
+      },
+      {
+        "path": "src/middleware/combine/index.ts",
+        "status": "modified",
+        "category": "source",
+        "hunks": [
+          {
+            "oldStart": 114,
+            "oldCount": 0,
+            "newStart": 115,
+            "newCount": 10,
+            "addedLines": [
+              "            if (res === true) {",
+              "              // A `Condition` reports a verdict, it does not call `next()` itself.",
+              "              // Returning the boolean leaves `compose` assigning it to `c.res`, so",
+              "              // the app resolves to `true` instead of a `Response` and the rest of",
+              "              // the chain never runs. `some()` already continues here.",
+              "              if (!c.finalized) {",
+              "                await next()",
+              "              }",
+              "              return",
+              "            }"
+            ],
+            "removedLines": []
+          }
+        ]
+      }
+    ],
+    "changedSymbols": [
+      {
+        "name": "every",
+        "qualifiedName": "every",
+        "kind": "arrow_function",
+        "filePath": "src/middleware/combine/index.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "(...middleware: (MiddlewareHandler | Condition)[]) => MiddlewareHandler",
+        "headSignature": "(...middleware: (MiddlewareHandler | Condition)[]) => MiddlewareHandler",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 103,
+          "end": 121
+        },
+        "headRange": {
+          "start": 103,
+          "end": 131
+        },
+        "baseSourceExcerpt": "every = (...middleware: (MiddlewareHandler | Condition)[]): MiddlewareHandler => {\n  return async function every(c, next) {\n    const currentRouteIndex = c.req.routeIndex\n    await compose(\n      middleware.map((m) => [\n        [\n          async (c: Context, next: Next) => {\n            c.req.routeIndex = currentRouteIndex // should be unchanged in this context\n            const res = await m(c, next)\n            if (res === false) {\n              throw new Error('Unmet condition')\n            }\n            return res\n          },\n        ],\n      ])\n    )(c, next)\n  }\n}",
+        "eligibleForCatchingTest": true
+      }
+    ],
+    "referencedTypes": [
+      {
+        "name": "MiddlewareHandler",
+        "filePath": "src/types.ts",
+        "declarationText": "export type MiddlewareHandler<\n  E extends Env = any,\n  P extends string = string,\n  I extends Input = {},\n  R extends HandlerResponse<any> = Response,\n> = (c: Context<E, P, I>, next: Next) => Promise<R | void>"
+      },
+      {
+        "name": "Condition",
+        "filePath": "src/middleware/combine/index.ts",
+        "declarationText": "type Condition = (c: Context) => boolean"
+      },
+      {
+        "name": "Next",
+        "filePath": "src/types.ts",
+        "declarationText": "export type Next = () => Promise<void>"
+      }
+    ],
+    "relatedTestFiles": [
+      {
+        "filePath": "src/middleware/combine/index.test.ts",
+        "importsTargetModule": false,
+        "excerpt": "import { every, except, some } from '.'\nimport { Hono } from '../../hono'\nimport type { MiddlewareHandler } from '../../types'\n\nconst nextMiddleware: MiddlewareHandler = async (_, next) => await next()\n\ndescribe('some', () => {\n  let app: Hono\n\n  beforeEach(() => {\n    app = new Hono()\n  })\n\n  it('Should call only the first middleware', async () => {\n    const middleware1 = vi.fn(nextMiddleware)\n    const middleware2 = vi.fn(nextMiddleware)\n\n    app.use('/', some(middleware1, middleware2))\n    app.get('/', (c) => {\n      return c.text('Hello World')\n    })\n    const res = await app.request('http://localhost/')\n\n    expect(middleware1).toBeCalled()\n    expect(middleware2).not.toBeCalled()\n    expect(await res.text()).toBe('Hello World')\n  })\n\n  it('Should try to call the second middleware if the first one throws an error', async () => {\n    const middleware1 = () => {\n      throw new Error('Error')\n    }\n    const middleware2 = vi.fn(nextMiddleware)\n\n    app.use('/', some(middleware1, middleware2))\n    app.get('/', (c) => {\n      return c.text('Hello World')\n    })\n    const res = await app.request('http://localhost/')\n\n    expect(middleware2).toBeCalled()\n    expect(await res.text()).toBe('Hello World')\n  })\n\n  it('Should try to call the second middleware if the first one returns false', async () => {\n    const middleware1 = () => false\n    const middleware2 = vi.fn(nextMiddleware)\n\n    app.use('/', some(middleware1, middleware2))\n    app.get('/', (c) => {\n      return c.text('Hello World')\n    })\n    const res = await app.request('http://localhost/')\n\n    expect(middleware2).toBeCalled()\n    expect(await res.text()).toBe('Hello World')\n  })\n\n  it('Should throw last error if all middleware throw an error', async () => {\n    const middleware1 = () => {\n      throw new Error('Error1')\n    }\n    const middleware2 = () => {\n      throw new Error('Error2')\n    }\n\n    app.use('/', some(middleware1, middleware2))\n    app.get('/', (c) => {\n      return c.text('Hello World')\n    })\n    app.onError((error, c) => {\n      return c.text(error.message)\n    })\n    const res = await app.request('http://localhost/')\n\n    expect(await res.text()).toBe('Error2')\n  })\n\n  it('Should throw error if all middleware return false', async () => {\n    const middleware1 = () => false"
+      },
+      {
+        "filePath": "adapters/aws-lambda/test/index.test.ts",
+        "importsTargetModule": false,
+        "excerpt": "import { Readable } from 'stream'\nimport { Hono } from 'hono'\nimport { basicAuth } from 'hono/basic-auth'\nimport { getCookie, setCookie } from 'hono/cookie'\nimport { streamSSE, streamText } from 'hono/streaming'\nimport {\n  ALBProcessor,\n  EventV1Processor,\n  EventV2Processor,\n  getProcessor,\n  handle,\n  streamHandle,\n} from '../src/handler'\nimport type {\n  ALBProxyEvent,\n  APIGatewayProxyEventV2,\n  LatticeProxyEventV2,\n  LambdaEvent,\n} from '../src/handler'\nimport type {\n  ApiGatewayRequestContext,\n  ApiGatewayRequestContextV2,\n  LatticeRequestContextV2,\n  LambdaContext,\n} from '../src/types'\nimport './mock'\n\ntype Bindings = {\n  event: LambdaEvent\n  lambdaContext: LambdaContext\n  requestContext: ApiGatewayRequestContext | ApiGatewayRequestContextV2\n}\n\nconst testApiGatewayRequestContextV2 = {\n  accountId: '123456789012',\n  apiId: 'urlid',\n  authentication: null,\n  authorizer: {\n    iam: {\n      accessKey: 'AKIA...',\n      accountId: '111122223333',\n      callerId: 'AIDA...',\n      cognitoIdentity: null,\n      principalOrgId: null,\n      userArn: 'arn:aws:iam::111122223333:user/example-user',\n      userId: 'AIDA...',\n    },\n  },\n  domainName: 'example.com',\n  domainPrefix: '<url-id>',\n  http: {\n    method: 'POST',\n    path: '/my/path',\n    protocol: 'HTTP/1.1',\n    sourceIp: '123.123.123.123',\n    userAgent: 'agent',\n  },\n  requestId: 'id',\n  routeKey: '$default',\n  stage: '$default',\n  time: '12/Mar/2020:19:03:58 +0000',\n  timeEpoch: 1583348638390,\n  customProperty: 'customValue',\n}\n\nconst testLatticeRequestContext: LatticeRequestContextV2 = {\n  serviceNetworkArn: 'arn:aws:vpc-lattice:us-east-1:111122223333:servicenetwork/sn-a1b2c3',\n  serviceArn: 'arn:aws:vpc-lattice:us-east-1:111122223333:service/svc-a1b2c3',\n  targetGroupArn: 'arn:aws:vpc-lattice:us-east-1:111122223333:targetgroup/tg-a1b2c3',\n  region: 'us-east-1',\n  timeEpoch: '1759915938150314',\n  identity: {\n    sourceVpcArn: 'arn:aws:ec2:us-east-1:111122223333:vpc/vpc-a1b2c3',\n  },\n}\n\ndescribe('AWS Lambda Adapter for Hono', () => {\n  const app = new Hono<{ Bindings: Bindings }>()\n\n  app.get('/', (c) => {"
+      },
+      {
+        "filePath": "adapters/bun/test/index.test.ts",
+        "importsTargetModule": true,
+        "excerpt": "import { afterAll, beforeEach, describe, expect, it, mock } from 'bun:test'\nimport fs from 'node:fs/promises'\nimport path from 'node:path'\nimport { Hono } from 'hono'\nimport type { WSMessageReceive } from 'hono/ws'\nimport { createBunWebSocket, serveStatic, toSSG } from '../src/index'\nimport type { BunWebSocketData } from '../src/index'\n\ndescribe('serveStatic', () => {\n  const app = new Hono()\n  const onNotFound = mock(() => {})\n  app.all('/favicon.ico', serveStatic({ path: './test/favicon.ico' }))\n  app.all('/favicon-notfound.ico', serveStatic({ path: './test/favicon-notfound.ico', onNotFound }))\n  app.use('/favicon-notfound.ico', async (c, next) => {\n    await next()\n    c.header('X-Custom', 'Bun')\n  })\n  app.get(\n    '/static/*',\n    serveStatic({\n      root: './test/',\n      onNotFound,\n    })\n  )\n  app.get(\n    '/dot-static/*',\n    serveStatic({\n      root: './test/',\n      rewriteRequestPath: (path) => path.replace(/^\\/dot-static/, './.static'),\n    })\n  )\n  app.all('/static-absolute-root/*', serveStatic({ root: path.dirname(__filename) }))\n\n  beforeEach(() => onNotFound.mockClear())\n\n  it('Should return static file correctly', async () => {\n    const res = await app.request(new Request('http://localhost/favicon.ico'))\n    await res.arrayBuffer()\n    expect(res.status).toBe(200)\n    expect(res.headers.get('Content-Type')).toBe('image/x-icon')\n  })\n\n  it('Should return 404 response', async () => {\n    const res = await app.request(new Request('http://localhost/favicon-notfound.ico'))\n    expect(res.status).toBe(404)\n    expect(res.headers.get('X-Custom')).toBe('Bun')\n    expect(onNotFound).toHaveBeenCalledWith(\n      process.platform === 'win32' ? 'test\\\\favicon-notfound.ico' : 'test/favicon-notfound.ico',\n      expect.anything()\n    )\n  })\n\n  it('Should return 200 response - /static/plain.txt', async () => {\n    const res = await app.request(new Request('http://localhost/static/plain.txt'))\n    expect(res.status).toBe(200)\n    expect(await res.text()).toMatch(/^Bun!(\\r?\\n)?$/)\n    expect(onNotFound).not.toHaveBeenCalled()\n  })\n\n  it('Should return 200 response - /static/download', async () => {\n    const res = await app.request(new Request('http://localhost/static/download'))\n    expect(res.status).toBe(200)\n    expect(await res.text()).toMatch(/^download(\\r?\\n)?$/)\n    expect(onNotFound).not.toHaveBeenCalled()\n  })\n\n  it('Should return 200 response - /dot-static/plain.txt', async () => {\n    const res = await app.request(new Request('http://localhost/dot-static/plain.txt'))\n    expect(res.status).toBe(200)\n    expect(await res.text()).toMatch(/^Bun!!(\\r?\\n)?$/)\n  })\n\n  it('Should return 200 response - /static/helloworld', async () => {\n    const res = await app.request('http://localhost/static/helloworld')\n    expect(res.status).toBe(200)\n    expect(await res.text()).toMatch(/Hi\\r?\\n/)\n  })\n\n  it('Should return 200 response - /static/hello.world', async () => {\n    const res = await app.request('http://localhost/static/hello.world')"
+      },
+      {
+        "filePath": "adapters/lambda-edge/test/index.test.ts",
+        "importsTargetModule": false,
+        "excerpt": "import { Hono } from 'hono'\nimport { basicAuth } from 'hono/basic-auth'\nimport type {\n  Callback,\n  CloudFrontConfig,\n  CloudFrontRequest,\n  CloudFrontResponse,\n} from '../src/handler'\nimport { handle } from '../src/handler'\n\ntype Bindings = {\n  callback: Callback\n  config: CloudFrontConfig\n  request: CloudFrontRequest\n  response: CloudFrontResponse\n}\n\ndescribe('Lambda@Edge Adapter for Hono', () => {\n  const app = new Hono<{ Bindings: Bindings }>()\n\n  app.get('/', (c) => {\n    return c.text('Hello Lambda!')\n  })\n\n  app.get('/binary', (c) => {\n    return c.body('Fake Image', 200, {\n      'Content-Type': 'image/png',\n    })\n  })\n\n  app.post('/post', async (c) => {\n    const body = (await c.req.parseBody()) as { message: string }\n    return c.text(body.message)\n  })\n\n  app.get('/callback/request', async (c, next) => {\n    await next()\n    c.env.callback(null, c.env.request)\n  })\n\n  app.get('/config/eventCheck', async (c, next) => {\n    await next()\n    if (c.env.config.eventType in ['viewer-request', 'origin-request']) {\n      c.env.callback(null, c.env.request)\n    } else {\n      c.env.callback(null, c.env.response)\n    }\n  })\n\n  app.get('/callback/response', async (c, next) => {\n    await next()\n    c.env.callback(null, c.env.response)\n  })\n\n  app.post('/post/binary', async (c) => {\n    const body = await c.req.blob()\n    return c.text(`${body.size} bytes`)\n  })\n\n  const username = 'hono-user-a'\n  const password = 'hono-password-a'\n  app.use('/auth/*', basicAuth({ username, password }))\n  app.get('/auth/abc', (c) => c.text('Good Night Lambda!'))\n\n  app.get('/header/add', async (c, next) => {\n    c.env.response.headers['Strict-Transport-Security'.toLowerCase()] = [\n      {\n        key: 'Strict-Transport-Security',\n        value: 'max-age=63072000; includeSubdomains; preload',\n      },\n    ]\n    c.env.response.headers['X-Custom'.toLowerCase()] = [\n      {\n        key: 'X-Custom',\n        value: 'Foo',\n      },\n    ]\n    await next()\n    c.env.callback(null, c.env.response)\n  })"
+      }
+    ],
+    "lockfileChanged": false
+  },
+  "candidates": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "strategy": "dodgy-diff",
+      "generatedByStrategies": [
+        "dodgy-diff"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "every true condition returns true and skips downstream",
+      "targetSymbol": "every",
+      "hypothesis": "BASE returns the boolean true from a Condition, causing compose to set c.res to true and stop the chain. HEAD's new res===true branch calls next() but discards its return value, so the app no longer returns true and downstream middleware runs.",
+      "code": "import { describe, it, expect, vi } from 'vitest'\nimport { every } from '../src/middleware/combine/index.js'\nimport { Hono } from '../src/hono.js'\n\ndescribe('every true condition regression', () => {\n  it('returns true and does not invoke downstream when a condition is true', async () => {\n    const app = new Hono()\n    const downstream = vi.fn()\n\n    app.use('/', every(() => true))\n    app.get('/', (c) => {\n      downstream()\n      return c.text('downstream')\n    })\n\n    const res = await app.request('http://localhost/')\n\n    expect(res).toBe(true)\n    expect(downstream).not.toBeCalled()\n  })\n})",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T21:56:27.554Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "strategy": "dodgy-diff",
+      "generatedByStrategies": [
+        "dodgy-diff"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "every true condition does not evaluate later false condition",
+      "targetSymbol": "every",
+      "hypothesis": "BASE short-circuits at the first true Condition and never evaluates later conditions. HEAD calls next() for the true Condition, so a later false Condition is evaluated and throws 'Unmet condition', changing the response from true to a 500 error.",
+      "code": "import { describe, it, expect, vi } from 'vitest'\nimport { every } from '../src/middleware/combine/index.js'\nimport { Hono } from '../src/hono.js'\n\ndescribe('every true condition short-circuit', () => {\n  it('does not evaluate later conditions after a true condition', async () => {\n    const app = new Hono()\n    const later = vi.fn(() => false)\n\n    app.use('/', every(() => true, later))\n    app.get('/', (c) => c.text('ok'))\n\n    const res = await app.request('http://localhost/')\n\n    expect(res).toBe(true)\n    expect(later).not.toBeCalled()\n  })\n})",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T21:56:27.554Z"
+    }
+  ],
+  "receipts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "candidateFilePath": "__ephemeral_catch__/dodgy-diff-01.test.ts",
+      "baseSha": "6dc11ed09e253f8b38374f21b60837803d66c756",
+      "headSha": "265f36be629379967d90ccd6f6d5f121a3c6901c",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "6dc11ed09e253f8b38374f21b60837803d66c756",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 933,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "6dc11ed09e253f8b38374f21b60837803d66c756",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 2629,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "265f36be629379967d90ccd6f6d5f121a3c6901c",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 2175,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected Response { status: 200, statusText: '', headers: Headers { 'content-type': 'text/plain;charset=UTF-8' }, body: ReadableStream { locked: false, state: 'readable', supportsBYOB: true }, bodyUsed: false, ok: true, redirected: false, type: 'default', url: '' } to be true // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "Response {}",
+              "expected": "true",
+              "topUserFrame": {
+                "filePath": "<worktree>/__ephemeral_catch__/dodgy-diff-01-r1.test.ts",
+                "line": 18,
+                "column": 17,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected Response { status: 200, statusText: '', headers: Headers { 'content-type': 'text/plain;charset=UTF-8' }, body: ReadableStream { locked: false, state: 'readable', supportsBYOB: true }, bodyUsed: false, ok: true, redirected: false, type: 'default', url: '' } to be true // Object.is equality\n    at <worktree>/__ephemeral_catch__/dodgy-diff-01-r1.test.ts:18:17\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:2783:20"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "265f36be629379967d90ccd6f6d5f121a3c6901c",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 2411,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected Response { status: 200, statusText: '', headers: Headers { 'content-type': 'text/plain;charset=UTF-8' }, body: ReadableStream { locked: false, state: 'readable', supportsBYOB: true }, bodyUsed: false, ok: true, redirected: false, type: 'default', url: '' } to be true // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "Response {}",
+              "expected": "true",
+              "topUserFrame": {
+                "filePath": "<worktree>/__ephemeral_catch__/dodgy-diff-01-r2.test.ts",
+                "line": 18,
+                "column": 17,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected Response { status: 200, statusText: '', headers: Headers { 'content-type': 'text/plain;charset=UTF-8' }, body: ReadableStream { locked: false, state: 'readable', supportsBYOB: true }, bodyUsed: false, ok: true, redirected: false, type: 'default', url: '' } to be true // Object.is equality\n    at <worktree>/__ephemeral_catch__/dodgy-diff-01-r2.test.ts:18:17\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:2783:20"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "linked-node-modules",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:56:37.004Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "candidateFilePath": "__ephemeral_catch__/dodgy-diff-02.test.ts",
+      "baseSha": "6dc11ed09e253f8b38374f21b60837803d66c756",
+      "headSha": "265f36be629379967d90ccd6f6d5f121a3c6901c",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "6dc11ed09e253f8b38374f21b60837803d66c756",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 2272,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "6dc11ed09e253f8b38374f21b60837803d66c756",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 699,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "265f36be629379967d90ccd6f6d5f121a3c6901c",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 8790,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected Response { status: 500, statusText: '', headers: Headers { 'Content-Type': 'text/plain; charset=UTF-8' }, body: ReadableStream { locked: false, state: 'readable', supportsBYOB: true }, bodyUsed: false, ok: false, redirected: false, type: 'default', url: '' } to be true // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "Response {}",
+              "expected": "true",
+              "topUserFrame": {
+                "filePath": "<worktree>/__ephemeral_catch__/dodgy-diff-02-r1.test.ts",
+                "line": 15,
+                "column": 17,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected Response { status: 500, statusText: '', headers: Headers { 'Content-Type': 'text/plain; charset=UTF-8' }, body: ReadableStream { locked: false, state: 'readable', supportsBYOB: true }, bodyUsed: false, ok: false, redirected: false, type: 'default', url: '' } to be true // Object.is equality\n    at <worktree>/__ephemeral_catch__/dodgy-diff-02-r1.test.ts:15:17\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:2783:20"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "265f36be629379967d90ccd6f6d5f121a3c6901c",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 735,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected Response { status: 500, statusText: '', headers: Headers { 'Content-Type': 'text/plain; charset=UTF-8' }, body: ReadableStream { locked: false, state: 'readable', supportsBYOB: true }, bodyUsed: false, ok: false, redirected: false, type: 'default', url: '' } to be true // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "Response {}",
+              "expected": "true",
+              "topUserFrame": {
+                "filePath": "<worktree>/__ephemeral_catch__/dodgy-diff-02-r2.test.ts",
+                "line": 15,
+                "column": 17,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected Response { status: 500, statusText: '', headers: Headers { 'Content-Type': 'text/plain; charset=UTF-8' }, body: ReadableStream { locked: false, state: 'readable', supportsBYOB: true }, bodyUsed: false, ok: false, redirected: false, type: 'default', url: '' } to be true // Object.is equality\n    at <worktree>/__ephemeral_catch__/dodgy-diff-02-r2.test.ts:15:17\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:2783:20"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "linked-node-modules",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:56:49.670Z"
+    }
+  ],
+  "rubFakeVerdicts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "action": "BOOST",
+      "priorScore": 0.8,
+      "scoreDelta": 0.3,
+      "summary": "BOOST (prior=0.80, delta=+0.30): RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION, RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT.",
+      "findings": [
+        {
+          "ruleId": "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+          "severity": "BOOST",
+          "weight": 0.2,
+          "message": "Clean black-box value/contract assertion against unchanged exported symbol \"every\".",
+          "evidence": "every"
+        },
+        {
+          "ruleId": "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+          "severity": "BOOST",
+          "weight": 0.1,
+          "message": "Candidate directly imports unchanged eligible symbol(s): every.",
+          "evidence": "every"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 2,
+        "strongAssertionCount": 1,
+        "weakAssertionCount": 0,
+        "mockCallCount": 1,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "every"
+        ],
+        "matchedChangedFiles": [
+          "src/middleware/combine/index.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "action": "BOOST",
+      "priorScore": 0.8,
+      "scoreDelta": 0.3,
+      "summary": "BOOST (prior=0.80, delta=+0.30): RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION, RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT.",
+      "findings": [
+        {
+          "ruleId": "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+          "severity": "BOOST",
+          "weight": 0.2,
+          "message": "Clean black-box value/contract assertion against unchanged exported symbol \"every\".",
+          "evidence": "every"
+        },
+        {
+          "ruleId": "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+          "severity": "BOOST",
+          "weight": 0.1,
+          "message": "Candidate directly imports unchanged eligible symbol(s): every.",
+          "evidence": "every"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 2,
+        "strongAssertionCount": 1,
+        "weakAssertionCount": 0,
+        "mockCallCount": 1,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "every"
+        ],
+        "matchedChangedFiles": [
+          "src/middleware/combine/index.ts"
+        ]
+      }
+    }
+  ],
+  "assessments": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "decision": "SUPPRESS",
+      "finalScore": 0.2375,
+      "meanJudgeProbability": 0.05,
+      "voteSpread": 0,
+      "majorityLabel": "INTENTIONAL_CHANGE",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.8,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "INTENTIONAL_CHANGE",
+          "regressionProbability": 0.05,
+          "severity": "LOW",
+          "rationale": "The PR explicitly fixes every() so a true Condition continues the chain instead of returning primitive true and skipping later middleware. The candidate test asserts the old buggy BASE behavior: res === true and later condition not called. HEAD's 500 response occurs because the later false Condition is now evaluated, which is exactly the intended change described in the PR. The test encodes the pre-fix bug rather than a genuine regression.",
+          "citedRubFakeRules": [
+            "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 5357
+        }
+      ],
+      "assessedAt": "2026-12-01T21:56:49.954Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "decision": "SUPPRESS",
+      "finalScore": 0.215,
+      "meanJudgeProbability": 0.02,
+      "voteSpread": 0,
+      "majorityLabel": "INTENTIONAL_CHANGE",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.8,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "INTENTIONAL_CHANGE",
+          "regressionProbability": 0.02,
+          "severity": "LOW",
+          "rationale": "The diff intentionally adds a res === true branch in every() that calls next() and returns undefined so compose does not assign boolean true to c.res. The candidate test explicitly asserts the old buggy contract: expect(res).toBe(true) and downstream not called. HEAD failure shows actual Response status 200, which is exactly the PR's stated fix. Thus the weak catch reflects an intentional behavior change, not an unintended regression.",
+          "citedRubFakeRules": [
+            "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 4080
+        }
+      ],
+      "assessedAt": "2026-12-01T21:56:49.954Z"
+    }
+  ],
+  "surfacedCatches": [],
+  "telemetry": {
+    "totalDurationMs": 104019,
+    "inputTokens": 4828,
+    "outputTokens": 15012,
+    "funnel": {
+      "generated": 2,
+      "repairedOnBase": 0,
+      "verifiedWeakCatches": 2,
+      "survivedRubFake": 2,
+      "assessed": 2,
+      "surfaced": 0
+    },
+    "strategyErrors": [
+      {
+        "strategy": "intent-aware",
+        "message": "[openrouter:deepseek/deepseek-v4.1-flash-1017] Empty or missing string content in completion response (finish_reason=length)."
+      }
+    ],
+    "targetPackages": [
+      ""
+    ]
+  },
+  "completedAt": "2026-12-01T21:56:55.312Z"
+}

@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
@@ -24,6 +25,7 @@ export interface RunningReceiptViewer {
   readonly mode: 'report' | 'benchmark';
   readonly host: '127.0.0.1';
   readonly port: number;
+  /** Capability URL including the per-session secret path token. */
   readonly url: string;
   close(): Promise<void>;
 }
@@ -64,6 +66,9 @@ async function loadViewerTarget(targetPath: string): Promise<LoadedTarget> {
   return { mode: 'report', report };
 }
 
+const NOT_FOUND = 'Not Found\n';
+const MISDIRECTED = 'Misdirected Request\n';
+
 function sendResponse(
   res: http.ServerResponse,
   status: number,
@@ -76,28 +81,55 @@ function sendResponse(
     'x-content-type-options': 'nosniff',
     'x-frame-options': 'DENY',
     'cache-control': 'no-store',
+    'cross-origin-opener-policy': 'same-origin',
+    'cross-origin-resource-policy': 'same-origin',
+    'referrer-policy': 'no-referrer',
   });
   res.end(body);
 }
 
+/** True when the `Host` header names this loopback server (DNS-rebinding defense). */
+export function isAllowedViewerHost(hostHeader: string | undefined, port: number): boolean {
+  return hostHeader === `127.0.0.1:${port}` || hostHeader === `localhost:${port}`;
+}
+
 /**
  * Starts a loopback-only (`127.0.0.1`) zero-dependency HTTP server serving self-contained
- * execution receipt HTML and JSON endpoints (ADR-011).
+ * execution receipt HTML and JSON endpoints (ADR-011). Every route lives under a random
+ * per-session path token, and requests whose `Host` is not this loopback origin are rejected,
+ * so a web page cannot read private receipts through DNS rebinding (S9).
  */
 export async function startReceiptViewerServer(
   options: StartReceiptViewerOptions,
 ): Promise<RunningReceiptViewer> {
   const loaded = await loadViewerTarget(options.targetPath);
   const port = options.port ?? 0;
+  const token = crypto.randomBytes(16).toString('base64url');
+  const prefix = `/${token}`;
+  let boundPort = port;
 
   const server = http.createServer((req, res) => {
     void (async () => {
+      if (!isAllowedViewerHost(req.headers.host, boundPort)) {
+        sendResponse(res, 421, 'text/plain; charset=utf-8', MISDIRECTED);
+        return;
+      }
       if (req.method !== 'GET' && req.method !== 'HEAD') {
         sendResponse(res, 405, 'text/plain; charset=utf-8', 'Method Not Allowed\n');
         return;
       }
       const reqUrl = new URL(req.url ?? '/', 'http://127.0.0.1');
-      const pathname = reqUrl.pathname;
+      if (reqUrl.pathname !== prefix && !reqUrl.pathname.startsWith(`${prefix}/`)) {
+        sendResponse(res, 404, 'text/plain; charset=utf-8', NOT_FOUND);
+        return;
+      }
+      if (reqUrl.pathname === prefix) {
+        // Relative case links only keep the token when the index URL ends in a slash.
+        res.writeHead(308, { location: `${prefix}/`, 'cache-control': 'no-store' });
+        res.end();
+        return;
+      }
+      const pathname = reqUrl.pathname.slice(prefix.length);
 
       if (loaded.mode === 'report') {
         if (pathname === '/' || pathname === '/index.html') {
@@ -137,7 +169,7 @@ export async function startReceiptViewerServer(
             durationMs: e.durationMs,
             surfacedCount: e.surfacedCount,
             error: e.error,
-            href: `/cases/${encodeURIComponent(e.caseId)}`,
+            href: `cases/${encodeURIComponent(e.caseId)}`,
           })),
         };
         sendResponse(res, 200, 'text/html; charset=utf-8', renderBenchmarkViewerHtml(index));
@@ -169,7 +201,7 @@ export async function startReceiptViewerServer(
           res,
           200,
           'text/html; charset=utf-8',
-          renderReportHtml(report, { title: `jittest-ts · ${caseId}`, backHref: '/' }),
+          renderReportHtml(report, { title: `jittest-ts · ${caseId}`, backHref: '../' }),
         );
         return;
       }
@@ -207,12 +239,13 @@ export async function startReceiptViewerServer(
     server.close();
     throw new Error('Failed to bind loopback HTTP server.');
   }
+  boundPort = addr.port;
 
   return {
     mode: loaded.mode,
     host: '127.0.0.1',
     port: addr.port,
-    url: `http://127.0.0.1:${addr.port}/`,
+    url: `http://127.0.0.1:${addr.port}${prefix}/`,
     close: () =>
       new Promise<void>((resolve, reject) => {
         server.close((err) => {

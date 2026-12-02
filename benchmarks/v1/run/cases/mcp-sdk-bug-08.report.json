@@ -1,0 +1,1344 @@
+{
+  "schemaVersion": "1.1",
+  "provenance": {
+    "toolVersion": "0.1.0",
+    "nodeVersion": "v26.13.1",
+    "platform": "win32-arm64",
+    "config": {
+      "benchmarkCaseId": "mcp-sdk-bug-08",
+      "maxCandidates": 4,
+      "confirmationRuns": 1,
+      "assessKilledCandidatesForAblation": true
+    },
+    "llm": {
+      "generator": {
+        "provider": "openrouter",
+        "model": "deepseek/deepseek-v4.1-flash-1017"
+      },
+      "judges": [
+        {
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017"
+        }
+      ],
+      "judgeIsGenerator": true
+    },
+    "replay": false
+  },
+  "repoRoot": "<capture-tmp>\\jittest-bench-repos\\mcp-sdk",
+  "baseSha": "5238fba4424f82ec1ae9f6f458dd655ab322062d",
+  "headSha": "7f4c12a6ae6b8f22411f7772c88036e1c8055423",
+  "diffContext": {
+    "schemaVersion": "1.0",
+    "repoRoot": "<capture-tmp>\\jittest-bench-repos\\mcp-sdk",
+    "baseSha": "5238fba4424f82ec1ae9f6f458dd655ab322062d",
+    "headSha": "7f4c12a6ae6b8f22411f7772c88036e1c8055423",
+    "extractedAt": "2026-12-01T22:38:32.798Z",
+    "changeMetadata": {
+      "commitMessages": [],
+      "prTitle": "refactor: simplify Protocol._onrequest in protocol.ts",
+      "prBody": "Routine internal readability cleanup with no intended behavioral change."
+    },
+    "owningPackages": [
+      {
+        "name": "@modelcontextprotocol/core-internal",
+        "rootDir": "<capture-tmp>\\jittest-bench-repos\\mcp-sdk\\packages\\core-internal",
+        "relativeRootDir": "packages/core-internal",
+        "packageManager": "pnpm",
+        "tsconfigPath": "packages/core-internal/tsconfig.json",
+        "vitestConfigPath": "packages/core-internal/vitest.config.js"
+      }
+    ],
+    "changedFiles": [
+      {
+        "path": ".changeset/era-gate-explicit-schema-handlers.md",
+        "status": "deleted",
+        "category": "other",
+        "hunks": [
+          {
+            "oldStart": 1,
+            "oldCount": 6,
+            "newStart": 0,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "---",
+              "'@modelcontextprotocol/client': patch",
+              "'@modelcontextprotocol/server': patch",
+              "---",
+              "",
+              "A server can now serve, and a client can now call, `tasks/get` and `tasks/cancel` of the Tasks extension (SEP-2663) on a 2026-07-28 connection, when the handler is registered and the request is sent with an explicit schema. Every other method that a protocol revision removed is still refused. If one server factory serves both eras and such a handler is meant for 2025-era clients only, register it only when `ctx.era === 'legacy'`."
+            ]
+          }
+        ]
+      },
+      {
+        "path": "docs/migration/support-2026-07-28.md",
+        "status": "modified",
+        "category": "other",
+        "hunks": [
+          {
+            "oldStart": 352,
+            "oldCount": 3,
+            "newStart": 352,
+            "newCount": 3,
+            "addedLines": [
+              "registry: an inbound `tasks/get` on a 2026-era connection gets `-32601` even if a",
+              "handler is registered, and sending an era-mismatched spec method (e.g. `server/discover`",
+              "toward a 2025-era peer, or any `tasks/*` method toward a 2026-era peer) throws"
+            ],
+            "removedLines": [
+              "registry: an inbound `ping` or `tasks/result` on a 2026-era connection gets `-32601`",
+              "even if a handler is registered, and sending an era-mismatched spec method (e.g.",
+              "`server/discover` toward a 2025-era peer, or `ping` toward a 2026-era peer) throws"
+            ]
+          },
+          {
+            "oldStart": 357,
+            "oldCount": 9,
+            "newStart": 356,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "The one exception is the Tasks extension (SEP-2663), which keeps two names the",
+              "2025-11-25 revision had in core: `tasks/get` and `tasks/cancel`. A handler registered",
+              "for them with an explicit schema (`setRequestHandler('tasks/get', { params, result },",
+              "handler)`) is served, and a request sent with an explicit result schema",
+              "(`request({ method: 'tasks/get', params }, resultSchema)`) is sent, on every era. With",
+              "no handler, or with a method-keyed handler, they still get `-32601`. If one factory",
+              "serves both eras and such a handler is meant for 2025-era clients only, register it only",
+              "when `ctx.era === 'legacy'`; otherwise it answers 2026-07-28 requests too.",
+              ""
+            ]
+          },
+          {
+            "oldStart": 712,
+            "oldCount": 7,
+            "newStart": 703,
+            "newCount": 3,
+            "addedLines": [
+              "task interop is genuinely required, use the explicit-schema custom-method form",
+              "(`request({ method: 'tasks/get', params }, GetTaskResultSchema)`). Inbound `tasks/*`",
+              "requests → `-32601`."
+            ],
+            "removedLines": [
+              "task interop is genuinely required, use the explicit-schema custom-method form on both",
+              "sides: `request({ method: 'tasks/get', params }, resultSchema)` to send and",
+              "`setRequestHandler('tasks/get', { params, result }, handler)` to serve, with the schemas",
+              "of the revision you are talking to (`GetTaskResultSchema` is the 2025-11-25 shape). On a",
+              "2026-era connection only `tasks/get` and `tasks/cancel`, the two names the Tasks",
+              "extension keeps, are served and sent this way; `tasks/result` and `tasks/list` stay",
+              "refused there. With no handler registered, inbound `tasks/*` requests get `-32601`."
+            ]
+          }
+        ]
+      },
+      {
+        "path": "packages/core-internal/src/shared/protocol.ts",
+        "status": "modified",
+        "category": "source",
+        "hunks": [
+          {
+            "oldStart": 53,
+            "oldCount": 8,
+            "newStart": 53,
+            "newCount": 1,
+            "addedLines": [
+              "import { classifiedWireEra, codecForVersion, isSpecNotificationMethod, isSpecRequestMethod, MODERN_WIRE_REVISION } from '../wire/codec';"
+            ],
+            "removedLines": [
+              "import {",
+              "    classifiedWireEra,",
+              "    codecForVersion,",
+              "    isExtensionReusedRequestMethod,",
+              "    isSpecNotificationMethod,",
+              "    isSpecRequestMethod,",
+              "    MODERN_WIRE_REVISION",
+              "} from '../wire/codec';"
+            ]
+          },
+          {
+            "oldStart": 569,
+            "oldCount": 2,
+            "newStart": 561,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "    /** Methods registered with an explicit schema; the era gate in `_onrequest` reads it for the Tasks extension names. */",
+              "    private _customSchemaRequestMethods = new Set<string>();"
+            ]
+          },
+          {
+            "oldStart": 1012,
+            "oldCount": 6,
+            "newStart": 1003,
+            "newCount": 1,
+            "addedLines": [
+              "        if (isSpecRequestMethod(request.method) && !codec.hasRequestMethod(request.method)) {"
+            ],
+            "removedLines": [
+              "        // Exception: the Tasks extension names (SEP-2663), when registered with an explicit schema.",
+              "        if (",
+              "            isSpecRequestMethod(request.method) &&",
+              "            !codec.hasRequestMethod(request.method) &&",
+              "            !(isExtensionReusedRequestMethod(request.method) && this._customSchemaRequestMethods.has(request.method))",
+              "        ) {"
+            ]
+          },
+          {
+            "oldStart": 1286,
+            "oldCount": 0,
+            "newStart": 1273,
+            "newCount": 1,
+            "addedLines": [
+              "        this._assertOutboundRequestInEra(codec, request.method);"
+            ],
+            "removedLines": []
+          },
+          {
+            "oldStart": 1288,
+            "oldCount": 2,
+            "newStart": 1274,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "            // Only the Tasks extension names skip the era gate here; every other spec method stays gated.",
+              "            if (!isExtensionReusedRequestMethod(request.method)) this._assertOutboundRequestInEra(codec, request.method);"
+            ]
+          },
+          {
+            "oldStart": 1292,
+            "oldCount": 1,
+            "newStart": 1276,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "        this._assertOutboundRequestInEra(codec, request.method);"
+            ]
+          },
+          {
+            "oldStart": 1770,
+            "oldCount": 7,
+            "newStart": 1753,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "        // The era gate reads how the handler was registered; a method-keyed re-registration ends the exemption.",
+              "        if (typeof schemasOrHandler === 'function') {",
+              "            this._customSchemaRequestMethods.delete(method);",
+              "        } else {",
+              "            this._customSchemaRequestMethods.add(method);",
+              "        }",
+              ""
+            ]
+          },
+          {
+            "oldStart": 1813,
+            "oldCount": 1,
+            "newStart": 1789,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "        this._customSchemaRequestMethods.delete(method);"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "packages/core-internal/src/wire/codec.ts",
+        "status": "modified",
+        "category": "source",
+        "hunks": [
+          {
+            "oldStart": 36,
+            "oldCount": 1,
+            "newStart": 36,
+            "newCount": 1,
+            "addedLines": [
+              " * a deleted spec method (e.g. `tasks/get`) serves it only on the era that"
+            ],
+            "removedLines": [
+              " * a deleted spec method (e.g. `tasks/result`) serves it only on the era that"
+            ]
+          },
+          {
+            "oldStart": 39,
+            "oldCount": 1,
+            "newStart": 38,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              " * Exception: `isExtensionReusedRequestMethod`, the Tasks extension names sent or served with an explicit schema."
+            ]
+          },
+          {
+            "oldStart": 339,
+            "oldCount": 5,
+            "newStart": 337,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "/** The names SEP-2663 re-defines for the Tasks extension on the era that removed them from core. */",
+              "export function isExtensionReusedRequestMethod(method: string): boolean {",
+              "    return method === 'tasks/get' || method === 'tasks/cancel';",
+              "}",
+              ""
+            ]
+          }
+        ]
+      },
+      {
+        "path": "packages/core-internal/test/wire/eraGates.test.ts",
+        "status": "modified",
+        "category": "test",
+        "hunks": [
+          {
+            "oldStart": 14,
+            "oldCount": 7,
+            "newStart": 14,
+            "newCount": 3,
+            "addedLines": [
+              " *  - inbound: `tasks/get` on a modern-era instance gets −32601 BY ABSENCE —",
+              " *    even with a handler registered (a custom handler cannot shadow a",
+              " *    deleted spec method across eras); era-deleted spec notifications are"
+            ],
+            "removedLines": [
+              " *  - inbound: a handler cannot shadow a deleted spec method across eras —",
+              " *    `ping` on a modern-era instance still answers −32601 BY ABSENCE, with",
+              " *    or without an explicit schema. The one exception (issue #2598): the",
+              " *    Tasks extension, SEP-2663, keeps `tasks/get` and `tasks/cancel` after",
+              " *    2026-07-28 moved tasks out of core, so an EXPLICIT-SCHEMA handler",
+              " *    (`setRequestHandler(method, schemas, handler)`) for those two names is",
+              " *    served on a modern-era instance. Era-deleted spec notifications are"
+            ]
+          },
+          {
+            "oldStart": 116,
+            "oldCount": 2,
+            "newStart": 112,
+            "newCount": 2,
+            "addedLines": [
+              "        // A custom (3-arg) handler deliberately shadowing the deleted",
+              "        // spec method: it may serve the 2025 era only."
+            ],
+            "removedLines": [
+              "        // An explicit-schema (3-arg) handler for a name the Tasks extension",
+              "        // keeps (#2598): it is served on every era."
+            ]
+          },
+          {
+            "oldStart": 124,
+            "oldCount": 1,
+            "newStart": 120,
+            "newCount": 1,
+            "addedLines": [
+              "    test('a modern-era instance answers tasks/get with −32601 BY ABSENCE even with a handler registered', async () => {"
+            ],
+            "removedLines": [
+              "    test('a modern-era instance still serves tasks/get through an explicit-schema handler (#2598)', async () => {"
+            ]
+          },
+          {
+            "oldStart": 129,
+            "oldCount": 83,
+            "newStart": 125,
+            "newCount": 1,
+            "addedLines": [
+              "        // handoff check accepts it; the era gate still answers by absence."
+            ],
+            "removedLines": [
+              "        // handoff check accepts it; the era gate no longer answers by",
+              "        // absence when an explicit-schema handler is registered.",
+              "        h.deliver(",
+              "            { jsonrpc: '2.0', id: 1, method: 'tasks/get', params: { taskId: 't-1', _meta: { ...ENVELOPE } } } as JSONRPCMessage,",
+              "            MODERN",
+              "        );",
+              "        await h.flush();",
+              "",
+              "        expect(handlerRan).toBe(true);",
+              "        expect(resultOf(h.sent[0])).toBeDefined();",
+              "    });",
+              "",
+              "    test('a modern-era instance still answers −32601 BY ABSENCE for a deleted spec method with no handler registered', async () => {",
+              "        const h = await harness({ era: '2026-07-28' });",
+              "",
+              "        h.deliver(",
+              "            { jsonrpc: '2.0', id: 1, method: 'tasks/get', params: { taskId: 't-1', _meta: { ...ENVELOPE } } } as JSONRPCMessage,",
+              "            MODERN",
+              "        );",
+              "        await h.flush();",
+              "",
+              "        expect(h.sent).toHaveLength(1);",
+              "        expect(errorOf(h.sent[0])).toMatchObject({ code: -32601, message: 'Method not found' });",
+              "    });",
+              "",
+              "    // The built-in `ping` handler (registered via the typed 2-arg overload",
+              "    // in the `Protocol` constructor) demonstrates the typed path stays fully",
+              "    // era-gated — see 'ping on a modern-era instance is −32601 by absence'",
+              "    // below.",
+              "",
+              "    test('a modern-era instance serves tasks/cancel through an explicit-schema handler too (#2598)', async () => {",
+              "        let handlerRan = false;",
+              "        const h = await harness({",
+              "            era: '2026-07-28',",
+              "            setup: receiver =>",
+              "                receiver.setRequestHandler('tasks/cancel', { params: z.looseObject({ taskId: z.string() }) }, () => {",
+              "                    handlerRan = true;",
+              "                    return {} as Result;",
+              "                })",
+              "        });",
+              "",
+              "        h.deliver(",
+              "            { jsonrpc: '2.0', id: 1, method: 'tasks/cancel', params: { taskId: 't-1', _meta: { ...ENVELOPE } } } as JSONRPCMessage,",
+              "            MODERN",
+              "        );",
+              "        await h.flush();",
+              "",
+              "        expect(handlerRan).toBe(true);",
+              "        expect(resultOf(h.sent[0])).toBeDefined();",
+              "    });",
+              "",
+              "    test.each(['ping', 'initialize', 'logging/setLevel', 'resources/subscribe', 'tasks/result', 'tasks/list'])(",
+              "        'the exemption is for the Tasks extension names only: an explicit-schema handler for %s stays −32601 on the modern era',",
+              "        async method => {",
+              "            let handlerRan = false;",
+              "            const h = await harness({",
+              "                era: '2026-07-28',",
+              "                setup: receiver =>",
+              "                    receiver.setRequestHandler(method, { params: z.looseObject({}) }, () => {",
+              "                        handlerRan = true;",
+              "                        return {} as Result;",
+              "                    })",
+              "            });",
+              "",
+              "            h.deliver({ jsonrpc: '2.0', id: 1, method, params: { _meta: { ...ENVELOPE } } } as JSONRPCMessage, MODERN);",
+              "            await h.flush();",
+              "",
+              "            expect(handlerRan).toBe(false);",
+              "            expect(errorOf(h.sent[0])).toMatchObject({ code: -32601, message: 'Method not found' });",
+              "        }",
+              "    );",
+              "",
+              "    test('a method-keyed handler for a deleted spec method stays −32601 on the modern era: only an explicit schema is exempt', async () => {",
+              "        let handlerRan = false;",
+              "        const h = await harness({",
+              "            era: '2026-07-28',",
+              "            setup: receiver =>",
+              "                (receiver.setRequestHandler as (method: string, handler: () => Result) => void)('tasks/get', () => {",
+              "                    handlerRan = true;",
+              "                    return {} as Result;",
+              "                })",
+              "        });",
+              ""
+            ]
+          },
+          {
+            "oldStart": 218,
+            "oldCount": 0,
+            "newStart": 133,
+            "newCount": 1,
+            "addedLines": [
+              "        expect(h.sent).toHaveLength(1);"
+            ],
+            "removedLines": []
+          },
+          {
+            "oldStart": 222,
+            "oldCount": 49,
+            "newStart": 136,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "    test.each([",
+              "        [",
+              "            're-registered method-keyed',",
+              "            (receiver: TestProtocol) =>",
+              "                (receiver.setRequestHandler as (method: string, handler: () => Result) => void)('tasks/get', () => ({}) as Result)",
+              "        ],",
+              "        ['removed', (receiver: TestProtocol) => receiver.removeRequestHandler('tasks/get')]",
+              "    ])('the exemption follows the registration: an explicit-schema handler that is %s answers −32601 again', async (_label, undo) => {",
+              "        let served = false;",
+              "        const h = await harness({",
+              "            era: '2026-07-28',",
+              "            setup: receiver => {",
+              "                registerTasksGetHandler(() => (served = true))(receiver);",
+              "                undo(receiver);",
+              "                // A catch-all must not pick the deleted spec method up either.",
+              "                receiver.fallbackRequestHandler = async () => {",
+              "                    served = true;",
+              "                    return {} as Result;",
+              "                };",
+              "            }",
+              "        });",
+              "",
+              "        h.deliver(",
+              "            { jsonrpc: '2.0', id: 1, method: 'tasks/get', params: { taskId: 't-1', _meta: { ...ENVELOPE } } } as JSONRPCMessage,",
+              "            MODERN",
+              "        );",
+              "        await h.flush();",
+              "",
+              "        expect(served).toBe(false);",
+              "        expect(errorOf(h.sent[0])).toMatchObject({ code: -32601, message: 'Method not found' });",
+              "    });",
+              "",
+              "    test('the exemption is for the Tasks extension names only: a legacy-era instance still answers a 2026-only name with -32601', async () => {",
+              "        let handlerRan = false;",
+              "        const h = await harness({",
+              "            setup: receiver =>",
+              "                receiver.setRequestHandler('subscriptions/listen', { params: z.looseObject({}) }, () => {",
+              "                    handlerRan = true;",
+              "                    return {} as Result;",
+              "                })",
+              "        });",
+              "",
+              "        h.deliver({ jsonrpc: '2.0', id: 1, method: 'subscriptions/listen', params: {} } as JSONRPCMessage);",
+              "        await h.flush();",
+              "",
+              "        expect(handlerRan).toBe(false);",
+              "        expect(errorOf(h.sent[0])).toMatchObject({ code: -32601 });",
+              "    });",
+              ""
+            ]
+          },
+          {
+            "oldStart": 671,
+            "oldCount": 49,
+            "newStart": 536,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "    test('an explicit schema does not open the other 2025-only spec methods: request() still fails locally on a 2026-era instance', async () => {",
+              "        const h = await harness({ era: '2026-07-28' });",
+              "",
+              "        for (const method of [",
+              "            'ping',",
+              "            'initialize',",
+              "            'logging/setLevel',",
+              "            'resources/subscribe',",
+              "            'tasks/result',",
+              "            'tasks/list',",
+              "            'roots/list'",
+              "        ]) {",
+              "            const attempt = () => h.receiver.request({ method }, z.looseObject({}));",
+              "            expect(attempt, method).toThrow(SdkError);",
+              "            try {",
+              "                attempt();",
+              "            } catch (error) {",
+              "                expect((error as SdkError).code, method).toBe(SdkErrorCode.MethodNotSupportedByProtocolVersion);",
+              "            }",
+              "        }",
+              "        expect(h.sent).toHaveLength(0);",
+              "    });",
+              "",
+              "    test('the public request() overload sends tasks/cancel with an explicit schema on a 2026-era instance too (#2598)', async () => {",
+              "        const h = await harness({ era: '2026-07-28' });",
+              "",
+              "        const pending = h.receiver.request({ method: 'tasks/cancel', params: { taskId: 't-1' } }, z.looseObject({}));",
+              "        await h.flush();",
+              "",
+              "        expect(h.sent).toHaveLength(1);",
+              "        expect(h.sent[0]).toMatchObject({ method: 'tasks/cancel', params: { taskId: 't-1' } });",
+              "        pending.catch(() => {});",
+              "    });",
+              "",
+              "    test('the public request() overload sends tasks/get with an explicit schema even on a 2026-era instance (#2598)', async () => {",
+              "        const h = await harness({ era: '2026-07-28' });",
+              "",
+              "        const pending = h.receiver.request({ method: 'tasks/get', params: { taskId: 't-1' } }, z.looseObject({}));",
+              "        await h.flush();",
+              "",
+              "        // Reached the transport (unlike the typed-dispatch case above, which",
+              "        // never gets past the local era gate) — no peer is listening in this",
+              "        // harness, so the request itself is left pending; asserting on",
+              "        // `h.sent` is enough to prove it was NOT rejected locally.",
+              "        expect(h.sent).toHaveLength(1);",
+              "        expect(h.sent[0]).toMatchObject({ method: 'tasks/get', params: { taskId: 't-1' } });",
+              "        pending.catch(() => {});",
+              "    });",
+              ""
+            ]
+          }
+        ]
+      }
+    ],
+    "changedSymbols": [
+      {
+        "name": "_onrequest",
+        "qualifiedName": "Protocol._onrequest",
+        "kind": "method",
+        "filePath": "packages/core-internal/src/shared/protocol.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "(rawRequest: JSONRPCRequest, extra?: MessageExtraInfo) => void",
+        "headSignature": "(rawRequest: JSONRPCRequest, extra?: MessageExtraInfo) => void",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 938,
+          "end": 1176
+        },
+        "headRange": {
+          "start": 929,
+          "end": 1162
+        },
+        "baseSourceExcerpt": "private _onrequest(rawRequest: JSONRPCRequest, extra?: MessageExtraInfo): void {\n        // Lift wire-only material before dispatch: handlers (including the\n        // fallback handler and the per-method schema parse) see exactly the\n        // 2025-era shape; the envelope and retry fields surface via ctx.\n        const { message: request, lifted } = liftWireOnlyMaterial(rawRequest, 'request');\n\n        // Era is instance state: the negotiated protocol version selects the\n        // codec for everything this connection receives (legacy until\n        // negotiated). Classification (Q2; produced at the transport/entry\n        // edge — this layer only CONSUMES MessageExtraInfo.classification) is\n        // never a per-message era switch — it is validated against the\n        // instance era below. Hand-wired legacy transports never classify, so\n        // their behavior is untouched.\n        const codec = this._negotiatedWireCodec();\n\n        // Drop consult (only when the transport did not classify; edge-\n        // classified traffic never reaches the hook): a role class may decline\n        // unclassified inbound traffic the negotiated era has no answer for.\n        if (extra?.classification === undefined && this._shouldDropInbound(rawRequest) === 'drop') {\n            this._onerror(new Error(`Dropped inbound request '${rawRequest.method}': not servable on this connection's protocol era`));\n            return;\n        }\n\n        // Capture the current transport at request time to ensure responses go to the correct client\n        const capturedTransport = this._transport;\n\n        const sendErrorResponse = (code: number, message: string, data?: unknown) => {\n            const errorResponse: JSONRPCErrorResponse = {\n                jsonrpc: '2.0',\n                id: request.id,\n                error: { code, message, ...(data !== undefined && { data }) }\n            };\n            capturedTransport?.send(errorResponse).catch(error => this._onerror(new Error(`Failed to send an error response: ${error}`)));\n        };\n\n        // Edge→instance handoff check: a classification that disagrees with\n        // the instance era means the entry routed another era's traffic onto\n        // this instance. That is a routing error: answer with the typed era\n        // error (−32022 Unsupported protocol version) and surface it out of\n        // band — never serve the request on a guessed era.\n        if (extra?.classification !== undefined) {\n            const classified = classifiedWireEra(extra.classification);\n            if (classified !== codec.era) {\n                this._onerror(\n                    new Error(\n                        `Era mismatch on inbound request '${request.method}': classified as ${classified} but this instance serves ${codec.era}`\n                    )\n                );\n                // `requested` echoes the protocol version the classification\n                // actually named when it carried one; the wire-era label is\n                // only the fallback for classifications without an exact\n                // revision.\n                const requested = extra.classification.revision ?? classified;\n                sendErrorResponse(ProtocolErrorCode.UnsupportedProtocolVersion, `Unsupported protocol version: ${requested}`, {\n                    // Per spec, `supported` is the full list of protocol\n                    // versions the receiver supports — not just the version\n                    // this connection is on — s\n// ...truncated",
+        "eligibleForCatchingTest": true
+      },
+      {
+        "name": "removeRequestHandler",
+        "qualifiedName": "Protocol.removeRequestHandler",
+        "kind": "method",
+        "filePath": "packages/core-internal/src/shared/protocol.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "(method: RequestMethod | string) => void",
+        "headSignature": "(method: RequestMethod | string) => void",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 1811,
+          "end": 1814
+        },
+        "headRange": {
+          "start": 1788,
+          "end": 1790
+        },
+        "baseSourceExcerpt": "removeRequestHandler(method: RequestMethod | string): void {\n        this._requestHandlers.delete(method);\n        this._customSchemaRequestMethods.delete(method);\n    }",
+        "eligibleForCatchingTest": true
+      },
+      {
+        "name": "request",
+        "qualifiedName": "Protocol.request",
+        "kind": "method",
+        "filePath": "packages/core-internal/src/shared/protocol.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "{ <M extends RequestMethod>(request: { method: M; params?: Record<string, unknown>; }, options?: RequestOptions): Promise<ResultTypeMap[M]>; <T extends StandardSchemaV1>(request: Request, resultSchema: T, options?: RequestOptions): Promise<StandardSchemaV1.InferOutput<T>>; }",
+        "headSignature": "{ <M extends RequestMethod>(request: { method: M; params?: Record<string, unknown>; }, options?: RequestOptions): Promise<ResultTypeMap[M]>; <T extends StandardSchemaV1>(request: Request, resultSchema: T, options?: RequestOptions): Promise<StandardSchemaV1.InferOutput<T>>; }",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 1285,
+          "end": 1298
+        },
+        "headRange": {
+          "start": 1271,
+          "end": 1282
+        },
+        "baseSourceExcerpt": "request(request: Request, schemaOrOptions?: StandardSchemaV1 | RequestOptions, maybeOptions?: RequestOptions): Promise<unknown> {\n        const codec = this._resolveOutboundCodec(request.method);\n        if (isStandardSchema(schemaOrOptions)) {\n            // Only the Tasks extension names skip the era gate here; every other spec method stays gated.\n            if (!isExtensionReusedRequestMethod(request.method)) this._assertOutboundRequestInEra(codec, request.method);\n            return this._requestWithSchemaViaCodec(codec, request, schemaOrOptions, maybeOptions);\n        }\n        this._assertOutboundRequestInEra(codec, request.method);\n        const validate = codecResultValidator(codec, request.method);\n        if (validate === undefined) {\n            throw new TypeError(`'${request.method}' is not a spec method; pass a result schema as the second argument to request().`);\n        }\n        return this._requestWithSchemaViaCodec(codec, request, validate, schemaOrOptions);\n    }",
+        "eligibleForCatchingTest": true
+      },
+      {
+        "name": "setRequestHandler",
+        "qualifiedName": "Protocol.setRequestHandler",
+        "kind": "method",
+        "filePath": "packages/core-internal/src/shared/protocol.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "{ <M extends RequestMethod>(method: M, handler: (request: RequestTypeMap[M], ctx: ContextT) => HandlerResultTypeMap[M] | Promise<HandlerResultTypeMap[M]>): void; <P extends StandardSchemaV1, R extends StandardSchemaV1 | undefined = undefined>(method: string, schemas: { params: P; result?: R; }, handler: (params: StandardSchemaV1.InferOutput<P>, ctx: ContextT) => InferHandlerResult<R> | Promise<InferHandlerResult<R>>): void; }",
+        "headSignature": "{ <M extends RequestMethod>(method: M, handler: (request: RequestTypeMap[M], ctx: ContextT) => HandlerResultTypeMap[M] | Promise<HandlerResultTypeMap[M]>): void; <P extends StandardSchemaV1, R extends StandardSchemaV1 | undefined = undefined>(method: string, schemas: { params: P; result?: R; }, handler: (params: StandardSchemaV1.InferOutput<P>, ctx: ContextT) => InferHandlerResult<R> | Promise<InferHandlerResult<R>>): void; }",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 1710,
+          "end": 1778
+        },
+        "headRange": {
+          "start": 1694,
+          "end": 1755
+        },
+        "baseSourceExcerpt": "setRequestHandler(\n        method: string,\n        schemasOrHandler: RequestHandlerSchemas | ((request: unknown, ctx: ContextT) => Result | Promise<Result>),\n        maybeHandler?: (params: unknown, ctx: ContextT) => Result | Promise<Result>\n    ): void {\n        this.assertRequestHandlerCapability(method);\n\n        let stored: (request: JSONRPCRequest, ctx: ContextT) => Promise<Result>;\n\n        if (typeof schemasOrHandler === 'function') {\n            if (!isSpecRequestMethod(method)) {\n                throw new TypeError(\n                    `'${method}' is not a spec request method; pass schemas as the second argument to setRequestHandler().`\n                );\n            }\n            // Dispatch-time schema resolution: the request is parsed with the\n            // schema of the era serving this connection (the instance era at\n            // dispatch time), never with a schema captured at registration\n            // time. On the 2026-07-28 era the demoted server→client methods\n            // (elicitation/sampling/roots) are not wire request methods —\n            // they reach a handler only as embedded input requests dispatched\n            // by the multi-round-trip driver, and parse with the era's\n            // in-band schema instead.\n            stored = (request, ctx) => {\n                const dispatchCodec = this._negotiatedWireCodec();\n                let outcome = dispatchCodec.validateRequest(method, request);\n                if (!outcome.ok && outcome.reason === 'not-in-era') {\n                    outcome = dispatchCodec.validateInputRequest(method, request);\n                }\n                if (!outcome.ok) {\n                    if (outcome.reason === 'not-in-era') {\n                        // Unreachable: the dispatch era gate rejects\n                        // era-mismatched spec methods with −32601 before any\n                        // handler runs.\n                        throw new ProtocolError(ProtocolErrorCode.InternalError, `No wire schema for ${method} in the resolved era`);\n                    }\n                    // Preserves the pre-function-only error surface: the Zod\n                    // parse threw out of the handler and the funnel mapped it\n                    // to −32603 Internal error (specCorpusDispatch pins this).\n                    throw new Error(outcome.message);\n                }\n                return Promise.resolve(schemasOrHandler(outcome.value, ctx));\n            };\n        } else if (maybeHandler) {\n            stored = async (request, ctx) => {\n                // Custom handlers receive `_meta` present-minus-reserved: the\n                // wire-only lift already removed the reserved envelope keys,\n                // and the remaining metadata (progressToken, extension keys)\n                // is handler material — consistent with the spec-method path.\n                // (Behavior migration: `_meta` used to be deleted here.)\n                const parsed = await validateStandardSchema(schemasOrHandler.params, { ...request.params });\n                if (!parsed.success) {\n                    throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Invalid params for ${method}: ${parsed.error}`);\n                }\n                return maybeHandler(parsed.data, ctx);\n            };\n        } else {\n            throw new TypeError('setRequestHandler: handler is required');\n        }\n\n        // The era gate reads how the handler was registered; a method-keyed re-registration ends the e\n// ...truncated",
+        "eligibleForCatchingTest": true
+      },
+      {
+        "name": "isExtensionReusedRequestMethod",
+        "qualifiedName": "isExtensionReusedRequestMethod",
+        "kind": "function",
+        "filePath": "packages/core-internal/src/wire/codec.ts",
+        "exported": true,
+        "status": "removed",
+        "baseSignature": "(method: string) => boolean",
+        "signatureChanged": true,
+        "baseRange": {
+          "start": 340,
+          "end": 342
+        },
+        "eligibleForCatchingTest": false
+      }
+    ],
+    "referencedTypes": [
+      {
+        "name": "JSONRPCRequest",
+        "filePath": "packages/core-internal/src/types/types.ts",
+        "declarationText": "export type JSONRPCRequest = Infer<typeof JSONRPCRequestSchema>;"
+      },
+      {
+        "name": "MessageExtraInfo",
+        "filePath": "packages/core-internal/src/types/types.ts",
+        "declarationText": "export interface MessageExtraInfo {\n    /**\n     * The original HTTP request.\n     */\n    request?: globalThis.Request;\n\n    /**\n     * Protocol-era classification of the message, when the transport\n     * classified it at the edge. Validated by the protocol layer against the\n     * instance's negotiated era at dispatch (the edge→instance handoff\n     * check); it does not select the era itself.\n     */\n    classification?: MessageClassification;\n\n    /**\n     * The authentication information.\n     */\n    authInfo?: AuthInfo;\n\n    /**\n     * Callback to close the SSE stream for this request, triggering client reconnection.\n     * Only available when using {@linkcode @modelcontextprotocol/node!streamableHttp.NodeStreamableHTTPServerTransport | NodeStreamableHTTPServerTransport} with eventStore configured.\n     */\n    closeSSEStream?: () => void;\n\n    /**\n     * Callback to close the standalone GET SSE stream, triggering client reconnection.\n     * Only available when using {@linkcode @modelcontextprotocol/node!streamableHttp.NodeStreamableHTTPServerTransport | NodeStreamableHTTPServerTransport} with eventStore configured.\n     */\n    closeStandaloneSSEStream?: () => void;\n}"
+      },
+      {
+        "name": "JSONRPCErrorResponse",
+        "filePath": "packages/core-internal/src/types/types.ts",
+        "declarationText": "export type JSONRPCErrorResponse = Infer<typeof JSONRPCErrorResponseSchema>;"
+      },
+      {
+        "name": "Notification",
+        "filePath": "packages/core-internal/src/types/types.ts",
+        "declarationText": "export type Notification = Infer<typeof NotificationSchema>;"
+      },
+      {
+        "name": "NotificationOptions",
+        "filePath": "packages/core-internal/src/shared/protocol.ts",
+        "declarationText": "export type NotificationOptions = {\n    /**\n     * May be used to indicate to the transport which incoming request to associate this outgoing notification with.\n     */\n    relatedRequestId?: RequestId;\n};"
+      },
+      {
+        "name": "StandardSchemaV1",
+        "filePath": "packages/core-internal/src/util/standardSchema.ts",
+        "declarationText": "export interface StandardSchemaV1<Input = unknown, Output = Input> {\n    readonly '~standard': StandardSchemaV1.Props<Input, Output>;\n}"
+      },
+      {
+        "name": "Request",
+        "filePath": "packages/core-internal/src/types/types.ts",
+        "declarationText": "export type Request = Infer<typeof RequestSchema>;"
+      },
+      {
+        "name": "RequestOptions",
+        "filePath": "packages/core-internal/src/shared/protocol.ts",
+        "declarationText": "export type RequestOptions = {\n    /**\n     * If set, requests progress notifications from the remote end (if supported). When progress notifications are received, this callback will be invoked.\n     */\n    onprogress?: ProgressCallback;\n\n    /**\n     * Can be used to cancel an in-flight request. This will cause an `AbortError` to be raised from {@linkcode Protocol.request | request()}.\n     */\n    signal?: AbortSignal;\n\n    /**\n     * A timeout (in milliseconds) for this request. If exceeded, an {@linkcode SdkError} with code {@linkcode SdkErrorCode.RequestTimeout} will be raised from {@linkcode Protocol.request | request()}.\n     *\n     * If not specified, {@linkcode DEFAULT_REQUEST_TIMEOUT_MSEC} will be used as the timeout.\n     */\n    timeout?: number;\n\n    /**\n     * If `true`, receiving a progress notification will reset the request timeout.\n     * This is useful for long-running operations that send periodic progress updates.\n     * Default: `false`\n     */\n    resetTimeoutOnProgress?: boolean;\n\n    /**\n     * Maximum total time (in milliseconds) to wait for a response.\n     * If exceeded, an {@linkcode SdkError} with code {@linkcode SdkErrorCode.RequestTimeout} will be rais\n// ...truncated"
+      },
+      {
+        "name": "BaseContext",
+        "filePath": "packages/core-internal/src/shared/protocol.ts",
+        "declarationText": "export type BaseContext = {\n    /**\n     * The session ID from the transport, if available.\n     */\n    sessionId?: string;\n\n    /**\n     * Information about the MCP request being handled.\n     */\n    mcpReq: {\n        /**\n         * The JSON-RPC ID of the request being handled.\n         */\n        id: RequestId;\n\n        /**\n         * The method name of the request (e.g., 'tools/call', 'ping').\n         */\n        method: string;\n\n        /**\n         * Metadata from the original request, with the reserved\n         * `io.modelcontextprotocol/*` envelope keys already lifted out\n         * (readable via `ctx.mcpReq.envelope`).\n         */\n        _meta?: RequestMeta;\n\n        /**\n         * The per-request `_meta` envelope (protocol revision 2026-07-28):\n         * the reserved `io.modelcontextprotocol/*` keys carried by the\n         * request, lifted out of the `_meta` the handler sees. Surfaced as\n         * received — `Partial` because only the keys the request actually\n         * carried are present (envelope requiredness is enforced per request\n         * at dispatch time, not by the lift); only present at all when the\n         * request carried envelope keys.\n         */\n    \n// ...truncated"
+      },
+      {
+        "name": "Result",
+        "filePath": "packages/core-internal/src/types/types.ts",
+        "declarationText": "export type Result = StripWireOnly<Infer<typeof ResultSchema>>;"
+      },
+      {
+        "name": "JSONRPCResponse",
+        "filePath": "packages/core-internal/src/types/types.ts",
+        "declarationText": "export type JSONRPCResponse = JSONRPCResultResponse | JSONRPCErrorResponse;"
+      },
+      {
+        "name": "RequestMethod",
+        "filePath": "packages/core-internal/src/types/types.ts",
+        "declarationText": "export type RequestMethod = Exclude<ClientRequest['method'] | ServerRequest['method'], TaskRequestMethod>;"
+      },
+      {
+        "name": "RequestHandlerSchemas",
+        "filePath": "packages/core-internal/src/shared/protocol.ts",
+        "declarationText": "export interface RequestHandlerSchemas<\n    P extends StandardSchemaV1 = StandardSchemaV1,\n    R extends StandardSchemaV1 | undefined = StandardSchemaV1 | undefined\n> {\n    params: P;\n    result?: R;\n}"
+      }
+    ],
+    "relatedTestFiles": [
+      {
+        "filePath": "packages/core-internal/test/shared/protocol.test.ts",
+        "importsTargetModule": true,
+        "excerpt": "import type { MockInstance } from 'vitest';\nimport { vi } from 'vitest';\nimport * as z from 'zod/v4';\nimport type { ZodType } from 'zod/v4';\n\nimport type { BaseContext } from '../../src/shared/protocol';\nimport { mergeCapabilities, Protocol, setNegotiatedProtocolVersion } from '../../src/shared/protocol';\nimport type { Transport, TransportSendOptions } from '../../src/shared/transport';\nimport type {\n    ClientCapabilities,\n    JSONRPCErrorResponse,\n    JSONRPCMessage,\n    JSONRPCNotification,\n    JSONRPCRequest,\n    JSONRPCResponse,\n    JSONRPCResultResponse,\n    Notification,\n    Request,\n    RequestId,\n    Result,\n    ServerCapabilities\n} from '../../src/types/index';\nimport { ProtocolError, ProtocolErrorCode } from '../../src/types/index';\nimport { SdkError, SdkErrorCode } from '../../src/errors/sdkErrors';\nimport { InMemoryTransport } from '../../src/util/inMemory';\nimport { rev2025Codec } from '../../src/wire/rev2025-11-25/codec';\n\n// Test Protocol subclass for testing\nclass TestProtocolImpl extends Protocol<BaseContext> {\n    protected assertCapabilityForMethod(): void {}\n    protected assertNotificationCapability(): void {}\n    protected assertRequestHandlerCapability(): void {}\n    protected buildContext(ctx: BaseContext): BaseContext {\n        return ctx;\n    }\n}\n\nfunction createTestProtocol(): TestProtocolImpl {\n    return new TestProtocolImpl();\n}\n\n// Type helper for accessing private/protected Protocol properties in tests\ninterface TestProtocolInternals {\n    _responseHandlers: Map<RequestId, (response: JSONRPCResultResponse | Error) => void>;\n}\n\n// Mock Transport class\nclass MockTransport implements Transport {\n    onclose?: () => void;\n    onerror?: (error: Error) => void;\n    onmessage?: (message: unknown) => void;\n\n    async start(): Promise<void> {}\n    async close(): Promise<void> {\n        this.onclose?.();\n    }\n    async send(_message: JSONRPCMessage, _options?: TransportSendOptions): Promise<void> {}\n}\n\n/**\n * Helper to call the protected _requestWithSchema method from tests that\n * use custom method names not present in RequestMethod.\n */\n// eslint-disable-next-line @typescript-eslint/no-explicit-any\nfunction testRequest(proto: Protocol<BaseContext>, request: Request, resultSchema: ZodType, options?: any) {\n    return (\n        proto as unknown as { _requestWithSchema: (request: Request, resultSchema: ZodType, options?: unknown) => Promise<unknown> }\n    )._requestWithSchema(request, resultSchema, options);\n}\n\ndescribe('protocol tests', () => {\n    let protocol: Protocol<BaseContext>;\n    let transport: MockTransport;\n    let sendSpy: MockInstance;\n\n    beforeEach(() => {\n        transport = new MockTransport();\n        sendSpy = vi.spyOn(transport, 'send');\n        protocol = createTestProtocol();\n    });"
+      },
+      {
+        "filePath": "packages/core-internal/test/wire/codec.test.ts",
+        "importsTargetModule": true,
+        "excerpt": "/**\n * `codecForVersion` era resolution: the era predicate, not an exact-match\n * literal. A pinned modern revision other than '2026-07-28' (e.g. a\n * `protocolVersionPin: '2026-09-01'`, or the first entry of a custom modern\n * supported-versions list) must resolve to the 2026-era codec — the probe\n * builder calls `codecForVersion(pin).outboundEnvelope(…)`, and an exact-match\n * resolver would silently return the 2025 codec (whose `outboundEnvelope` is\n * `undefined`), producing a probe with no `_meta` envelope and a silent\n * downgrade to the legacy connect path.\n */\nimport { describe, expect, test } from 'vitest';\n\nimport { codecForVersion, MODERN_WIRE_REVISION } from '../../src/wire/codec';\n\nconst MATERIAL = {\n    protocolVersion: '2026-09-01',\n    clientInfo: { name: 'probe-client', version: '0.0.0' },\n    clientCapabilities: {}\n};\n\ndescribe('codecForVersion era resolution', () => {\n    test('every modern revision (>= 2026-07-28) resolves to the 2026-era codec', () => {\n        expect(codecForVersion(MODERN_WIRE_REVISION).era).toBe('2026-07-28');\n        expect(codecForVersion('2026-09-01').era).toBe('2026-07-28');\n        expect(codecForVersion('2027-01-01').era).toBe('2026-07-28');\n    });\n\n    test('a pinned modern revision other than the literal still produces the 3-key envelope (probe regression)', () => {\n        const envelope = codecForVersion('2026-09-01').outboundEnvelope(MATERIAL);\n        expect(envelope).toBeDefined();\n        expect(Object.keys(envelope ?? {}).sort()).toEqual([\n            'io.modelcontextprotocol/clientCapabilities',\n            'io.modelcontextprotocol/clientInfo',\n            'io.modelcontextprotocol/protocolVersion'\n        ]);\n    });\n\n    test('every legacy revision and undefined resolve to the 2025-era codec', () => {\n        for (const v of ['2024-10-07', '2024-11-05', '2025-03-26', '2025-06-18', '2025-11-25', undefined]) {\n            expect(codecForVersion(v).era).toBe('2025-11-25');\n            expect(codecForVersion(v).outboundEnvelope(MATERIAL)).toBeUndefined();\n        }\n    });\n});\n"
+      },
+      {
+        "filePath": "test/e2e/scenarios/protocol.test.ts",
+        "importsTargetModule": false,
+        "excerpt": "/**\n * Protocol-layer tests: cancellation, errors, progress, timeouts, custom methods.\n *\n * Tests covering the request/response lifecycle independent of specific MCP\n * features like tools or resources. Most test both McpServer and raw Server\n * via the requirement's tier map.\n */\n\nimport { Client } from '@modelcontextprotocol/client';\nimport type {\n    CallToolRequest,\n    JSONRPCMessage,\n    JSONRPCNotification,\n    JSONRPCRequest,\n    JSONRPCResponse,\n    MessageExtraInfo,\n    Notification,\n    Progress,\n    RequestId,\n    Result,\n    Transport,\n    TransportSendOptions\n} from '@modelcontextprotocol/server';\nimport {\n    InMemoryTransport,\n    isJSONRPCResultResponse,\n    McpServer,\n    ProtocolError,\n    ProtocolErrorCode,\n    SdkError,\n    SdkErrorCode,\n    Server,\n    specTypeSchemas\n} from '@modelcontextprotocol/server';\nimport { expect, vi } from 'vitest';\nimport { z } from 'zod/v4';\n\nimport { modernEnvelopeMeta, modernStandardHeaders, tapWire, wire } from '../helpers/index';\nimport { verifies } from '../helpers/verifies';\nimport type { TestArgs } from '../types';\n\nconst newClient = () => new Client({ name: 'c', version: '0' });\n\n/** Raw {@link Server} factory whose tools/list never resolves — for timeout / connection-closed tests. */\nfunction neverRespondingServer(): Server {\n    const s = new Server({ name: 's', version: '0' }, { capabilities: { tools: {} } });\n    s.setRequestHandler(\n        'tools/list',\n        () =>\n            new Promise(() => {\n                /* never resolves */\n            })\n    );\n    return s;\n}\n\nconst isRequest = (m: JSONRPCMessage): m is JSONRPCRequest => 'method' in m && 'id' in m;\nconst isNotification = (m: JSONRPCMessage): m is JSONRPCNotification => 'method' in m && !('id' in m);\nconst isResponse = (m: JSONRPCMessage): m is JSONRPCResponse => 'id' in m && !('method' in m);\n\n/**\n * Tap `client.transport.send` so every outbound JSON-RPC message is recorded.\n * Call after `wire()` so the transport is set.\n */\nfunction tapOutbound(client: Client): JSONRPCMessage[] {\n    const out: JSONRPCMessage[] = [];\n    const tx = client.transport;\n    if (!tx) throw new Error('tapOutbound: client not connected');\n    const orig = tx.send.bind(tx);\n    tx.send = async (m, opts) => {\n        out.push(m);\n        return orig(m, opts);\n    };\n    return out;\n}\n\nverifies('protocol:cancel:abort-signal', async ({ transport }: TestArgs) => {\n    const stalled: Array<() => void> = [];\n    const makeServer = () => {\n        const s = new McpServer({ name: 's', version: '0' });"
+      }
+    ],
+    "lockfileChanged": false
+  },
+  "candidates": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "strategy": "dodgy-diff",
+      "generatedByStrategies": [
+        "dodgy-diff"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "Tasks extension methods registered with explicit schema are servable on modern era",
+      "targetSymbol": "Protocol.setRequestHandler",
+      "hypothesis": "BASE exempts 'tasks/get'/'tasks/cancel' registered with explicit schemas from the era gate (via _customSchemaRequestMethods + isExtensionReusedRequestMethod). HEAD removes that exemption, so a modern-era connection receiving 'tasks/get' now gets a -32601 era-gate error instead of being dispatched to the handler.",
+      "code": "import { describe, expect, test } from 'vitest';\nimport * as z from 'zod/v4';\n\nimport { Protocol, setNegotiatedProtocolVersion } from '../src/shared/protocol.js';\nimport type { BaseContext } from '../src/shared/protocol.js';\nimport type { Transport } from '../src/shared/transport.js';\nimport type { JSONRPCMessage, JSONRPCRequest } from '../src/types/index.js';\nimport { MODERN_WIRE_REVISION } from '../src/wire/codec.js';\n\nclass TestProtocol extends Protocol<BaseContext> {\n    protected assertCapabilityForMethod(): void {}\n    protected assertNotificationCapability(): void {}\n    protected assertRequestHandlerCapability(): void {}\n    protected buildContext(ctx: BaseContext): BaseContext {\n        return ctx;\n    }\n}\n\nfunction makeTransport(sent: JSONRPCMessage[]): Transport {\n    return {\n        async start() {},\n        async close() {},\n        async send(message: JSONRPCMessage) {\n            sent.push(message);\n        }\n    };\n}\n\ndescribe('tasks extension era gate', () => {\n    test('tasks/get registered with explicit schema is dispatched on modern era', async () => {\n        const sent: JSONRPCMessage[] = [];\n        const protocol = new TestProtocol();\n        await protocol.connect(makeTransport(sent));\n        setNegotiatedProtocolVersion(protocol, MODERN_WIRE_REVISION);\n\n        let handled = false;\n        protocol.setRequestHandler(\n            'tasks/get',\n            { params: z.object({ taskId: z.string() }), result: z.object({ ok: z.boolean() }) },\n            () => {\n                handled = true;\n                return { ok: true };\n            }\n        );\n\n        const request: JSONRPCRequest = {\n            jsonrpc: '2.0',\n            id: 1,\n            method: 'tasks/get',\n            params: { taskId: 't-1' }\n        };\n        await protocol._onrequest(request);\n\n        expect(handled).toBe(true);\n        const response = sent.find(m => 'id' in m && m.id === 1) as { error?: { code: number } } | undefined;\n        expect(response).toBeDefined();\n        expect(response?.error).toBeUndefined();\n    });\n});",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T22:38:38.378Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "strategy": "dodgy-diff",
+      "generatedByStrategies": [
+        "dodgy-diff"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "Outbound tasks/get request with result schema is allowed on modern era",
+      "targetSymbol": "Protocol.request",
+      "hypothesis": "BASE skips the outbound era gate for 'tasks/get'/'tasks/cancel' (isExtensionReusedRequestMethod) when a result schema is supplied. HEAD always calls _assertOutboundRequestInEra, so request('tasks/get', schema) now throws the era error instead of sending the request.",
+      "code": "import { describe, expect, test } from 'vitest';\nimport * as z from 'zod/v4';\n\nimport { Protocol, setNegotiatedProtocolVersion } from '../src/shared/protocol.js';\nimport type { BaseContext } from '../src/shared/protocol.js';\nimport type { Transport } from '../src/shared/transport.js';\nimport type { JSONRPCMessage } from '../src/types/index.js';\nimport { MODERN_WIRE_REVISION } from '../src/wire/codec.js';\n\nclass TestProtocol extends Protocol<BaseContext> {\n    protected assertCapabilityForMethod(): void {}\n    protected assertNotificationCapability(): void {}\n    protected assertRequestHandlerCapability(): void {}\n    protected buildContext(ctx: BaseContext): BaseContext {\n        return ctx;\n    }\n}\n\nfunction makeTransport(sent: JSONRPCMessage[]): Transport {\n    return {\n        async start() {},\n        async close() {},\n        async send(message: JSONRPCMessage) {\n            sent.push(message);\n        }\n    };\n}\n\ndescribe('tasks extension outbound era gate', () => {\n    test('request(tasks/get, schema) is sent on modern era', async () => {\n        const sent: JSONRPCMessage[] = [];\n        const protocol = new TestProtocol();\n        await protocol.connect(makeTransport(sent));\n        setNegotiatedProtocolVersion(protocol, MODERN_WIRE_REVISION);\n\n        const pending = protocol.request(\n            { method: 'tasks/get', params: { taskId: 't-1' } } as never,\n            z.object({ ok: z.boolean() })\n        );\n        // Let the send happen; do not await the response.\n        await Promise.resolve();\n\n        const outbound = sent.find(m => 'method' in m && m.method === 'tasks/get');\n        expect(outbound).toBeDefined();\n        // Avoid unhandled rejection if the request is still pending.\n        pending.catch(() => {});\n    });\n});",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T22:38:38.378Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "strategy": "intent-aware",
+      "generatedByStrategies": [
+        "intent-aware"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "Tasks extension methods registered with explicit schema are servable on modern era (era gate exemption)",
+      "targetSymbol": "Protocol._onrequest",
+      "hypothesis": "BASE exempts Tasks extension names ('tasks/get', 'tasks/cancel') registered with an explicit schema from the era gate in _onrequest via isExtensionReusedRequestMethod + _customSchemaRequestMethods. HEAD removes both the helper and the set, so a spec method not in the negotiated codec is rejected with -32601 even when a custom-schema handler was registered. A request for 'tasks/get' with a registered schema handler should be dispatched on BASE but produce an error response on HEAD.",
+      "code": "import { describe, expect, test } from 'vitest';\nimport * as z from 'zod/v4';\n\nimport type { BaseContext } from '../src/shared/protocol.js';\nimport { Protocol } from '../src/shared/protocol.js';\nimport type { Transport, TransportSendOptions } from '../src/shared/transport.js';\nimport type { JSONRPCMessage, JSONRPCRequest } from '../src/types/index.js';\n\nclass TestProtocolImpl extends Protocol<BaseContext> {\n    protected assertCapabilityForMethod(): void {}\n    protected assertNotificationCapability(): void {}\n    protected assertRequestHandlerCapability(): void {}\n    protected buildContext(ctx: BaseContext): BaseContext {\n        return ctx;\n    }\n}\n\nclass CaptureTransport implements Transport {\n    onclose?: () => void;\n    onerror?: (error: Error) => void;\n    onmessage?: (message: JSONRPCMessage) => void;\n    sent: JSONRPCMessage[] = [];\n    async start(): Promise<void> {}\n    async close(): Promise<void> {}\n    async send(message: JSONRPCMessage, _options?: TransportSendOptions): Promise<void> {\n        this.sent.push(message);\n    }\n}\n\ndescribe('Tasks extension era-gate exemption', () => {\n    test('a custom-schema handler for tasks/get is dispatched instead of rejected', async () => {\n        const protocol = new TestProtocolImpl();\n        const transport = new CaptureTransport();\n        await protocol.connect(transport);\n\n        let handled = false;\n        protocol.setRequestHandler(\n            'tasks/get',\n            { params: z.object({ taskId: z.string() }) },\n            () => {\n                handled = true;\n                return { ok: true };\n            }\n        );\n\n        const request: JSONRPCRequest = {\n            jsonrpc: '2.0',\n            id: 1,\n            method: 'tasks/get',\n            params: { taskId: 'abc' }\n        };\n\n        transport.onmessage?.(request);\n        // allow async dispatch to settle\n        await new Promise(resolve => setTimeout(resolve, 0));\n\n        expect(handled).toBe(true);\n        const errorResponse = transport.sent.find(m => 'error' in m) as { error?: { code?: number } } | undefined;\n        expect(errorResponse).toBeUndefined();\n    });\n});",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T22:38:38.428Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "strategy": "intent-aware",
+      "generatedByStrategies": [
+        "intent-aware"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "Outbound request for Tasks extension method with explicit schema is not era-gated",
+      "targetSymbol": "Protocol.request",
+      "hypothesis": "BASE's request() skips _assertOutboundRequestInEra for Tasks extension names ('tasks/get', 'tasks/cancel') when a result schema is supplied, allowing them to be sent on the modern era. HEAD unconditionally calls _assertOutboundRequestInEra, so request('tasks/get', schema) throws an era error instead of sending. The test asserts the request is sent (transport receives it) rather than throwing.",
+      "code": "import { describe, expect, test } from 'vitest';\nimport * as z from 'zod/v4';\n\nimport type { BaseContext } from '../src/shared/protocol.js';\nimport { Protocol } from '../src/shared/protocol.js';\nimport type { Transport, TransportSendOptions } from '../src/shared/transport.js';\nimport type { JSONRPCMessage } from '../src/types/index.js';\n\nclass TestProtocolImpl extends Protocol<BaseContext> {\n    protected assertCapabilityForMethod(): void {}\n    protected assertNotificationCapability(): void {}\n    protected assertRequestHandlerCapability(): void {}\n    protected buildContext(ctx: BaseContext): BaseContext {\n        return ctx;\n    }\n}\n\nclass CaptureTransport implements Transport {\n    onclose?: () => void;\n    onerror?: (error: Error) => void;\n    onmessage?: (message: JSONRPCMessage) => void;\n    sent: JSONRPCMessage[] = [];\n    async start(): Promise<void> {}\n    async close(): Promise<void> {}\n    async send(message: JSONRPCMessage, _options?: TransportSendOptions): Promise<void> {\n        this.sent.push(message);\n    }\n}\n\ndescribe('Tasks extension outbound era-gate exemption', () => {\n    test('request(tasks/get, schema) is sent rather than era-rejected', async () => {\n        const protocol = new TestProtocolImpl();\n        const transport = new CaptureTransport();\n        await protocol.connect(transport);\n\n        const resultSchema = z.object({ ok: z.boolean() });\n\n        let threw: unknown = undefined;\n        const pending = protocol\n            .request({ method: 'tasks/get', params: { taskId: 'abc' } } as never, resultSchema as never)\n            .catch((e: unknown) => {\n                threw = e;\n                return undefined;\n            });\n\n        await new Promise(resolve => setTimeout(resolve, 0));\n\n        const sentRequest = transport.sent.find(m => 'method' in m && (m as { method?: string }).method === 'tasks/get');\n        expect(sentRequest).toBeDefined();\n        expect(threw).toBeUndefined();\n\n        // resolve pending to avoid dangling promise\n        transport.onmessage?.({ jsonrpc: '2.0', id: (sentRequest as { id: number }).id, result: { ok: true } });\n        await pending;\n    });\n});",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T22:38:38.428Z"
+    }
+  ],
+  "receipts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "candidateFilePath": "packages/core-internal/__ephemeral_catch__/dodgy-diff-01.test.ts",
+      "baseSha": "5238fba4424f82ec1ae9f6f458dd655ab322062d",
+      "headSha": "7f4c12a6ae6b8f22411f7772c88036e1c8055423",
+      "backend": "local-worktree",
+      "verdict": "INVALID_CANDIDATE",
+      "verdictReason": "Candidate did not pass on base (base: ASSERTION_FAILURE); head execution short-circuited.",
+      "determinism": {
+        "runsPerRevision": 1,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "5238fba4424f82ec1ae9f6f458dd655ab322062d",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1522,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected false to be true // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "false",
+              "expected": "true",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/core-internal/__ephemeral_catch__/dodgy-diff-01-r1.test.ts",
+                "line": 54,
+                "column": 25,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected false to be true // Object.is equality\n    at <worktree>/packages/core-internal/__ephemeral_catch__/dodgy-diff-01-r1.test.ts:54:25\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:1893:20"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-01-r1.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [],
+      "environment": {
+        "installStrategy": "unfrozen-install",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T22:39:22.264Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "candidateFilePath": "packages/core-internal/__ephemeral_catch__/dodgy-diff-02.test.ts",
+      "baseSha": "5238fba4424f82ec1ae9f6f458dd655ab322062d",
+      "headSha": "7f4c12a6ae6b8f22411f7772c88036e1c8055423",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with SUT_RUNTIME_CRASH (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "5238fba4424f82ec1ae9f6f458dd655ab322062d",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1401,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "5238fba4424f82ec1ae9f6f458dd655ab322062d",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1487,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "7f4c12a6ae6b8f22411f7772c88036e1c8055423",
+          "runIndex": 1,
+          "outcome": "SUT_RUNTIME_CRASH",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 2207,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "SdkError",
+              "message": "Method 'tasks/get' is not supported by the negotiated protocol version (wire era 2026-07-28)",
+              "classification": "SUT_RUNTIME_CRASH",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/core-internal/src/shared/protocol.ts",
+                "line": 1329,
+                "column": 19,
+                "functionName": "TestProtocol._assertOutboundRequestInEra",
+                "isInsideCandidateTest": false,
+                "isNodeModules": false
+              },
+              "rawStack": "SdkError: Method 'tasks/get' is not supported by the negotiated protocol version (wire era 2026-07-28)\n    at TestProtocol._assertOutboundRequestInEra (<worktree>/packages/core-internal/src/shared/protocol.ts:1329:19)\n    at TestProtocol.request (<worktree>/packages/core-internal/src/shared/protocol.ts:1273:14)\n    at <worktree>/packages/core-internal/__ephemeral_catch__/dodgy-diff-02-r1.test.ts:36:34\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:1893:20"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "7f4c12a6ae6b8f22411f7772c88036e1c8055423",
+          "runIndex": 2,
+          "outcome": "SUT_RUNTIME_CRASH",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1372,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "SdkError",
+              "message": "Method 'tasks/get' is not supported by the negotiated protocol version (wire era 2026-07-28)",
+              "classification": "SUT_RUNTIME_CRASH",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/core-internal/src/shared/protocol.ts",
+                "line": 1329,
+                "column": 19,
+                "functionName": "TestProtocol._assertOutboundRequestInEra",
+                "isInsideCandidateTest": false,
+                "isNodeModules": false
+              },
+              "rawStack": "SdkError: Method 'tasks/get' is not supported by the negotiated protocol version (wire era 2026-07-28)\n    at TestProtocol._assertOutboundRequestInEra (<worktree>/packages/core-internal/src/shared/protocol.ts:1329:19)\n    at TestProtocol.request (<worktree>/packages/core-internal/src/shared/protocol.ts:1273:14)\n    at <worktree>/packages/core-internal/__ephemeral_catch__/dodgy-diff-02-r2.test.ts:36:34\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:1893:20"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "unfrozen-install",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T22:39:39.524Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "candidateFilePath": "packages/core-internal/__ephemeral_catch__/intent-aware-01.test.ts",
+      "baseSha": "5238fba4424f82ec1ae9f6f458dd655ab322062d",
+      "headSha": "7f4c12a6ae6b8f22411f7772c88036e1c8055423",
+      "backend": "local-worktree",
+      "verdict": "NO_CATCH",
+      "verdictReason": "Candidate passed on both base and head (1/1).",
+      "determinism": {
+        "runsPerRevision": 1,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "5238fba4424f82ec1ae9f6f458dd655ab322062d",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1370,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-01-r1.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "7f4c12a6ae6b8f22411f7772c88036e1c8055423",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1331,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-01-r1.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "unfrozen-install",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T22:39:42.236Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "candidateFilePath": "packages/core-internal/__ephemeral_catch__/intent-aware-02.test.ts",
+      "baseSha": "5238fba4424f82ec1ae9f6f458dd655ab322062d",
+      "headSha": "7f4c12a6ae6b8f22411f7772c88036e1c8055423",
+      "backend": "local-worktree",
+      "verdict": "NO_CATCH",
+      "verdictReason": "Candidate passed on both base and head (1/1).",
+      "determinism": {
+        "runsPerRevision": 1,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "5238fba4424f82ec1ae9f6f458dd655ab322062d",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1378,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-02-r1.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "7f4c12a6ae6b8f22411f7772c88036e1c8055423",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1461,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-02-r1.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "unfrozen-install",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T22:39:45.086Z"
+    }
+  ],
+  "rubFakeVerdicts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "action": "KILL",
+      "priorScore": 0,
+      "scoreDelta": 0,
+      "summary": "Killed: candidate receipt verdict is \"INVALID_CANDIDATE\" (expected \"VERIFIED_WEAK_CATCH\").",
+      "findings": [
+        {
+          "ruleId": "RF_KILL_NON_WEAK_CATCH",
+          "severity": "KILL",
+          "weight": 0,
+          "message": "Receipt verdict \"INVALID_CANDIDATE\" is not VERIFIED_WEAK_CATCH.",
+          "evidence": "Candidate did not pass on base (base: ASSERTION_FAILURE); head execution short-circuited."
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 3,
+        "strongAssertionCount": 1,
+        "weakAssertionCount": 2,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "Protocol._onrequest",
+          "Protocol.request",
+          "Protocol.setRequestHandler"
+        ],
+        "matchedChangedFiles": [
+          "packages/core-internal/src/shared/protocol.ts",
+          "packages/core-internal/src/wire/codec.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "action": "BOOST",
+      "priorScore": 0.75,
+      "scoreDelta": 0.25,
+      "summary": "BOOST (prior=0.75, delta=+0.25): RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT, RF_BOOST_SUT_CRASH_IN_CHANGED_FILE.",
+      "findings": [
+        {
+          "ruleId": "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+          "severity": "BOOST",
+          "weight": 0.1,
+          "message": "Candidate directly imports unchanged eligible symbol(s): Protocol.request.",
+          "evidence": "Protocol.request"
+        },
+        {
+          "ruleId": "RF_BOOST_SUT_CRASH_IN_CHANGED_FILE",
+          "severity": "BOOST",
+          "weight": 0.15,
+          "message": "Uncaught SUT runtime crash on head originates inside a changed source file under type-safe inputs.",
+          "evidence": "<worktree>/packages/core-internal/src/shared/protocol.ts:1329"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 1,
+        "strongAssertionCount": 0,
+        "weakAssertionCount": 1,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "Protocol.request"
+        ],
+        "matchedChangedFiles": [
+          "packages/core-internal/src/shared/protocol.ts",
+          "packages/core-internal/src/wire/codec.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "action": "KILL",
+      "priorScore": 0,
+      "scoreDelta": 0,
+      "summary": "Killed: candidate receipt verdict is \"NO_CATCH\" (expected \"VERIFIED_WEAK_CATCH\").",
+      "findings": [
+        {
+          "ruleId": "RF_KILL_NON_WEAK_CATCH",
+          "severity": "KILL",
+          "weight": 0,
+          "message": "Receipt verdict \"NO_CATCH\" is not VERIFIED_WEAK_CATCH.",
+          "evidence": "Candidate passed on both base and head (1/1)."
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 2,
+        "strongAssertionCount": 1,
+        "weakAssertionCount": 1,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "Protocol.request",
+          "Protocol.setRequestHandler"
+        ],
+        "matchedChangedFiles": [
+          "packages/core-internal/src/shared/protocol.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "action": "KILL",
+      "priorScore": 0,
+      "scoreDelta": 0,
+      "summary": "Killed: candidate receipt verdict is \"NO_CATCH\" (expected \"VERIFIED_WEAK_CATCH\").",
+      "findings": [
+        {
+          "ruleId": "RF_KILL_NON_WEAK_CATCH",
+          "severity": "KILL",
+          "weight": 0,
+          "message": "Receipt verdict \"NO_CATCH\" is not VERIFIED_WEAK_CATCH.",
+          "evidence": "Candidate passed on both base and head (1/1)."
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 2,
+        "strongAssertionCount": 0,
+        "weakAssertionCount": 2,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "Protocol.request"
+        ],
+        "matchedChangedFiles": [
+          "packages/core-internal/src/shared/protocol.ts"
+        ]
+      }
+    }
+  ],
+  "assessments": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "decision": "SURFACE_CATCH",
+      "finalScore": 0.8625,
+      "meanJudgeProbability": 0.9,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.75,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.9,
+          "severity": "MEDIUM",
+          "rationale": "PR claims no behavioral change, but diff removes isExtensionReusedRequestMethod and the _customSchemaRequestMethods exemption, and unconditionally calls _assertOutboundRequestInEra in request(). Candidate test shows BASE sends 'tasks/get' with schema on modern era while HEAD throws SdkError at protocol.ts:1329. This is a genuine behavioral regression in the outbound era gate, not an intentional change.",
+          "citedRubFakeRules": [
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+            "RF_BOOST_SUT_CRASH_IN_CHANGED_FILE"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 2645
+        }
+      ],
+      "assessedAt": "2026-12-01T22:39:56.260Z"
+    }
+  ],
+  "surfacedCatches": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "decision": "SURFACE_CATCH",
+      "finalScore": 0.8625,
+      "meanJudgeProbability": 0.9,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.75,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.9,
+          "severity": "MEDIUM",
+          "rationale": "PR claims no behavioral change, but diff removes isExtensionReusedRequestMethod and the _customSchemaRequestMethods exemption, and unconditionally calls _assertOutboundRequestInEra in request(). Candidate test shows BASE sends 'tasks/get' with schema on modern era while HEAD throws SdkError at protocol.ts:1329. This is a genuine behavioral regression in the outbound era gate, not an intentional change.",
+          "citedRubFakeRules": [
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+            "RF_BOOST_SUT_CRASH_IN_CHANGED_FILE"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 2645
+        }
+      ],
+      "assessedAt": "2026-12-01T22:39:56.260Z"
+    }
+  ],
+  "telemetry": {
+    "totalDurationMs": 115630,
+    "inputTokens": 12794,
+    "outputTokens": 2924,
+    "funnel": {
+      "generated": 4,
+      "repairedOnBase": 0,
+      "verifiedWeakCatches": 1,
+      "survivedRubFake": 1,
+      "assessed": 1,
+      "surfaced": 1
+    },
+    "targetPackages": [
+      "packages/core-internal"
+    ]
+  },
+  "completedAt": "2026-12-01T22:39:58.907Z"
+}

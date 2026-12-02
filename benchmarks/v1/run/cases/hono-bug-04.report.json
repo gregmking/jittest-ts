@@ -1,0 +1,306 @@
+{
+  "schemaVersion": "1.1",
+  "provenance": {
+    "toolVersion": "0.1.0",
+    "nodeVersion": "v26.13.1",
+    "platform": "win32-arm64",
+    "config": {
+      "benchmarkCaseId": "hono-bug-04",
+      "maxCandidates": 4,
+      "confirmationRuns": 1,
+      "assessKilledCandidatesForAblation": true
+    },
+    "llm": {
+      "generator": {
+        "provider": "openrouter",
+        "model": "deepseek/deepseek-v4.1-flash-1017"
+      },
+      "judges": [
+        {
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017"
+        }
+      ],
+      "judgeIsGenerator": true
+    },
+    "replay": false
+  },
+  "repoRoot": "<capture-tmp>\\jittest-bench-repos\\hono",
+  "baseSha": "7d3fc31045e95ed01b4aa02bd0514175436f5d02",
+  "headSha": "2bd851c8489d80f6f03412217793cbcfd9450c86",
+  "diffContext": {
+    "schemaVersion": "1.0",
+    "repoRoot": "<capture-tmp>\\jittest-bench-repos\\hono",
+    "baseSha": "7d3fc31045e95ed01b4aa02bd0514175436f5d02",
+    "headSha": "2bd851c8489d80f6f03412217793cbcfd9450c86",
+    "extractedAt": "2026-12-01T21:47:58.351Z",
+    "changeMetadata": {
+      "commitMessages": [],
+      "prTitle": "refactor: simplify mergePath in utils.ts",
+      "prBody": "Routine internal readability cleanup with no intended behavioral change."
+    },
+    "owningPackages": [
+      {
+        "name": "hono",
+        "rootDir": "<capture-tmp>\\jittest-bench-repos\\hono",
+        "relativeRootDir": "",
+        "packageManager": "pnpm",
+        "tsconfigPath": "tsconfig.json",
+        "vitestConfigPath": "vitest.config.ts"
+      }
+    ],
+    "changedFiles": [
+      {
+        "path": "src/client/utils.test.ts",
+        "status": "modified",
+        "category": "test",
+        "hunks": [
+          {
+            "oldStart": 24,
+            "oldCount": 13,
+            "newStart": 23,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "",
+              "  it('Should remove trailing slashes of the base', () => {",
+              "    expect(mergePath('http://localhost///', '/api')).toBe('http://localhost/api')",
+              "    expect(mergePath('/', '/api')).toBe('/api')",
+              "    expect(mergePath('', '/api')).toBe('/api')",
+              "  })",
+              "",
+              "  it('Should not be slow with many slashes in the base', () => {",
+              "    const base = '/'.repeat(100000) + 'a'",
+              "    const start = performance.now()",
+              "    expect(mergePath(base, '/api')).toBe(base + '/api')",
+              "    expect(performance.now() - start).toBeLessThan(100)",
+              "  })"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "src/client/utils.ts",
+        "status": "modified",
+        "category": "source",
+        "hunks": [
+          {
+            "oldStart": 12,
+            "oldCount": 4,
+            "newStart": 12,
+            "newCount": 2,
+            "addedLines": [
+              "  base = base.replace(/\\/+$/, '')",
+              "  base = base + '/'"
+            ],
+            "removedLines": [
+              "  let end = base.length",
+              "  while (base[end - 1] === '/') {",
+              "    end--",
+              "  }"
+            ]
+          },
+          {
+            "oldStart": 17,
+            "oldCount": 1,
+            "newStart": 15,
+            "newCount": 1,
+            "addedLines": [
+              "  return base + path"
+            ],
+            "removedLines": [
+              "  return base.slice(0, end) + '/' + path"
+            ]
+          }
+        ]
+      }
+    ],
+    "changedSymbols": [
+      {
+        "name": "mergePath",
+        "qualifiedName": "mergePath",
+        "kind": "arrow_function",
+        "filePath": "src/client/utils.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "(base: string, path: string) => string",
+        "headSignature": "(base: string, path: string) => string",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 11,
+          "end": 18
+        },
+        "headRange": {
+          "start": 11,
+          "end": 16
+        },
+        "baseSourceExcerpt": "mergePath = (base: string, path: string) => {\n  let end = base.length\n  while (base[end - 1] === '/') {\n    end--\n  }\n  path = path.replace(/^\\/+/, '')\n  return base.slice(0, end) + '/' + path\n}",
+        "eligibleForCatchingTest": true
+      }
+    ],
+    "referencedTypes": [],
+    "relatedTestFiles": [
+      {
+        "filePath": "src/client/utils.test.ts",
+        "importsTargetModule": true,
+        "excerpt": "import { HttpResponse, http } from 'msw'\nimport { setupServer } from 'msw/node'\nimport { Hono } from '../hono'\nimport type { Expect, Equal } from '../utils/types'\nimport { hc } from './client'\nimport {\n  buildSearchParams,\n  deepMerge,\n  parseResponse,\n  mergePath,\n  removeIndexString,\n  replaceUrlParam,\n  replaceUrlProtocol,\n} from './utils'\n\ndescribe('mergePath', () => {\n  it('Should merge paths correctly', () => {\n    expect(mergePath('http://localhost', '/api')).toBe('http://localhost/api')\n    expect(mergePath('http://localhost/', '/api')).toBe('http://localhost/api')\n    expect(mergePath('http://localhost', 'api')).toBe('http://localhost/api')\n    expect(mergePath('http://localhost/', 'api')).toBe('http://localhost/api')\n    expect(mergePath('http://localhost/', '/')).toBe('http://localhost/')\n  })\n})\n\ndescribe('replaceUrlParams', () => {\n  it.each([\n    ['//example.com/path', '/example.com/path'],\n    ['/example.com/path', '/example.com/path'],\n    ['\\\\\\\\example.com/path', '/example.com/path'],\n    ['\\\\/example.com/path', '/example.com/path'],\n    ['\\t/example.com/path', '/example.com/path'],\n    ['/\\n/example.com/path', '/example.com/path'],\n  ])('Should not make a URL of another host from the param %j', (id, expected) => {\n    expect(replaceUrlParam('/:id', { id })).toBe(expected)\n  })\n\n  it('Should not make a URL of another host from two params', () => {\n    expect(replaceUrlParam('/:a/:b', { a: '/', b: 'example.com/path' })).toBe('/example.com/path')\n    expect(replaceUrlParam('/:a?/:b', { a: undefined, b: '/example.com/path' })).toBe(\n      '/example.com/path'\n    )\n  })\n\n  it('Should keep slashes in a param which do not change the host', () => {\n    expect(replaceUrlParam('/files/:path', { path: '//a//b' })).toBe('/files///a//b')\n    expect(replaceUrlParam('http://localhost/:id', { id: '//example.com' })).toBe(\n      'http://localhost///example.com'\n    )\n    expect(replaceUrlParam('/:id', { id: 'a//b' })).toBe('/a//b')\n  })\n\n  it('Should keep a base URL which starts with two slashes', () => {\n    expect(replaceUrlParam('//api.example.com/:id', { id: '123' })).toBe('//api.example.com/123')\n  })\n\n  it('Should replace correctly', () => {\n    const url = 'http://localhost/posts/:postId/comments/:commentId'\n    const params = {\n      postId: '123',\n      commentId: '456',\n    }\n    const replacedUrl = replaceUrlParam(url, params)\n    expect(replacedUrl).toBe('http://localhost/posts/123/comments/456')\n  })\n\n  it('Should replace correctly when there is regex pattern', () => {\n    const url = 'http://localhost/posts/:postId{[abc]+}/comments/:commentId{[0-9]+}'\n    const params = {\n      postId: 'abc',\n      commentId: '456',\n    }\n    const replacedUrl = replaceUrlParam(url, params)\n    expect(replacedUrl).toBe('http://localhost/posts/abc/comments/456')\n  })\n\n  it('Should replace correctly when there is regex pattern with length limit', () => {\n    const url = 'http://localhost/year/:year{[1-9]{1}[0-9]{3}}/month/:month{[0-9]{2}}'\n    const params = {\n      year: '2024',"
+      },
+      {
+        "filePath": "adapters/cloudflare-workers/src/utils.test.ts",
+        "importsTargetModule": true,
+        "excerpt": "import { getContentFromKVAsset } from './utils'\n\n// Mock\nconst store: { [key: string]: string } = {\n  'index.abcdef.html': 'This is index',\n  'assets/static/plain.abcdef.txt': 'Asset text',\n}\nconst manifest = JSON.stringify({\n  'index.html': 'index.abcdef.html',\n  'assets/static/plain.txt': 'assets/static/plain.abcdef.txt',\n})\n\nObject.assign(global, { __STATIC_CONTENT_MANIFEST: manifest })\nObject.assign(global, {\n  __STATIC_CONTENT: {\n    get: (path: string) => {\n      return store[path]\n    },\n  },\n})\n\ndescribe('Utils for Cloudflare Workers', () => {\n  it('getContentFromKVAsset', async () => {\n    let content = await getContentFromKVAsset('not-found.txt')\n    expect(content).toBeFalsy()\n    content = await getContentFromKVAsset('index.html')\n    expect(content).toBeTruthy()\n    expect(content).toBe('This is index')\n    content = await getContentFromKVAsset('assets/static/plain.txt')\n    expect(content).toBeTruthy()\n    expect(content).toBe('Asset text')\n  })\n})\n"
+      },
+      {
+        "filePath": "src/adapter/cloudflare-workers/utils.test.ts",
+        "importsTargetModule": true,
+        "excerpt": "import { getContentFromKVAsset } from './utils'\n\n// Mock\nconst store: { [key: string]: string } = {\n  'index.abcdef.html': 'This is index',\n  'assets/static/plain.abcdef.txt': 'Asset text',\n}\nconst manifest = JSON.stringify({\n  'index.html': 'index.abcdef.html',\n  'assets/static/plain.txt': 'assets/static/plain.abcdef.txt',\n})\n\nObject.assign(global, { __STATIC_CONTENT_MANIFEST: manifest })\nObject.assign(global, {\n  __STATIC_CONTENT: {\n    get: (path: string) => {\n      return store[path]\n    },\n  },\n})\n\ndescribe('Utils for Cloudflare Workers', () => {\n  it('getContentFromKVAsset', async () => {\n    let content = await getContentFromKVAsset('not-found.txt')\n    expect(content).toBeFalsy()\n    content = await getContentFromKVAsset('index.html')\n    expect(content).toBeTruthy()\n    expect(content).toBe('This is index')\n    content = await getContentFromKVAsset('assets/static/plain.txt')\n    expect(content).toBeTruthy()\n    expect(content).toBe('Asset text')\n  })\n})\n"
+      },
+      {
+        "filePath": "src/helper/ssg/utils.test.ts",
+        "importsTargetModule": true,
+        "excerpt": "import { describe, expect, it } from 'vitest'\nimport { dirname, ensureWithinOutDir, joinPaths } from './utils'\n\ndescribe('joinPath', () => {\n  it('Should joined path is valid.', () => {\n    expect(joinPaths('test')).toBe('test') //single\n    expect(joinPaths('.test')).toBe('.test') //single with dot\n    expect(joinPaths('/.test')).toBe('/.test') //single with dot with root\n    expect(joinPaths('test', 'test2')).toBe('test/test2') // single and single\n    expect(joinPaths('test', 'test2', '../test3')).toBe('test/test3') // single and single and single with parent\n    expect(joinPaths('.', '../')).toBe('..') // dot and parent\n    expect(joinPaths('test/', 'test2/')).toBe('test/test2') // trailing slashes\n    expect(joinPaths('./test', './test2')).toBe('test/test2') // dot and slash\n    expect(joinPaths('', 'test')).toBe('test') // empty path\n    expect(joinPaths('/test', '/test2')).toBe('/test/test2') // root path\n    expect(joinPaths('../', 'test')).toBe('../test') // parent and single\n    expect(joinPaths('test', '..', 'test2')).toBe('test2') // single triple dot and single\n    expect(joinPaths('test', '...', 'test2')).toBe('test/.../test2') // single triple dot and single\n    expect(joinPaths('test', './test2', '.test3.')).toBe('test/test2/.test3.') // single and single with slash and single with dot\n    expect(joinPaths('test', '../', '.test2')).toBe('.test2') // single and parent and single with dot\n    expect(joinPaths('..', '..', 'test')).toBe('../../test') // parent and parent and single\n    expect(joinPaths('..', '..')).toBe('../..') // parent and parent\n    expect(joinPaths('.test../test2/../')).toBe('.test..') //shuffle\n    expect(joinPaths('.test./.test2/../')).toBe('.test.') //shuffle2\n    expect(joinPaths('static/a/b/../../../pwned')).toBe('pwned') // consecutive parents\n    expect(joinPaths('///tmp/out', 'index.html')).toBe('/tmp/out/index.html')\n    expect(joinPaths('//tmp', 'index.html')).toBe('/tmp/index.html')\n  })\n  it('Should windows path is valid.', () => {\n    expect(joinPaths('a\\\\b\\\\c', 'd\\\\e')).toBe('a/b/c/d/e')\n    expect(joinPaths('\\\\\\\\server\\\\share\\\\out', 'index.html')).toBe('//server/share/out/index.html')\n  })\n})\n\ndescribe('dirname', () => {\n  it('Should dirname is valid.', () => {\n    expect(dirname('parent/child')).toBe('parent')\n    expect(dirname('windows\\\\test.txt')).toBe('windows')\n  })\n})\n\ndescribe('ensureWithinOutDir', () => {\n  it('Should not throw for paths within outDir', () => {\n    expect(() => ensureWithinOutDir('./static', 'static/index.html')).not.toThrow()\n    expect(() => ensureWithinOutDir('./static', 'static/sub/page.html')).not.toThrow()\n    expect(() => ensureWithinOutDir('/out', '/out/index.html')).not.toThrow()\n    expect(() => ensureWithinOutDir('./static', 'static/a/../b.html')).not.toThrow()\n    expect(() => ensureWithinOutDir('./static', 'static/a/b/../../c.html')).not.toThrow()\n    expect(() =>\n      ensureWithinOutDir('\\\\\\\\server\\\\share\\\\out', '//server/share/out/index.html')\n    ).not.toThrow()\n    expect(() => ensureWithinOutDir('///tmp/out', '/tmp/out/index.html')).not.toThrow()\n    expect(() => ensureWithinOutDir('//tmp', '/tmp/index.html')).not.toThrow()\n  })\n\n  it('Should throw for paths outside outDir via traversal', () => {\n    expect(() => ensureWithinOutDir('./static', 'pwned.txt')).toThrow('Path traversal detected')\n    expect(() => ensureWithinOutDir('./static', '../pwned.txt')).toThrow('Path traversal detected')\n    expect(() => ensureWithinOutDir('./out', 'pwned.txt')).toThrow('Path traversal detected')\n    expect(() => ensureWithinOutDir('./static', 'static/../../pwned.txt')).toThrow(\n      'Path traversal detected'\n    )\n    expect(() => ensureWithinOutDir('./static', 'static/a/../../pwned.txt')).toThrow(\n      'Path traversal detected'\n    )\n  })\n\n  it('Should throw for paths that partially match outDir name', () => {\n    expect(() => ensureWithinOutDir('./static', 'static-evil/pwned.html')).toThrow(\n      'Path traversal detected'\n    )\n  })\n\n  it('Should accept the current directory as outDir', () => {\n    expect(() => ensureWithinOutDir('.', 'index.html')).not.toThrow()\n    expect(() => ensureWithinOutDir('./', 'index.html')).not.toThrow()\n    expect(() => ensureWithinOutDir('', 'index.html')).not.toThrow()\n    expect(() => ensureWithinOutDir('.', '../pwned.html')).toThrow('Path traversal detected')\n  })\n"
+      }
+    ],
+    "lockfileChanged": false
+  },
+  "candidates": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "strategy": "intent-aware",
+      "generatedByStrategies": [
+        "intent-aware"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "mergePath preserves slash before trailing newline",
+      "targetSymbol": "mergePath",
+      "hypothesis": "BASE removes trailing slashes by inspecting the literal last character, so a slash before a trailing newline is preserved. HEAD uses /\\/+$/ without the multiline flag, and JavaScript regex `$` can match before a final line terminator, causing an unintended strip of the slash and a changed merged URL.",
+      "code": "import { describe, it, expect } from 'vitest'\nimport { mergePath } from '../src/client/utils.js'\n\ndescribe('mergePath', () => {\n  it('preserves a trailing slash that appears before a trailing newline', () => {\n    expect(mergePath('http://localhost/\\n', '/api')).toBe('http://localhost/\\n/api')\n  })\n})",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T21:49:16.984Z"
+    }
+  ],
+  "receipts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "candidateFilePath": "__ephemeral_catch__/intent-aware-01.test.ts",
+      "baseSha": "7d3fc31045e95ed01b4aa02bd0514175436f5d02",
+      "headSha": "2bd851c8489d80f6f03412217793cbcfd9450c86",
+      "backend": "local-worktree",
+      "verdict": "NO_CATCH",
+      "verdictReason": "Candidate passed on both base and head (1/1).",
+      "determinism": {
+        "runsPerRevision": 1,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "7d3fc31045e95ed01b4aa02bd0514175436f5d02",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 650,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-01-r1.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "2bd851c8489d80f6f03412217793cbcfd9450c86",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 585,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-01-r1.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "linked-node-modules",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:49:50.300Z"
+    }
+  ],
+  "rubFakeVerdicts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "action": "KILL",
+      "priorScore": 0,
+      "scoreDelta": 0,
+      "summary": "Killed: candidate receipt verdict is \"NO_CATCH\" (expected \"VERIFIED_WEAK_CATCH\").",
+      "findings": [
+        {
+          "ruleId": "RF_KILL_NON_WEAK_CATCH",
+          "severity": "KILL",
+          "weight": 0,
+          "message": "Receipt verdict \"NO_CATCH\" is not VERIFIED_WEAK_CATCH.",
+          "evidence": "Candidate passed on both base and head (1/1)."
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 1,
+        "strongAssertionCount": 1,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "mergePath"
+        ],
+        "matchedChangedFiles": [
+          "src/client/utils.ts"
+        ]
+      }
+    }
+  ],
+  "assessments": [],
+  "surfacedCatches": [],
+  "telemetry": {
+    "totalDurationMs": 114275,
+    "inputTokens": 1623,
+    "outputTokens": 2008,
+    "funnel": {
+      "generated": 1,
+      "repairedOnBase": 0,
+      "verifiedWeakCatches": 0,
+      "survivedRubFake": 0,
+      "assessed": 0,
+      "surfaced": 0
+    },
+    "strategyErrors": [
+      {
+        "strategy": "dodgy-diff",
+        "message": "[openrouter:deepseek/deepseek-v4.1-flash-1017] Empty or missing string content in completion response (finish_reason=length)."
+      }
+    ],
+    "targetPackages": [
+      ""
+    ]
+  },
+  "completedAt": "2026-12-01T21:49:50.572Z"
+}

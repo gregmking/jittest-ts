@@ -1,8 +1,7 @@
-import fs from 'node:fs/promises';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { openSandboxSession, type LlmClient } from '@jittest-ts/core';
-import type { JudgeSpec } from '@jittest-ts/assessor';
+import { openSandboxSession } from '@jittest-ts/core';
 import {
   calibrateFusion,
   loadBenchmarkManifest,
@@ -14,6 +13,7 @@ import {
   runAblationSuite,
   runBenchmark,
   summarizeManifest,
+  type BenchmarkCase,
   type BenchmarkSplit,
 } from '@jittest-ts/benchmark';
 import { extractDiffContext, getFileAtRevision } from '@jittest-ts/diff-context';
@@ -26,16 +26,21 @@ import {
 import { pathExists } from '@jittest-ts/platform';
 import { LocalWorktreeBackend, verifyCandidate } from '@jittest-ts/sandbox-runner';
 import type { CommandContext, CommandDefinition } from './commands.js';
+import { RUN_DEFAULTS } from './defaults.js';
+import { resolveModelClients } from './models.js';
 import {
   CliUsageError,
   OUTPUT_OPTIONS,
+  SANDBOX_OPTIONS,
   parseIntOption,
   parseUnitOption,
   resolveFormat,
   writeOutFile,
+  writeTextOutFile,
 } from './options.js';
 import { runPrVerificationPipeline } from './pipeline.js';
-import { createLlmClientFromSpec, parseModelSpec } from './providers.js';
+import { parseModelSpec } from './providers.js';
+import { SANDBOX_HELP, createSandboxBackend, resolveSandboxSettings } from './sandbox-settings.js';
 
 function parseSplitOption(raw: string | undefined): BenchmarkSplit | 'all' {
   if (!raw || raw === 'all') return 'all';
@@ -54,6 +59,10 @@ async function runValidate(args: readonly string[], ctx: CommandContext): Promis
       'verify-ground-truth': { type: 'boolean', default: false },
     },
   });
+  if (values.help) {
+    ctx.io.stdout(`${benchmarkCommand.summary}\n\n${benchmarkCommand.help}\n`);
+    return 0;
+  }
   if (!values.manifest) {
     throw new CliUsageError('--manifest <file> is required for "benchmark validate".');
   }
@@ -146,27 +155,51 @@ async function runValidate(args: readonly string[], ctx: CommandContext): Promis
   return errors.length === 0 ? 0 : 1;
 }
 
+const RUN_SUBCOMMAND_HELP = `Usage:
+  jittest-ts benchmark run --manifest <file> --repos-dir <dir> --out-dir <dir> [options]
+
+Options:
+  --generator-model <spec>  Generator "<provider>:<model>" (required unless --replay-dir)
+  --judge <spec>            Repeatable judge spec or "none" (default: generator)
+  --replay-dir <dir>        Serve each case from <dir>/<case>.llm.jsonl (offline)
+  --max-candidates <n>      Candidates per case (default: ${RUN_DEFAULTS.maxCandidates})
+  --confirm <n>             Confirmation runs per revision (default: ${RUN_DEFAULTS.confirm})
+  --concurrency <n>         Concurrent cases across distinct repos (default: ${RUN_DEFAULTS.benchmarkConcurrency})
+  --llm-timeout-ms <ms>     HTTP timeout per LLM request attempt (default: ${RUN_DEFAULTS.llmTimeoutMs})
+  --assess-killed           Record judge votes for RubFake-KILLed candidates (unbiased ablations)
+  --split <dev|eval|all>    Cases to run (default: all)
+  --filter <text>           Substring filter on case id/repo/label/method
+  --force                   Re-run cases even when a matching checkpoint exists
+  --resume-any              Resume checkpoints even if produced under a different configuration
+${SANDBOX_HELP}`;
+
 async function runExecute(args: readonly string[], ctx: CommandContext): Promise<number> {
   const { values } = parseArgs({
     args: [...args],
     strict: true,
     options: {
       ...OUTPUT_OPTIONS,
+      ...SANDBOX_OPTIONS,
       manifest: { type: 'string' },
       'repos-dir': { type: 'string' },
       'out-dir': { type: 'string' },
       'replay-dir': { type: 'string' },
       'generator-model': { type: 'string' },
       judge: { type: 'string', multiple: true },
-      'max-candidates': { type: 'string', default: '6' },
-      confirm: { type: 'string', default: '2' },
-      concurrency: { type: 'string', default: '2' },
-      'assess-killed': { type: 'boolean', default: false },
-      split: { type: 'string', default: 'all' },
+      'max-candidates': { type: 'string' },
+      'llm-timeout-ms': { type: 'string' },
+      concurrency: { type: 'string' },
+      'assess-killed': { type: 'boolean' },
+      split: { type: 'string' },
       filter: { type: 'string' },
-      force: { type: 'boolean', default: false },
+      force: { type: 'boolean' },
+      'resume-any': { type: 'boolean' },
     },
   });
+  if (values.help) {
+    ctx.io.stdout(`${RUN_SUBCOMMAND_HELP}\n`);
+    return 0;
+  }
   if (!values.manifest || !values['repos-dir'] || !values['out-dir']) {
     throw new CliUsageError(
       '--manifest, --repos-dir, and --out-dir are required for "benchmark run".',
@@ -175,61 +208,68 @@ async function runExecute(args: readonly string[], ctx: CommandContext): Promise
   const format = resolveFormat(values.format, values.json, ['text', 'json']);
   const manifest = await loadBenchmarkManifest(values.manifest);
   const split = parseSplitOption(values.split);
-  const maxCandidates = parseIntOption('max-candidates', values['max-candidates'], 6, 1);
-  const confirmationRuns = parseIntOption('confirm', values.confirm, 2, 0);
-  const concurrency = parseIntOption('concurrency', values.concurrency, 2, 1);
-
+  const maxCandidates = parseIntOption(
+    'max-candidates',
+    values['max-candidates'],
+    RUN_DEFAULTS.maxCandidates,
+    1,
+  );
+  const confirmationRuns = parseIntOption('confirm', values.confirm, RUN_DEFAULTS.confirm, 0);
+  const concurrency = parseIntOption(
+    'concurrency',
+    values.concurrency,
+    RUN_DEFAULTS.benchmarkConcurrency,
+    1,
+  );
+  const llmTimeoutMs = parseIntOption(
+    'llm-timeout-ms',
+    values['llm-timeout-ms'],
+    RUN_DEFAULTS.llmTimeoutMs,
+    1000,
+  );
+  const assessKilled = values['assess-killed'] ?? false;
+  const sandbox = resolveSandboxSettings(values, {}, ctx.io.stderr);
   const env = ctx.deps.env ?? process.env;
   const isReplay = values['replay-dir'] !== undefined;
-  const parsedGenSpec = values['generator-model']
-    ? parseModelSpec(values['generator-model'])
-    : undefined;
-  const genSpec =
-    !isReplay && !ctx.deps.generatorClient && values['generator-model']
-      ? createLlmClientFromSpec(values['generator-model'], env)
-      : undefined;
-  const baseGeneratorClient = ctx.deps.generatorClient ?? genSpec?.client;
-  const generatorModel = ctx.deps.generatorModel ?? genSpec?.model ?? parsedGenSpec?.model;
-
-  if (!baseGeneratorClient && !isReplay) {
+  const generatorSpec = values['generator-model'];
+  if (!generatorSpec && !ctx.deps.generatorClient && !isReplay) {
     throw new CliUsageError(
       '--generator-model <provider:model> is required unless --replay-dir is set.',
     );
   }
 
-  const rawJudgeSpecs = values.judge ?? [];
-  const replayJudgeSpecs: readonly { judgeId: string; provider: string; model: string }[] =
-    rawJudgeSpecs.length === 1 && rawJudgeSpecs[0]?.toLowerCase() === 'none'
-      ? []
-      : rawJudgeSpecs.length > 0
-        ? rawJudgeSpecs.map((s) => {
-            const p = parseModelSpec(s);
-            return { judgeId: `${p.provider}:${p.model}`, provider: p.provider, model: p.model };
-          })
-        : parsedGenSpec
-          ? [
-              {
-                judgeId: `${parsedGenSpec.provider}:${parsedGenSpec.model}`,
-                provider: parsedGenSpec.provider,
-                model: parsedGenSpec.model,
-              },
-            ]
-          : [];
+  // Live provider clients are built once; each case wraps them with its own recording sink.
+  const live = isReplay
+    ? undefined
+    : resolveModelClients({
+        env,
+        generatorSpec,
+        judgeSpecs: values.judge,
+        llmTimeoutMs,
+        deps: ctx.deps,
+        warn: ctx.io.stderr,
+      });
 
-  const baseJudges: readonly JudgeSpec[] =
-    ctx.deps.judges ??
-    (isReplay
-      ? []
-      : rawJudgeSpecs.length === 1 && rawJudgeSpecs[0]?.toLowerCase() === 'none'
-        ? []
-        : rawJudgeSpecs.length > 0
-          ? rawJudgeSpecs.map((s) => {
-              const r = createLlmClientFromSpec(s, env);
-              return { judgeId: r.judgeId, client: r.client, model: r.model };
-            })
-          : genSpec
-            ? [{ judgeId: genSpec.judgeId, client: genSpec.client, model: genSpec.model }]
-            : []);
+  const runConfig = {
+    maxCandidates,
+    confirmationRuns,
+    assessKilledCandidatesForAblation: assessKilled,
+    ...sandbox.summary,
+  };
+  // Everything that changes a case's report; checkpoints resume only on an exact match (V4).
+  const fingerprint = (spec: BenchmarkCase): string =>
+    crypto
+      .createHash('sha256')
+      .update(
+        JSON.stringify({
+          case: spec,
+          runConfig,
+          toolVersion: ctx.version,
+          generator: live?.generatorLabel ?? generatorSpec ?? 'replay',
+          judges: live?.judgeLabels ?? values.judge ?? [],
+        }),
+      )
+      .digest('hex');
 
   const result = await runBenchmark({
     manifest,
@@ -239,43 +279,41 @@ async function runExecute(args: readonly string[], ctx: CommandContext): Promise
     split,
     ...(values.filter !== undefined ? { filter: values.filter } : {}),
     concurrency,
-    force: values.force,
+    force: values.force ?? false,
+    fingerprint,
+    resumeAny: values['resume-any'] ?? false,
+    onStaleCheckpoint: (caseId) => {
+      ctx.io.stderr(
+        `Re-executing ${caseId}: its checkpoint was produced under a different configuration.\n`,
+      );
+    },
     ...(ctx.deps.signal !== undefined ? { signal: ctx.deps.signal } : {}),
     executeCase: async (spec, caseCtx) => {
-      let generatorClient: LlmClient;
-      let judges: readonly JudgeSpec[];
-      let replay = false;
-      let effectiveGenModel = generatorModel;
-
+      let models;
       if (caseCtx.replayPath) {
-        replay = true;
         const entries = loadLlmRecording(caseCtx.replayPath);
-        effectiveGenModel = generatorModel ?? entries[0]?.model ?? 'replay';
-        const effectiveGenProvider =
-          baseGeneratorClient?.provider ??
-          parsedGenSpec?.provider ??
-          entries[0]?.response.provider ??
-          'replay';
-        const replayClient = ReplayLlmClient.fromRecording(entries, {
-          provider: effectiveGenProvider,
-          defaultModel: effectiveGenModel,
+        const label = generatorSpec ? parseModelSpec(generatorSpec) : undefined;
+        models = resolveModelClients({
+          env,
+          generatorSpec,
+          judgeSpecs: values.judge,
+          deps: ctx.deps.judges !== undefined ? { judges: ctx.deps.judges } : {},
+          replayClient: ReplayLlmClient.fromRecording(entries, {
+            provider: label?.provider ?? entries[0]?.response.provider ?? 'replay',
+            defaultModel: label?.model ?? entries[0]?.model ?? 'replay',
+          }),
         });
-        generatorClient = replayClient;
-        judges =
-          ctx.deps.judges !== undefined
-            ? ctx.deps.judges.map((j) => ({ ...j, client: replayClient }))
-            : replayJudgeSpecs.map((j) => ({
-                judgeId: j.judgeId,
-                model: j.model,
-                client: replayClient,
-              }));
       } else {
         const sink = createJsonlRecordingSink(caseCtx.recordingPath);
-        generatorClient = new RecordingLlmClient(baseGeneratorClient!, sink);
-        judges = baseJudges.map((j) => ({
-          ...j,
-          client: new RecordingLlmClient(j.client, sink),
-        }));
+        const base = live!;
+        models = {
+          ...base,
+          generatorClient: new RecordingLlmClient(base.generatorClient, sink),
+          judges: base.judges.map((j) => ({
+            ...j,
+            client: new RecordingLlmClient(j.client, sink),
+          })),
+        };
       }
 
       return runPrVerificationPipeline({
@@ -290,31 +328,22 @@ async function runExecute(args: readonly string[], ctx: CommandContext): Promise
         strategyMode: 'both',
         maxCandidates,
         confirmationRuns,
-        generatorClient,
-        ...(effectiveGenModel !== undefined ? { generatorModel: effectiveGenModel } : {}),
-        judges,
-        assessorConfig: {
-          assessKilledCandidatesForAblation: values['assess-killed'],
-        },
+        cleanInstall: sandbox.cleanInstall,
+        allowInstallScripts: sandbox.allowInstallScripts,
+        processTimeoutMs: sandbox.timeoutMs,
+        isolation: sandbox.isolation,
+        backend: createSandboxBackend(sandbox),
+        generatorClient: models.generatorClient,
+        ...(models.generatorModel !== undefined ? { generatorModel: models.generatorModel } : {}),
+        judges: models.judges,
+        assessorConfig: { assessKilledCandidatesForAblation: assessKilled },
         ...(caseCtx.signal !== undefined ? { signal: caseCtx.signal } : {}),
         provenance: {
           toolVersion: ctx.version,
-          config: {
-            benchmarkCaseId: spec.id,
-            maxCandidates,
-            confirmationRuns,
-            assessKilledCandidatesForAblation: values['assess-killed'],
-          },
-          replay,
-          generator: {
-            provider: generatorClient.provider,
-            model: effectiveGenModel ?? generatorClient.defaultModel,
-          },
-          judges: judges.map((j) => ({
-            judgeId: j.judgeId,
-            provider: j.client.provider,
-            model: j.model ?? j.client.defaultModel,
-          })),
+          config: { benchmarkCaseId: spec.id, ...runConfig },
+          replay: caseCtx.replayPath !== undefined,
+          generator: models.generatorLabel,
+          judges: models.judgeLabels,
         },
       });
     },
@@ -325,7 +354,7 @@ async function runExecute(args: readonly string[], ctx: CommandContext): Promise
     ctx.io.stdout(`${JSON.stringify(result.summary, null, 2)}\n`);
   } else {
     ctx.io.stdout(
-      `BenchmarkRun [${result.summary.manifestName}] selected=${result.summary.totalSelected} ok=${result.summary.succeeded} resumed=${result.summary.resumed} failed=${result.summary.failed} replay=${result.summary.replayMode}\n`,
+      `BenchmarkRun [${result.summary.manifestName}] selected=${result.summary.totalSelected} ok=${result.summary.succeeded} resumed=${result.summary.resumed} failed=${result.summary.failed} replay=${result.summary.replayMode}${result.summary.mixedConfig ? ' MIXED-CONFIG' : ''}\n`,
     );
   }
   return result.summary.failed > 0 ? 1 : 0;
@@ -342,6 +371,10 @@ async function runAblate(args: readonly string[], ctx: CommandContext): Promise<
       split: { type: 'string', default: 'all' },
     },
   });
+  if (values.help) {
+    ctx.io.stdout(`${benchmarkCommand.summary}\n\n${benchmarkCommand.help}\n`);
+    return 0;
+  }
   if (!values.manifest || !values['run-dir']) {
     throw new CliUsageError('--manifest and --run-dir are required for "benchmark ablate".');
   }
@@ -352,9 +385,7 @@ async function runAblate(args: readonly string[], ctx: CommandContext): Promise<
 
   if (values.out) {
     if (format === 'markdown') {
-      const abs = path.resolve(values.out);
-      await fs.mkdir(path.dirname(abs), { recursive: true });
-      await fs.writeFile(abs, renderAblationMarkdown(suite), 'utf8');
+      await writeTextOutFile(values.out, renderAblationMarkdown(suite));
     } else {
       await writeOutFile(values.out, suite);
     }
@@ -377,6 +408,10 @@ async function runCalibrate(args: readonly string[], ctx: CommandContext): Promi
       'max-fpr': { type: 'string', default: '0.10' },
     },
   });
+  if (values.help) {
+    ctx.io.stdout(`${benchmarkCommand.summary}\n\n${benchmarkCommand.help}\n`);
+    return 0;
+  }
   if (!values.manifest || !values['run-dir']) {
     throw new CliUsageError('--manifest and --run-dir are required for "benchmark calibrate".');
   }
@@ -388,9 +423,7 @@ async function runCalibrate(args: readonly string[], ctx: CommandContext): Promi
 
   if (values.out) {
     if (format === 'markdown') {
-      const abs = path.resolve(values.out);
-      await fs.mkdir(path.dirname(abs), { recursive: true });
-      await fs.writeFile(abs, renderCalibrationMarkdown(cal), 'utf8');
+      await writeTextOutFile(values.out, renderCalibrationMarkdown(cal));
     } else {
       await writeOutFile(values.out, cal);
     }

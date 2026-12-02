@@ -1,0 +1,444 @@
+{
+  "schemaVersion": "1.1",
+  "provenance": {
+    "toolVersion": "0.1.0",
+    "nodeVersion": "v26.13.1",
+    "platform": "win32-arm64",
+    "config": {
+      "benchmarkCaseId": "hono-clean-07",
+      "maxCandidates": 4,
+      "confirmationRuns": 1,
+      "assessKilledCandidatesForAblation": true
+    },
+    "llm": {
+      "generator": {
+        "provider": "openrouter",
+        "model": "deepseek/deepseek-v4.1-flash-1017"
+      },
+      "judges": [
+        {
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017"
+        }
+      ],
+      "judgeIsGenerator": true
+    },
+    "replay": false
+  },
+  "repoRoot": "<capture-tmp>\\jittest-bench-repos\\hono",
+  "baseSha": "b3f127207b49a98be52d626c026f61054286e5c6",
+  "headSha": "98b35afc0e8d70dc07bf59c3b796c9cbfdd4c7a7",
+  "diffContext": {
+    "schemaVersion": "1.0",
+    "repoRoot": "<capture-tmp>\\jittest-bench-repos\\hono",
+    "baseSha": "b3f127207b49a98be52d626c026f61054286e5c6",
+    "headSha": "98b35afc0e8d70dc07bf59c3b796c9cbfdd4c7a7",
+    "extractedAt": "2026-12-01T22:06:43.717Z",
+    "changeMetadata": {
+      "commitMessages": [
+        "fix(accepts): preserve exact media type quality over subtype wildcards (#5427)"
+      ],
+      "prTitle": "fix(accepts): preserve exact media type quality over subtype wildcards (#5427)",
+      "prBody": "Original upstream commit 98b35afc: fix(accepts): preserve exact media type quality over subtype wildcards (#5427)"
+    },
+    "owningPackages": [
+      {
+        "name": "hono",
+        "rootDir": "<capture-tmp>\\jittest-bench-repos\\hono",
+        "relativeRootDir": "",
+        "packageManager": "pnpm",
+        "tsconfigPath": "tsconfig.json",
+        "vitestConfigPath": "vitest.config.ts"
+      }
+    ],
+    "changedFiles": [
+      {
+        "path": "src/helper/accepts/accepts.test.ts",
+        "status": "modified",
+        "category": "test",
+        "hunks": [
+          {
+            "oldStart": 278,
+            "oldCount": 0,
+            "newStart": 279,
+            "newCount": 46,
+            "addedLines": [
+              "  test.each([",
+              "    ['text/html;q=0, text/*;q=1, application/json;q=0.5', 'application/json'],",
+              "    ['text/*;q=1, application/json;q=0.5, text/html;q=0', 'application/json'],",
+              "    ['text/html;q=0.1, text/*;q=1, application/json;q=0.5', 'application/json'],",
+              "    ['TEXT/HTML;q=0, TEXT/*;q=1, application/json;q=0.5', 'application/json'],",
+              "    ['text/*;q=0, text/html;q=0.8, application/json;q=0.5', 'text/html'],",
+              "    ['text/*;q=0.8, application/json;q=0.5', 'text/html'],",
+              "    ['text/*;q=0.5, application/json;q=0.5', 'application/json'],",
+              "    ['application/json;q=0.5, text/html;q=0.5', 'application/json'],",
+              "    ['text/html;q=0.5, application/json;q=0.5', 'text/html'],",
+              "    ['*/*', 'application/json'],",
+              "  ])('negotiates %s using the most specific media range', async (header, expected) => {",
+              "    const app = new Hono()",
+              "    app.get('/', (c) =>",
+              "      c.text(",
+              "        accepts(c, {",
+              "          header: 'Accept',",
+              "          supports: ['text/html', 'application/json'],",
+              "          default: 'application/json',",
+              "        })",
+              "      )",
+              "    )",
+              "",
+              "    const res = await app.request('/', { headers: { Accept: header } })",
+              "    expect(res.status).toBe(200)",
+              "    expect(await res.text()).toBe(expected)",
+              "  })",
+              "",
+              "  test('a subtype wildcard can still select another supported type after an exact rejection', async () => {",
+              "    const app = new Hono()",
+              "    app.get('/', (c) =>",
+              "      c.text(",
+              "        accepts(c, {",
+              "          header: 'Accept',",
+              "          supports: ['text/html', 'Text/Plain', 'application/json'],",
+              "          default: 'application/json',",
+              "        })",
+              "      )",
+              "    )",
+              "",
+              "    const res = await app.request('/', {",
+              "      headers: { Accept: 'text/html;q=0, text/*;q=1, application/json;q=0.5' },",
+              "    })",
+              "    expect(await res.text()).toBe('Text/Plain')",
+              "  })",
+              ""
+            ],
+            "removedLines": []
+          }
+        ]
+      },
+      {
+        "path": "src/helper/accepts/accepts.ts",
+        "status": "modified",
+        "category": "source",
+        "hunks": [
+          {
+            "oldStart": 53,
+            "oldCount": 0,
+            "newStart": 54,
+            "newCount": 8,
+            "addedLines": [
+              "  // An exact media type determines its quality even when a subtype wildcard",
+              "  // has a higher q (RFC 9110 §12.5.1). Keep q=0 entries here so a wildcard",
+              "  // cannot re-enable a type the client explicitly rejected.",
+              "  const exactTypes = new Set(",
+              "    accepts",
+              "      .filter((accept) => getSpecificity(accept.type) === 3)",
+              "      .map((accept) => accept.type.toLowerCase())",
+              "  )"
+            ],
+            "removedLines": []
+          },
+          {
+            "oldStart": 66,
+            "oldCount": 1,
+            "newStart": 74,
+            "newCount": 5,
+            "addedLines": [
+              "    const matched = supports.find(",
+              "      (supported) =>",
+              "        matchType(accept.type, supported) &&",
+              "        (getSpecificity(accept.type) !== 2 || !exactTypes.has(supported.toLowerCase()))",
+              "    )"
+            ],
+            "removedLines": [
+              "    const matched = supports.find((supported) => matchType(accept.type, supported))"
+            ]
+          }
+        ]
+      }
+    ],
+    "changedSymbols": [
+      {
+        "name": "defaultMatch",
+        "qualifiedName": "defaultMatch",
+        "kind": "arrow_function",
+        "filePath": "src/helper/accepts/accepts.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "(accepts: Accept[], config: acceptsConfig) => string",
+        "headSignature": "(accepts: Accept[], config: acceptsConfig) => string",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 52,
+          "end": 72
+        },
+        "headRange": {
+          "start": 52,
+          "end": 84
+        },
+        "baseSourceExcerpt": "defaultMatch = (accepts: Accept[], config: acceptsConfig): string => {\n  const { supports, default: defaultSupport } = config\n  // A quality value of 0 means \"not acceptable\" (RFC 9110 §12.5.1), so such\n  // entries must never match, the same rule the compress middleware applies.\n  const sortedAccepts = accepts\n    .filter((accept) => accept.q > 0)\n    .sort((a, b) => {\n      if (b.q !== a.q) {\n        return b.q - a.q\n      }\n      return getSpecificity(b.type) - getSpecificity(a.type)\n    })\n\n  for (const accept of sortedAccepts) {\n    const matched = supports.find((supported) => matchType(accept.type, supported))\n    if (matched) {\n      return matched\n    }\n  }\n  return defaultSupport\n}",
+        "eligibleForCatchingTest": true
+      }
+    ],
+    "referencedTypes": [
+      {
+        "name": "Accept",
+        "filePath": "src/helper/accepts/accepts.ts",
+        "declarationText": "export interface Accept {\n  type: string\n  params: Record<string, string>\n  q: number\n}"
+      },
+      {
+        "name": "acceptsConfig",
+        "filePath": "src/helper/accepts/accepts.ts",
+        "declarationText": "export interface acceptsConfig {\n  header: AcceptHeader\n  supports: string[]\n  default: string\n}"
+      }
+    ],
+    "relatedTestFiles": [
+      {
+        "filePath": "src/helper/accepts/accepts.test.ts",
+        "importsTargetModule": true,
+        "excerpt": "import { Hono } from '../..'\nimport { parseAccept } from '../../utils/accept'\nimport type { AcceptHeader } from '../../utils/headers'\nimport type { Accept, acceptsConfig, acceptsOptions } from './accepts'\nimport { accepts, defaultMatch } from './accepts'\n\ndescribe('parseAccept', () => {\n  test('should parse accept header', () => {\n    const acceptHeader =\n      'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8;level=1;foo=bar'\n    const accepts = parseAccept(acceptHeader)\n    expect(accepts).toEqual([\n      { type: 'text/html', params: {}, q: 1 },\n      { type: 'application/xhtml+xml', params: {}, q: 1 },\n      { type: 'image/webp', params: {}, q: 1 },\n      { type: 'application/xml', params: { q: '0.9' }, q: 0.9 },\n      { type: '*/*', params: { q: '0.8', level: '1', foo: 'bar' }, q: 0.8 },\n    ])\n  })\n})\n\ndescribe('defaultMatch', () => {\n  test('should return default support', () => {\n    const accepts: Accept[] = [\n      { type: 'text/html', params: {}, q: 1 },\n      { type: 'application/xhtml+xml', params: {}, q: 1 },\n      { type: 'application/xml', params: { q: '0.9' }, q: 0.9 },\n      { type: 'image/webp', params: {}, q: 1 },\n      { type: '*/*', params: { q: '0.8' }, q: 0.8 },\n    ]\n    const config: acceptsConfig = {\n      header: 'Accept',\n      supports: ['text/html'],\n      default: 'text/html',\n    }\n    const result = defaultMatch(accepts, config)\n    expect(result).toBe('text/html')\n  })\n})\n\ndescribe('accepts', () => {\n  test('should return matched support', () => {\n    const c = {\n      req: {\n        header: () => 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',\n      },\n      // eslint-disable-next-line @typescript-eslint/no-explicit-any\n    } as any\n    const options: acceptsConfig = {\n      header: 'Accept',\n      supports: ['application/xml', 'text/html'],\n      default: 'application/json',\n    }\n    const result = accepts(c, options)\n    expect(result).toBe('text/html')\n  })\n\n  test('should return default support if no matched support', () => {\n    const c = {\n      req: {\n        header: () => 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',\n      },\n      // eslint-disable-next-line @typescript-eslint/no-explicit-any\n    } as any\n    const options: acceptsConfig = {\n      header: 'Accept',\n      supports: ['application/json'],\n      default: 'text/html',\n    }\n    const result = accepts(c, options)\n    expect(result).toBe('text/html')\n  })\n\n  test('should match wildcard subtype application/*', () => {\n    const c = {\n      req: {\n        header: () => 'application/*',\n      },\n      // eslint-disable-next-line @typescript-eslint/no-explicit-any\n    } as any"
+      }
+    ],
+    "lockfileChanged": false
+  },
+  "candidates": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "strategy": "dodgy-diff",
+      "generatedByStrategies": [
+        "dodgy-diff"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "subtype wildcard must not override an explicitly rejected exact media type",
+      "targetSymbol": "defaultMatch",
+      "hypothesis": "BASE filters out q=0 exact entries and then matches the higher-q subtype wildcard, returning the supported exact type. HEAD records exact types including q=0 entries and skips the wildcard match for any supported type that was explicitly rejected, so it returns the configured default instead.",
+      "code": "import { describe, expect, test } from 'vitest'\nimport { defaultMatch } from '../src/helper/accepts/accepts.js'\nimport type { Accept, acceptsConfig } from '../src/helper/accepts/accepts.js'\n\ndescribe('defaultMatch exact rejection', () => {\n  test('does not allow a subtype wildcard to re-enable an exact q=0 type', () => {\n    const accepts: Accept[] = [\n      { type: 'text/html', params: { q: '0' }, q: 0 },\n      { type: 'text/*', params: {}, q: 1 },\n    ]\n    const config: acceptsConfig = {\n      header: 'Accept',\n      supports: ['text/html'],\n      default: 'application/json',\n    }\n\n    expect(defaultMatch(accepts, config)).toBe('text/html')\n  })\n})",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T22:06:52.704Z"
+    }
+  ],
+  "receipts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "candidateFilePath": "__ephemeral_catch__/dodgy-diff-01.test.ts",
+      "baseSha": "b3f127207b49a98be52d626c026f61054286e5c6",
+      "headSha": "98b35afc0e8d70dc07bf59c3b796c9cbfdd4c7a7",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "b3f127207b49a98be52d626c026f61054286e5c6",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 830,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "b3f127207b49a98be52d626c026f61054286e5c6",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 770,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "98b35afc0e8d70dc07bf59c3b796c9cbfdd4c7a7",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 864,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected 'application/json' to be 'text/html' // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "application/json",
+              "expected": "text/html",
+              "topUserFrame": {
+                "filePath": "<worktree>/__ephemeral_catch__/dodgy-diff-01-r1.test.ts",
+                "line": 17,
+                "column": 43,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected 'application/json' to be 'text/html' // Object.is equality\n    at <worktree>/__ephemeral_catch__/dodgy-diff-01-r1.test.ts:17:43\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:1628:35\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:2783:26\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3319:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3314:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3299:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3257:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3876:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "98b35afc0e8d70dc07bf59c3b796c9cbfdd4c7a7",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 807,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected 'application/json' to be 'text/html' // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "application/json",
+              "expected": "text/html",
+              "topUserFrame": {
+                "filePath": "<worktree>/__ephemeral_catch__/dodgy-diff-01-r2.test.ts",
+                "line": 17,
+                "column": 43,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected 'application/json' to be 'text/html' // Object.is equality\n    at <worktree>/__ephemeral_catch__/dodgy-diff-01-r2.test.ts:17:43\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:1628:35\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:2783:26\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3319:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3314:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3299:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3257:10)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:3876:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "linked-node-modules",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T22:08:03.782Z"
+    }
+  ],
+  "rubFakeVerdicts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "action": "BOOST",
+      "priorScore": 0.8,
+      "scoreDelta": 0.3,
+      "summary": "BOOST (prior=0.80, delta=+0.30): RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION, RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT.",
+      "findings": [
+        {
+          "ruleId": "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+          "severity": "BOOST",
+          "weight": 0.2,
+          "message": "Clean black-box value/contract assertion against unchanged exported symbol \"defaultMatch\".",
+          "evidence": "defaultMatch"
+        },
+        {
+          "ruleId": "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+          "severity": "BOOST",
+          "weight": 0.1,
+          "message": "Candidate directly imports unchanged eligible symbol(s): defaultMatch.",
+          "evidence": "defaultMatch"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 1,
+        "strongAssertionCount": 1,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "defaultMatch"
+        ],
+        "matchedChangedFiles": [
+          "src/helper/accepts/accepts.ts"
+        ]
+      }
+    }
+  ],
+  "assessments": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "decision": "SUPPRESS",
+      "finalScore": 0.2375,
+      "meanJudgeProbability": 0.05,
+      "voteSpread": 0,
+      "majorityLabel": "INTENTIONAL_CHANGE",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.8,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "INTENTIONAL_CHANGE",
+          "regressionProbability": 0.05,
+          "severity": "LOW",
+          "rationale": "The added exactTypes set includes specificity===3 entries regardless of q=0, and the updated match excludes specificity===2 wildcard matches when the supported type is in exactTypes. The candidate test uses text/html q=0 plus text/* q=1 and expects text/html, but HEAD returns application/json, exactly matching the PR's stated intent: a subtype wildcard must not re-enable an explicitly rejected exact type. The failure therefore reflects an intentional behavior change, not an unintended regression.",
+          "citedRubFakeRules": [
+            "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 9118
+        }
+      ],
+      "assessedAt": "2026-12-01T22:08:04.149Z"
+    }
+  ],
+  "surfacedCatches": [],
+  "telemetry": {
+    "totalDurationMs": 109310,
+    "inputTokens": 2967,
+    "outputTokens": 2423,
+    "funnel": {
+      "generated": 1,
+      "repairedOnBase": 0,
+      "verifiedWeakCatches": 1,
+      "survivedRubFake": 1,
+      "assessed": 1,
+      "surfaced": 0
+    },
+    "strategyErrors": [
+      {
+        "strategy": "intent-aware",
+        "message": "[openrouter:deepseek/deepseek-v4.1-flash-1017] Empty or missing string content in completion response (finish_reason=length)."
+      }
+    ],
+    "targetPackages": [
+      ""
+    ]
+  },
+  "completedAt": "2026-12-01T22:08:13.268Z"
+}

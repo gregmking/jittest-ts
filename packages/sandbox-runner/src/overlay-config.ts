@@ -28,6 +28,14 @@ export interface GenerateOverlayConfigInput {
 }
 
 /**
+ * `file://` URL for an absolute POSIX path (e.g. a container path generated on a Windows host),
+ * percent-encoding every segment so `#`, `?`, `%`, and spaces cannot change the URL's meaning.
+ */
+export function posixPathToFileUrl(posixAbsPath: string): string {
+  return `file://${posixAbsPath.split('/').map(encodeURIComponent).join('/')}`;
+}
+
+/**
  * Generates a temporary Vitest overlay config that merges the target repository's own
  * configuration (object or factory exports, including Vitest `projects`/`workspace` entries)
  * while enforcing sandbox isolation, single-candidate scoping, structured reporting, and
@@ -45,7 +53,7 @@ export function generateVitestOverlayConfigSource(input: GenerateOverlayConfigIn
   const callerRoot = toPosix(input.callerRepoRootAbsPath);
   const targetImportUrl = input.targetVitestConfigAbsPath
     ? input.targetVitestConfigAbsPath.startsWith('/')
-      ? `file://${encodeURI(input.targetVitestConfigAbsPath)}`
+      ? posixPathToFileUrl(input.targetVitestConfigAbsPath)
       : pathToFileURL(input.targetVitestConfigAbsPath).href
     : null;
   const targetConfigDir = input.targetVitestConfigAbsPath

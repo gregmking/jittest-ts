@@ -3,6 +3,8 @@ import type { PrVerificationReport } from '@jittest-ts/core';
 import {
   STICKY_COMMENT_MARKER,
   escapeJsonForScript,
+  mdCode,
+  mdInline,
   renderBenchmarkViewerHtml,
   renderReportHtml,
   renderReportMarkdown,
@@ -113,7 +115,7 @@ describe('report renderers', () => {
     expect(md).toContain('Lower bound \\| dropped');
     // Fence must be longer than the triple backticks inside the candidate code.
     expect(md).toContain('````ts');
-    expect(md).toContain('Generation strategy `intent-aware` failed: HTTP 503');
+    expect(md).toContain('Generation strategy "intent-aware" failed: HTTP 503');
     expect(md).toContain('self-preference risk');
     expect(md).toContain('jittest-ts 0.1.0');
   });
@@ -123,7 +125,7 @@ describe('report renderers', () => {
     expect(renderReportMarkdown(empty)).toContain('## jittest-ts: no regressions caught');
     const text = renderReportText(makeReport());
     expect(text).toContain('surfaced=1');
-    expect(text).toContain('intent-aware failed: HTTP 503');
+    expect(text).toContain('Generation strategy "intent-aware" failed: HTTP 503');
   });
 });
 
@@ -137,9 +139,11 @@ describe('package-level generation failures', () => {
       },
     });
     expect(renderReportMarkdown(report)).toContain(
-      'Candidate generation failed for package `packages/b`: HTTP 400',
+      'Candidate generation failed for package "packages/b": HTTP 400',
     );
-    expect(renderReportText(report)).toContain('package packages/b failed: HTTP 400');
+    expect(renderReportText(report)).toContain(
+      'Candidate generation failed for package "packages/b": HTTP 400',
+    );
   });
 
   it('embeds sticky comment marker when requested in Markdown', () => {
@@ -223,5 +227,35 @@ describe('package-level generation failures', () => {
     expect(html).toContain('/cases/repo-bug-01');
     expect(html).not.toContain('<script>boom()</script>');
     expect(html).toContain('&lt;script&gt;boom()&lt;/script&gt;');
+  });
+});
+
+describe('untrusted text in PR comments (S8) and standalone HTML CSP (S13)', () => {
+  it('neutralizes HTML, mentions, issue refs, links, and the sticky marker', () => {
+    const out = mdInline(
+      `@everyone see #12 <img src=x onerror=alert(1)> [click](https://evil.example) ${STICKY_COMMENT_MARKER}\n**bold**`,
+    );
+    expect(out).not.toContain('<img');
+    expect(out).toContain('&lt;img');
+    expect(out).toContain('@​everyone');
+    expect(out).toContain('#​12');
+    expect(out).toContain(String.raw`\[click\]`);
+    expect(out).toContain(String.raw`\*\*bold\*\*`);
+    expect(out).not.toContain(STICKY_COMMENT_MARKER);
+    expect(out).not.toContain('\n');
+  });
+
+  it('wraps identifiers in backtick fences they cannot close', () => {
+    expect(mdCode('a`b')).toBe('``a`b``');
+    expect(mdCode('`x')).toBe('`` `x ``');
+  });
+
+  it('pins inline scripts by hash in a CSP meta tag', () => {
+    const html = renderReportHtml(makeReport());
+    expect(html).toMatch(
+      /<meta http-equiv="Content-Security-Policy" content="default-src 'none';[^"]*script-src 'sha256-[A-Za-z0-9+/=]+'/,
+    );
+    // Deterministic output: rendering twice yields identical documents.
+    expect(renderReportHtml(makeReport())).toBe(html);
   });
 });

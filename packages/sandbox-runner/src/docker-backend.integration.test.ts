@@ -1,13 +1,20 @@
+import { execFile } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { promisify } from 'node:util';
 import { afterEach, describe, expect, it } from 'vitest';
 import { openSandboxSession } from '@jittest-ts/core';
 import { runGit } from '@jittest-ts/platform';
 import { DockerSandboxBackend, isDockerAvailable } from './docker-backend.js';
 import { verifyCandidate } from './verifier.js';
 
+const execFileAsync = promisify(execFile);
 const dockerReady = await isDockerAvailable();
+// CI sets JITTEST_REQUIRE_DOCKER=1 on Linux legs so a broken daemon fails loudly instead of skipping.
+if (!dockerReady && process.env.JITTEST_REQUIRE_DOCKER === '1') {
+  throw new Error('JITTEST_REQUIRE_DOCKER=1 but no Linux-container Docker daemon is reachable.');
+}
 
 const tempDirs: string[] = [];
 async function makeTempDir(prefix: string): Promise<string> {
@@ -123,5 +130,59 @@ describe.skipIf(!dockerReady)('DockerSandboxBackend (real container integration)
       runIndex: 1,
     });
     expect(netReceipt.outcome).toBe('SANDBOX_VIOLATION');
-  }, 180_000);
+
+    // 4. Receipts pin the image actually used (S11).
+    expect(catchReceipt.environment?.image).toMatch(/node/);
+
+    // 5. An uncaught EROFS from a workspace write is a sandbox refusal, never a head "crash" (B20).
+    const erofsReceipt = await session.backend.runCandidate({
+      prepared: session.prepared,
+      revision: 'head',
+      candidateId: 'docker-erofs',
+      candidateCode: [
+        "import fs from 'node:fs';",
+        "import { it } from 'vitest';",
+        "it('writes into the workspace', () => { fs.mkdirSync('/workspace/.cache-x'); });",
+      ].join('\n'),
+      runIndex: 1,
+    });
+    expect(erofsReceipt.outcome).toBe('SANDBOX_VIOLATION');
+
+    // 6. The host home directory is not visible inside the container.
+    const hostHome = os.homedir();
+    const homeReceipt = await session.backend.runCandidate({
+      prepared: session.prepared,
+      revision: 'base',
+      candidateId: 'docker-home',
+      candidateCode: [
+        "import fs from 'node:fs';",
+        "import os from 'node:os';",
+        "import { expect, it } from 'vitest';",
+        "it('cannot see the host home directory', () => {",
+        `  expect(fs.existsSync(${JSON.stringify(hostHome)})).toBe(false);`,
+        "  expect(os.homedir()).toBe('/tmp');",
+        '});',
+      ].join('\n'),
+      runIndex: 1,
+    });
+    expect(homeReceipt.outcome).toBe('PASS');
+
+    // 7. A forced timeout leaves zero containers behind for this run.
+    const hang = await session.backend.runCandidate({
+      prepared: session.prepared,
+      revision: 'base',
+      candidateId: 'docker-hang',
+      candidateCode: "import { it } from 'vitest'; it('hangs', () => { for (;;) {} });",
+      runIndex: 1,
+      processTimeoutMs: 8_000,
+    });
+    expect(hang.outcome).toBe('SANDBOX_VIOLATION');
+    const { stdout } = await execFileAsync('docker', [
+      'ps',
+      '-aq',
+      '--filter',
+      `label=jittest.runId=${session.prepared.runId}`,
+    ]);
+    expect(stdout.trim()).toBe('');
+  }, 240_000);
 });

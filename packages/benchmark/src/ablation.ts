@@ -1,14 +1,23 @@
 import {
   clamp01,
   round4,
-  type CandidateVerificationReceipt,
   type GeneratedCandidate,
   type GenerationStrategy,
   type PrVerificationReport,
   type RubFakeRuleId,
   type RubFakeVerdict,
 } from '@jittest-ts/core';
-import { fuseJudgeVotes, type AssessorConfig } from '@jittest-ts/assessor';
+import {
+  DEFAULT_DISAGREEMENT_PENALTY,
+  DEFAULT_MAX_SURFACED_PER_PR,
+  DEFAULT_RUBFAKE_WEIGHT,
+  DEFAULT_SURFACE_THRESHOLD,
+  catchDedupKey,
+  fuseJudgeVotes,
+  resolveFusionConfig,
+  selectSurfacedCatches,
+  type AssessorConfig,
+} from '@jittest-ts/assessor';
 import { evaluateRubFake, type RubFakeConfig } from '@jittest-ts/rubfake';
 import {
   filterManifestCases,
@@ -19,6 +28,7 @@ import {
 import {
   comparePairedOutcomesMcNemar,
   evaluateArmOutcomes,
+  holmAdjust,
   type ArmEvaluationMetrics,
   type ModelPricePerMillion,
   type PairedMcNemarResult,
@@ -45,16 +55,37 @@ function candidateMatchesStrategy(
   return strategies.includes(mode);
 }
 
-function dedupKey(
-  cand: GeneratedCandidate,
-  receipt: CandidateVerificationReceipt,
-  rubFake: RubFakeVerdict,
-): string {
-  const primaryFile = rubFake.metrics.matchedChangedFiles[0] ?? 'unknown-file';
-  const primarySymbol =
-    cand.targetSymbol ?? rubFake.metrics.targetedChangedSymbols[0] ?? 'unknown-symbol';
-  const headOutcome = receipt.headRuns[0]?.outcome ?? 'NONE';
-  return `${primaryFile}::${primarySymbol}::${headOutcome}`;
+/**
+ * Tokens an arm would have spent, from the report's per-role usage (schema 1.2): generation for
+ * the strategies the arm keeps, all repair usage, and only the judges the arm keeps. Older
+ * reports without `usageByRole` fall back to the full run's totals (V1).
+ */
+function armTokens(
+  report: PrVerificationReport,
+  strategyMode: GenerationStrategy | 'both',
+  judgeIds: readonly string[] | undefined,
+): { inputTokens: number; outputTokens: number; attributed: boolean } {
+  const byRole = report.telemetry.usageByRole;
+  if (!byRole) {
+    return {
+      inputTokens: report.telemetry.inputTokens,
+      outputTokens: report.telemetry.outputTokens,
+      attributed: false,
+    };
+  }
+  let inputTokens = byRole.repair.inputTokens;
+  let outputTokens = byRole.repair.outputTokens;
+  for (const [strategy, u] of Object.entries(byRole.generation)) {
+    if (strategyMode !== 'both' && strategy !== strategyMode) continue;
+    inputTokens += u.inputTokens;
+    outputTokens += u.outputTokens;
+  }
+  for (const [judgeId, u] of Object.entries(byRole.judges)) {
+    if (judgeIds !== undefined && !judgeIds.includes(judgeId)) continue;
+    inputTokens += u.inputTokens;
+    outputTokens += u.outputTokens;
+  }
+  return { inputTokens, outputTokens, attributed: true };
 }
 
 /**
@@ -72,11 +103,10 @@ export function rescoreReportOffline(
     ...options.assessorConfig,
     ...(disableRubFake ? { rubFakeWeight: 0 } : {}),
   };
-  const surfaceThreshold = clamp01(assessorConfig.surfaceThreshold ?? 0.7);
-  const maxSurfaced = Math.max(0, assessorConfig.maxSurfacedPerPr ?? 3);
+  const surfaceThreshold = resolveFusionConfig(assessorConfig).thresholds.surface;
+  const maxSurfaced = Math.max(0, assessorConfig.maxSurfacedPerPr ?? DEFAULT_MAX_SURFACED_PER_PR);
 
   const receiptById = new Map(report.receipts.map((r) => [r.candidateId, r]));
-  const rubFakeById = new Map(report.rubFakeVerdicts.map((v) => [v.candidateId, v]));
   const assessmentById = new Map(report.assessments.map((a) => [a.candidateId, a]));
 
   const filteredCandidates = report.candidates.filter((c) =>
@@ -87,8 +117,8 @@ export function rescoreReportOffline(
     candidateId: string;
     finalScore: number;
     rubFakePriorScore: number;
-    surfaced: boolean;
-    key: string;
+    surfaceable: boolean;
+    dedupKey: string;
   }
 
   let repairedOnBase = 0;
@@ -103,18 +133,18 @@ export function rescoreReportOffline(
     if (receipt?.verdict !== 'VERIFIED_WEAK_CATCH') continue;
     verifiedWeakCatches += 1;
 
-    let rubFake = rubFakeById.get(cand.candidateId);
-    if (!rubFake || options.rubFakeConfig !== undefined) {
-      rubFake = evaluateRubFake({
-        candidateCode: cand.code,
-        receipt,
-        diffContext: report.diffContext,
-        ...(spec.packageRelativeDir !== undefined
-          ? { packageRelativeDir: spec.packageRelativeDir }
-          : {}),
-        ...(options.rubFakeConfig !== undefined ? { config: options.rubFakeConfig } : {}),
-      });
-    }
+    // RubFake is re-evaluated for EVERY arm (baseline included) with the package the candidate
+    // actually ran in, so arm deltas isolate the change under study rather than mixing in
+    // stored-vs-current code or package-scope drift (V2).
+    const packageRelativeDir = cand.packageRelativeDir ?? spec.packageRelativeDir;
+    const rubFake: RubFakeVerdict = evaluateRubFake({
+      candidateCode: cand.code,
+      receipt,
+      diffContext: report.diffContext,
+      ...(packageRelativeDir !== undefined ? { packageRelativeDir } : {}),
+      ...(options.rubFakeConfig !== undefined ? { config: options.rubFakeConfig } : {}),
+    });
+    const dedupKey = catchDedupKey({ candidate: cand, receipt, rubFake });
 
     const isKilled = !disableRubFake && rubFake.action === 'KILL';
     if (!isKilled) survivedRubFake += 1;
@@ -124,8 +154,8 @@ export function rescoreReportOffline(
         candidateId: cand.candidateId,
         finalScore: 0,
         rubFakePriorScore: 0,
-        surfaced: false,
-        key: dedupKey(cand, receipt, rubFake),
+        surfaceable: false,
+        dedupKey,
       });
       continue;
     }
@@ -141,8 +171,8 @@ export function rescoreReportOffline(
         candidateId: cand.candidateId,
         finalScore,
         rubFakePriorScore: effectivePrior,
-        surfaced: finalScore >= surfaceThreshold,
-        key: dedupKey(cand, receipt, rubFake),
+        surfaceable: finalScore >= surfaceThreshold,
+        dedupKey,
       });
       continue;
     }
@@ -165,8 +195,8 @@ export function rescoreReportOffline(
         candidateId: cand.candidateId,
         finalScore: fallbackScore,
         rubFakePriorScore: effectivePrior,
-        surfaced: canSurface,
-        key: dedupKey(cand, receipt, rubFake),
+        surfaceable: canSurface,
+        dedupKey,
       });
       continue;
     }
@@ -177,27 +207,14 @@ export function rescoreReportOffline(
       candidateId: cand.candidateId,
       finalScore: fused.finalScore,
       rubFakePriorScore: effectivePrior,
-      surfaced: fused.decision === 'SURFACE_CATCH',
-      key: dedupKey(cand, receipt, rubFake),
+      surfaceable: fused.decision === 'SURFACE_CATCH',
+      dedupKey,
     });
   }
 
-  scoredEntries.sort(
-    (a, b) =>
-      b.finalScore - a.finalScore ||
-      b.rubFakePriorScore - a.rubFakePriorScore ||
-      a.candidateId.localeCompare(b.candidateId),
-  );
-
-  let surfacedCount = 0;
-  const seenKeys = new Set<string>();
-  for (const entry of scoredEntries) {
-    if (surfacedCount >= maxSurfaced) break;
-    if (!entry.surfaced) continue;
-    if (seenKeys.has(entry.key)) continue;
-    seenKeys.add(entry.key);
-    surfacedCount += 1;
-  }
+  const { ranked, surfaced } = selectSurfacedCatches(scoredEntries, maxSurfaced);
+  const surfacedCount = surfaced.length;
+  const tokens = armTokens(report, strategyMode, options.judgeIds);
 
   return {
     caseId: spec.id,
@@ -206,10 +223,11 @@ export function rescoreReportOffline(
     repoId: spec.repoId,
     split: spec.split,
     predictedPositive: surfacedCount > 0,
-    topScore: scoredEntries[0]?.finalScore ?? 0,
+    topScore: ranked[0]?.finalScore ?? 0,
     durationMs: report.telemetry.totalDurationMs,
-    inputTokens: report.telemetry.inputTokens,
-    outputTokens: report.telemetry.outputTokens,
+    inputTokens: tokens.inputTokens,
+    outputTokens: tokens.outputTokens,
+    tokensAttributed: tokens.attributed,
     funnel: {
       generated: filteredCandidates.length,
       repairedOnBase,
@@ -424,6 +442,13 @@ export function runAblationSuite(
     });
   }
 
+  // Holm-Bonferroni across every arm compared against the baseline (V5).
+  const compared = arms.filter((a) => a.vsBaselineMcNemar !== undefined);
+  const adjusted = holmAdjust(compared.map((a) => a.vsBaselineMcNemar!.pValue));
+  compared.forEach((a, i) => {
+    a.vsBaselineMcNemar!.pValueHolm = adjusted[i]!;
+  });
+
   return {
     manifestName: manifest.name,
     split,
@@ -459,9 +484,11 @@ export interface CalibrationResult {
   evalDefault: ArmEvaluationMetrics;
   evalCalibrated: ArmEvaluationMetrics;
   evalMcNemar: PairedMcNemarResult;
+  /** Drop-in `jittest.config.json` keys reproducing the calibrated fusion exactly (V3). */
   jittestConfigSnippet: {
     rubfakeWeight: number;
     surfaceThreshold: number;
+    disagreementPenalty: number;
   };
 }
 
@@ -505,9 +532,10 @@ export function calibrateFusion(
   }
 
   const defaultParams: CalibratedFusionParams = {
-    rubFakeWeight: options.baseAssessorConfig?.rubFakeWeight ?? 0.25,
-    surfaceThreshold: options.baseAssessorConfig?.surfaceThreshold ?? 0.7,
-    disagreementPenalty: options.baseAssessorConfig?.disagreementPenalty ?? 0.15,
+    rubFakeWeight: options.baseAssessorConfig?.rubFakeWeight ?? DEFAULT_RUBFAKE_WEIGHT,
+    surfaceThreshold: options.baseAssessorConfig?.surfaceThreshold ?? DEFAULT_SURFACE_THRESHOLD,
+    disagreementPenalty:
+      options.baseAssessorConfig?.disagreementPenalty ?? DEFAULT_DISAGREEMENT_PENALTY,
   };
 
   const evaluateParams = (
@@ -584,6 +612,7 @@ export function calibrateFusion(
     jittestConfigSnippet: {
       rubfakeWeight: best.params.rubFakeWeight,
       surfaceThreshold: best.params.surfaceThreshold,
+      disagreementPenalty: best.params.disagreementPenalty,
     },
   };
 }

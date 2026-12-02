@@ -85,6 +85,8 @@ export interface AssessCandidateInput {
 export interface AssessCandidateResult {
   assessment: CandidateAssessment;
   usage: LlmTokenUsage;
+  /** Usage attributed per judge (for per-role telemetry and offline arm costing). */
+  usageByJudge: Record<string, LlmTokenUsage>;
 }
 
 /**
@@ -111,6 +113,33 @@ export function computeConservativeMajorityLabel(votes: readonly JudgeVote[]): J
 interface Thresholds {
   surface: number;
   borderline: number;
+}
+
+export const DEFAULT_RUBFAKE_WEIGHT = 0.25;
+export const DEFAULT_DISAGREEMENT_PENALTY = 0.15;
+export const DEFAULT_DISAGREEMENT_THRESHOLD = 0.4;
+export const DEFAULT_SURFACE_THRESHOLD = 0.7;
+export const DEFAULT_BORDERLINE_THRESHOLD = 0.45;
+export const DEFAULT_MAX_SURFACED_PER_PR = 3;
+
+/** Effective, clamped fusion parameters (one resolution shared online and offline, D21). */
+export interface FusionConfig {
+  rubFakeWeight: number;
+  disagreementPenalty: number;
+  disagreementThreshold: number;
+  thresholds: Readonly<Thresholds>;
+}
+
+export function resolveFusionConfig(config: AssessorConfig = {}): FusionConfig {
+  return {
+    rubFakeWeight: clamp01(config.rubFakeWeight ?? DEFAULT_RUBFAKE_WEIGHT),
+    disagreementPenalty: clamp01(config.disagreementPenalty ?? DEFAULT_DISAGREEMENT_PENALTY),
+    disagreementThreshold: clamp01(config.disagreementThreshold ?? DEFAULT_DISAGREEMENT_THRESHOLD),
+    thresholds: Object.freeze({
+      surface: clamp01(config.surfaceThreshold ?? DEFAULT_SURFACE_THRESHOLD),
+      borderline: clamp01(config.borderlineThreshold ?? DEFAULT_BORDERLINE_THRESHOLD),
+    }),
+  };
 }
 
 function decideFromScore(
@@ -214,13 +243,8 @@ export function fuseJudgeVotes(
   rubFakePriorScore: number,
   config: AssessorConfig = {},
 ): FusedVoteOutcome {
-  const rubFakeWeight = clamp01(config.rubFakeWeight ?? 0.25);
-  const disagreementPenalty = clamp01(config.disagreementPenalty ?? 0.15);
-  const disagreementThreshold = clamp01(config.disagreementThreshold ?? 0.4);
-  const thresholds: Thresholds = {
-    surface: clamp01(config.surfaceThreshold ?? 0.7),
-    borderline: clamp01(config.borderlineThreshold ?? 0.45),
-  };
+  const { rubFakeWeight, disagreementPenalty, disagreementThreshold, thresholds } =
+    resolveFusionConfig(config);
 
   const probs = okVotes.map((v) => v.regressionProbability);
   const meanJudgeProbability = round4(probs.reduce((a, b) => a + b, 0) / probs.length);
@@ -243,10 +267,7 @@ export function fuseJudgeVotes(
 export async function assessCandidate(input: AssessCandidateInput): Promise<AssessCandidateResult> {
   const { candidate, receipt, rubFake, diffContext, judges } = input;
   const config = input.config ?? {};
-  const thresholds: Thresholds = {
-    surface: clamp01(config.surfaceThreshold ?? 0.7),
-    borderline: clamp01(config.borderlineThreshold ?? 0.45),
-  };
+  const { thresholds } = resolveFusionConfig(config);
   const maxParseRetries = Math.max(0, config.maxParseRetries ?? 1);
   const limiter = input.limiter ?? createLimiter(config.llmConcurrency ?? DEFAULT_LLM_CONCURRENCY);
   const now = new Date().toISOString();
@@ -258,6 +279,7 @@ export async function assessCandidate(input: AssessCandidateInput): Promise<Asse
     > &
       Partial<Pick<CandidateAssessment, 'meanJudgeProbability'>>,
     usage: LlmTokenUsage,
+    usageByJudge: Record<string, LlmTokenUsage> = {},
   ): AssessCandidateResult => ({
     assessment: CandidateAssessmentSchema.parse({
       schemaVersion: SCHEMA_VERSION,
@@ -268,6 +290,7 @@ export async function assessCandidate(input: AssessCandidateInput): Promise<Asse
       ...fields,
     }),
     usage,
+    usageByJudge,
   });
 
   const isKilled = rubFake.action === 'KILL';
@@ -323,6 +346,10 @@ export async function assessCandidate(input: AssessCandidateInput): Promise<Asse
   );
   const votes = settled.map((s) => s.vote);
   const usage = sumUsage(settled.map((s) => s.usage));
+  const usageByJudge: Record<string, LlmTokenUsage> = {};
+  judges.forEach((j, i) => {
+    usageByJudge[j.judgeId] = addUsage(usageByJudge[j.judgeId] ?? ZERO_USAGE, settled[i]!.usage);
+  });
   const okVotes = votes.filter((v) => v.parseStatus === 'OK');
 
   // 4. All judges failed -> degrade to RubFake prior, but never surface on the prior alone
@@ -341,6 +368,7 @@ export async function assessCandidate(input: AssessCandidateInput): Promise<Asse
         votes,
       },
       usage,
+      usageByJudge,
     );
   }
 
@@ -359,6 +387,7 @@ export async function assessCandidate(input: AssessCandidateInput): Promise<Asse
       votes,
     },
     usage,
+    usageByJudge,
   );
 }
 
@@ -380,9 +409,14 @@ export interface AssessAndRankResult {
   assessments: CandidateAssessment[];
   surfacedCatches: CandidateAssessment[];
   usage: LlmTokenUsage;
+  usageByJudge: Record<string, LlmTokenUsage>;
 }
 
-function dedupKeyForCatch(item: CandidatePipelineItem): string {
+/**
+ * Surfacing dedup key `(primaryFile, targetSymbol, headOutcome)`: at most one catch per changed
+ * file/symbol/failure mode is surfaced. Shared by the pipeline and offline ablations (D20).
+ */
+export function catchDedupKey(item: CandidatePipelineItem): string {
   const primaryFile = item.rubFake.metrics.matchedChangedFiles[0] ?? 'unknown-file';
   const primarySymbol =
     item.candidate.targetSymbol ??
@@ -390,6 +424,40 @@ function dedupKeyForCatch(item: CandidatePipelineItem): string {
     'unknown-symbol';
   const headOutcome = item.receipt.headRuns[0]?.outcome ?? 'NONE';
   return `${primaryFile}::${primarySymbol}::${headOutcome}`;
+}
+
+export interface RankableCatch {
+  candidateId: string;
+  finalScore: number;
+  rubFakePriorScore: number;
+  /** Whether this candidate's own decision is SURFACE_CATCH. */
+  surfaceable: boolean;
+  dedupKey: string;
+}
+
+/**
+ * Deterministic ranking (finalScore desc, rubFakePriorScore desc, candidateId asc) followed by
+ * per-key dedup and the `maxSurfaced` cap. Returns the input sorted plus the surfaced subset.
+ */
+export function selectSurfacedCatches<T extends RankableCatch>(
+  entries: readonly T[],
+  maxSurfaced: number,
+): { ranked: T[]; surfaced: T[] } {
+  const ranked = [...entries].sort(
+    (a, b) =>
+      b.finalScore - a.finalScore ||
+      b.rubFakePriorScore - a.rubFakePriorScore ||
+      a.candidateId.localeCompare(b.candidateId),
+  );
+  const surfaced: T[] = [];
+  const seenKeys = new Set<string>();
+  for (const entry of ranked) {
+    if (surfaced.length >= Math.max(0, maxSurfaced)) break;
+    if (!entry.surfaceable || seenKeys.has(entry.dedupKey)) continue;
+    seenKeys.add(entry.dedupKey);
+    surfaced.push(entry);
+  }
+  return { ranked, surfaced };
 }
 
 /**
@@ -400,7 +468,7 @@ function dedupKeyForCatch(item: CandidatePipelineItem): string {
 export async function assessAndRankCandidates(
   input: AssessAndRankInput,
 ): Promise<AssessAndRankResult> {
-  const maxSurfaced = Math.max(0, input.config?.maxSurfacedPerPr ?? 3);
+  const maxSurfaced = Math.max(0, input.config?.maxSurfacedPerPr ?? DEFAULT_MAX_SURFACED_PER_PR);
   const limiter = createLimiter(input.config?.llmConcurrency ?? DEFAULT_LLM_CONCURRENCY);
 
   const results = await Promise.all(
@@ -417,28 +485,28 @@ export async function assessAndRankCandidates(
     }),
   );
 
-  // Deterministic ranking: finalScore desc -> rubFakePriorScore desc -> candidateId asc
-  results.sort(
-    (a, b) =>
-      b.assessment.finalScore - a.assessment.finalScore ||
-      b.assessment.rubFakePriorScore - a.assessment.rubFakePriorScore ||
-      a.assessment.candidateId.localeCompare(b.assessment.candidateId),
+  const { ranked, surfaced } = selectSurfacedCatches(
+    results.map((r) => ({
+      candidateId: r.assessment.candidateId,
+      finalScore: r.assessment.finalScore,
+      rubFakePriorScore: r.assessment.rubFakePriorScore,
+      surfaceable: r.assessment.decision === 'SURFACE_CATCH',
+      dedupKey: catchDedupKey(r.item),
+      result: r,
+    })),
+    maxSurfaced,
   );
-
-  const surfacedCatches: CandidateAssessment[] = [];
-  const seenKeys = new Set<string>();
-  for (const entry of results) {
-    if (surfacedCatches.length >= maxSurfaced) break;
-    if (entry.assessment.decision !== 'SURFACE_CATCH') continue;
-    const key = dedupKeyForCatch(entry.item);
-    if (seenKeys.has(key)) continue;
-    seenKeys.add(key);
-    surfacedCatches.push(entry.assessment);
+  const usageByJudge: Record<string, LlmTokenUsage> = {};
+  for (const r of results) {
+    for (const [judgeId, u] of Object.entries(r.usageByJudge)) {
+      usageByJudge[judgeId] = addUsage(usageByJudge[judgeId] ?? ZERO_USAGE, u);
+    }
   }
 
   return {
-    assessments: results.map((r) => r.assessment),
-    surfacedCatches,
+    assessments: ranked.map((r) => r.result.assessment),
+    surfacedCatches: surfaced.map((r) => r.result.assessment),
     usage: sumUsage(results.map((r) => r.usage)),
+    usageByJudge,
   };
 }

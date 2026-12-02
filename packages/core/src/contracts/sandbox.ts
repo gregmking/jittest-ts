@@ -4,6 +4,7 @@ import type {
   Revision,
   RevisionExecutionReceipt,
   SandboxBackendName,
+  SandboxEnvironment,
   SandboxIsolation,
 } from '../schemas/receipt.js';
 
@@ -85,6 +86,11 @@ export interface PreparedRevisions {
   installStrategy: InstallStrategy;
   isolation: SandboxIsolation;
   backendState: SandboxBackendState;
+  /** Backend-specific environment facts copied verbatim into every receipt's `environment`. */
+  environmentDetails?: Omit<
+    SandboxEnvironment,
+    'installStrategy' | 'lockfileChanged' | 'isolation'
+  >;
 }
 
 export interface RunCandidateRequest {

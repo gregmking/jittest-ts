@@ -102,6 +102,7 @@ export async function verifyCandidate(
       installStrategy: prepared.installStrategy,
       lockfileChanged: prepared.lockfileChanged,
       isolation: prepared.isolation,
+      ...prepared.environmentDetails,
     },
     verifiedAt: new Date().toISOString(),
   });

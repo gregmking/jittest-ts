@@ -18,18 +18,28 @@ export {
 } from './config.js';
 export {
   appendGitHubStepSummary,
+  isOwnStickyComment,
   upsertGitHubPrComment,
   type CommentMode,
   type UpsertGitHubPrCommentInput,
   type UpsertGitHubPrCommentResult,
 } from './github-comment.js';
 export { CliUsageError } from './options.js';
+export { RUN_DEFAULTS } from './defaults.js';
+export { resolveModelClients, type ResolvedModelClients } from './models.js';
+export {
+  SANDBOX_HELP,
+  createSandboxBackend,
+  resolveSandboxSettings,
+  type SandboxSettings,
+} from './sandbox-settings.js';
 export { runPrVerificationPipeline, splitBudget } from './pipeline.js';
 export type { PipelineProvenanceInput, RunPrPipelineInput } from './pipeline.js';
 export { PROVIDERS, createLlmClientFromSpec, parseModelSpec } from './providers.js';
 export type { ResolvedModelSpec } from './providers.js';
 export {
   VIEWER_CSP_HEADER,
+  isAllowedViewerHost,
   openUrlInBrowser,
   startReceiptViewerServer,
   type RunningReceiptViewer,
@@ -41,8 +51,12 @@ const DEFAULT_IO: CliIo = {
   stderr: (s) => process.stderr.write(s),
 };
 
-/** Version of the CLI package (read from its package.json next to `src/` or `dist/`). */
+/** Injected by `scripts/bundle-action.mjs` when the CLI is bundled for the GitHub Action. */
+declare const __JITTEST_VERSION__: string | undefined;
+
+/** Version of the CLI package (bundle-injected, else read from its package.json). */
 export function cliVersion(): string {
+  if (typeof __JITTEST_VERSION__ === 'string') return __JITTEST_VERSION__;
   try {
     const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
       version?: unknown;

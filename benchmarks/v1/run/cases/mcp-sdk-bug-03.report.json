@@ -1,0 +1,1727 @@
+{
+  "schemaVersion": "1.1",
+  "provenance": {
+    "toolVersion": "0.1.0",
+    "nodeVersion": "v26.13.1",
+    "platform": "win32-arm64",
+    "config": {
+      "benchmarkCaseId": "mcp-sdk-bug-03",
+      "maxCandidates": 4,
+      "confirmationRuns": 1,
+      "assessKilledCandidatesForAblation": true
+    },
+    "llm": {
+      "generator": {
+        "provider": "openrouter",
+        "model": "deepseek/deepseek-v4.1-flash-1017"
+      },
+      "judges": [
+        {
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017"
+        }
+      ],
+      "judgeIsGenerator": true
+    },
+    "replay": false
+  },
+  "repoRoot": "<capture-tmp>\\jittest-bench-repos\\mcp-sdk",
+  "baseSha": "c05225a636c679870b65f8ca4fe83a76ea1cf113",
+  "headSha": "46d9c9921b6542e813c1ecc5f9fc964085e8e3bb",
+  "diffContext": {
+    "schemaVersion": "1.0",
+    "repoRoot": "<capture-tmp>\\jittest-bench-repos\\mcp-sdk",
+    "baseSha": "c05225a636c679870b65f8ca4fe83a76ea1cf113",
+    "headSha": "46d9c9921b6542e813c1ecc5f9fc964085e8e3bb",
+    "extractedAt": "2026-12-01T21:47:49.081Z",
+    "changeMetadata": {
+      "commitMessages": [],
+      "prTitle": "refactor: simplify PerRequestHTTPServerTransport in perRequestTransport.ts",
+      "prBody": "Routine internal readability cleanup with no intended behavioral change."
+    },
+    "owningPackages": [
+      {
+        "name": "@modelcontextprotocol/server",
+        "rootDir": "<capture-tmp>\\jittest-bench-repos\\mcp-sdk\\packages\\server",
+        "relativeRootDir": "packages/server",
+        "packageManager": "pnpm",
+        "tsconfigPath": "packages/server/tsconfig.json",
+        "vitestConfigPath": "packages/server/vitest.config.js"
+      }
+    ],
+    "changedFiles": [
+      {
+        "path": ".changeset/forwarded-notification-params.md",
+        "status": "deleted",
+        "category": "other",
+        "hunks": [
+          {
+            "oldStart": 1,
+            "oldCount": 5,
+            "newStart": 0,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "---",
+              "'@modelcontextprotocol/server': minor",
+              "---",
+              "",
+              "`ServerEvent` takes optional `params`, which the `subscriptions/listen` router delivers with its own subscription ID, so a gateway can forward change notifications with their `_meta` and extension params."
+            ]
+          }
+        ]
+      },
+      {
+        "path": ".changeset/per-request-transport-revision.md",
+        "status": "deleted",
+        "category": "other",
+        "hunks": [
+          {
+            "oldStart": 1,
+            "oldCount": 5,
+            "newStart": 0,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "---",
+              "'@modelcontextprotocol/server': patch",
+              "---",
+              "",
+              "Connecting a `Server` or `McpServer` to a `PerRequestHTTPServerTransport` classified at a modern revision that `supportedProtocolVersions` lists and the SDK implements now binds that revision, instead of answering `-32022`."
+            ]
+          }
+        ]
+      },
+      {
+        "path": "docs/advanced/low-level-server.md",
+        "status": "modified",
+        "category": "other",
+        "hunks": [
+          {
+            "oldStart": 123,
+            "oldCount": 2,
+            "newStart": 122,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "For a custom HTTP entry built from `classifyInboundRequest` and `PerRequestHTTPServerTransport`, list the modern revision in the server's `supportedProtocolVersions`: `server.connect(transport)` then binds the instance to the revision the transport was classified at, and a modern revision the server does not list, or the SDK does not implement, is answered with `-32022`. Read the client's identity from `ctx.mcpReq.envelope`; the deprecated `getClientVersion()` and `getClientCapabilities()` stay empty on such an instance. Use a fresh instance for each per-request exchange, as the built-in HTTP entry does.",
+              ""
+            ]
+          }
+        ]
+      },
+      {
+        "path": "docs/migration/support-2026-07-28.md",
+        "status": "modified",
+        "category": "other",
+        "hunks": [
+          {
+            "oldStart": 15,
+            "oldCount": 2,
+            "newStart": 15,
+            "newCount": 1,
+            "addedLines": [
+              "below."
+            ],
+            "removedLines": [
+              "below, or by listing the revision on a hand-built server connected to a",
+              "`PerRequestHTTPServerTransport` (see [the low-level server guide](../advanced/low-level-server.md))."
+            ]
+          }
+        ]
+      },
+      {
+        "path": "docs/servers/notifications.md",
+        "status": "modified",
+        "category": "other",
+        "hunks": [
+          {
+            "oldStart": 105,
+            "oldCount": 2,
+            "newStart": 104,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "When forwarding another server's notifications, include their params on the event: `bus.publish({ kind: 'tools_list_changed', params: notification.params })`. The router preserves custom `_meta` and extension params while replacing the subscription ID with the receiving stream's ID. For `resource_updated`, the event's `uri` controls both filtering and the delivered URI.",
+              ""
+            ]
+          }
+        ]
+      },
+      {
+        "path": "packages/server/src/server/perRequestTransport.ts",
+        "status": "modified",
+        "category": "source",
+        "hunks": [
+          {
+            "oldStart": 117,
+            "oldCount": 2,
+            "newStart": 116,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "let readClassification: (transport: PerRequestHTTPServerTransport) => MessageClassification;",
+              ""
+            ]
+          },
+          {
+            "oldStart": 123,
+            "oldCount": 3,
+            "newStart": 120,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              " *",
+              " * Connecting a `Server` binds the instance to the classified modern revision",
+              " * when its `supportedProtocolVersions` lists it and the SDK implements it."
+            ]
+          },
+          {
+            "oldStart": 128,
+            "oldCount": 4,
+            "newStart": 122,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "    static {",
+              "        readClassification = transport => transport._classification;",
+              "    }",
+              ""
+            ]
+          },
+          {
+            "oldStart": 451,
+            "oldCount": 5,
+            "newStart": 441,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "",
+              "/** Package-internal: the classification a per-request transport serves; `undefined` for any other transport. Not public API. */",
+              "export function perRequestClassificationOf(transport: Transport): MessageClassification | undefined {",
+              "    return transport instanceof PerRequestHTTPServerTransport ? readClassification(transport) : undefined;",
+              "}"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "packages/server/src/server/server.ts",
+        "status": "modified",
+        "category": "source",
+        "hunks": [
+          {
+            "oldStart": 63,
+            "oldCount": 1,
+            "newStart": 62,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "    SUPPORTED_MODERN_PROTOCOL_VERSIONS,"
+            ]
+          },
+          {
+            "oldStart": 69,
+            "oldCount": 1,
+            "newStart": 67,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "import { perRequestClassificationOf } from './perRequestTransport';"
+            ]
+          },
+          {
+            "oldStart": 295,
+            "oldCount": 1,
+            "newStart": 292,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "    private _boundFromTransport = false;"
+            ]
+          },
+          {
+            "oldStart": 346,
+            "oldCount": 1,
+            "newStart": 343,
+            "newCount": 3,
+            "addedLines": [
+              "        // A hand-constructed instance is never era-bound, so the handler stays",
+              "        // unreachable behind the era gate until a serving entry (createMcpHandler,",
+              "        // serveStdio) marks the instance as serving the 2026-07-28 era."
+            ],
+            "removedLines": [
+              "        // The handler becomes reachable when a serving entry or connect() binds a modern revision."
+            ]
+          },
+          {
+            "oldStart": 364,
+            "oldCount": 16,
+            "newStart": 362,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "        // A new connection never inherits a binding taken from an earlier per-request transport.",
+              "        if (this._boundFromTransport) {",
+              "            this._boundFromTransport = false;",
+              "            this._negotiatedProtocolVersion = undefined;",
+              "        }",
+              "        // A per-request transport classified at a modern revision this instance lists and the SDK implements binds that revision.",
+              "        const revision = perRequestClassificationOf(transport)?.revision;",
+              "        if (",
+              "            revision !== undefined &&",
+              "            !this._servedModernEra() &&",
+              "            SUPPORTED_MODERN_PROTOCOL_VERSIONS.includes(revision) &&",
+              "            modernProtocolVersions(this._supportedProtocolVersions).includes(revision)",
+              "        ) {",
+              "            this._negotiatedProtocolVersion = revision;",
+              "            this._boundFromTransport = true;",
+              "        }"
+            ]
+          },
+          {
+            "oldStart": 986,
+            "oldCount": 2,
+            "newStart": 969,
+            "newCount": 2,
+            "addedLines": [
+              "     * `initialize`-scoped value. The accessor remains functional — instances serving the",
+              "     * 2026-07-28 era are backfilled per request from the validated envelope."
+            ],
+            "removedLines": [
+              "     * `initialize`-scoped value. The accessor remains functional where `createMcpHandler`",
+              "     * serves the 2026-07-28 era: it backfills it per request from the validated envelope."
+            ]
+          },
+          {
+            "oldStart": 999,
+            "oldCount": 2,
+            "newStart": 982,
+            "newCount": 2,
+            "addedLines": [
+              "     * `initialize`-scoped value. The accessor remains functional — instances serving the",
+              "     * 2026-07-28 era are backfilled per request from the validated envelope."
+            ],
+            "removedLines": [
+              "     * `initialize`-scoped value. The accessor remains functional where `createMcpHandler`",
+              "     * serves the 2026-07-28 era: it backfills it per request from the validated envelope."
+            ]
+          }
+        ]
+      },
+      {
+        "path": "packages/server/src/server/serverEventBus.ts",
+        "status": "modified",
+        "category": "source",
+        "hunks": [
+          {
+            "oldStart": 1,
+            "oldCount": 1,
+            "newStart": 1,
+            "newCount": 1,
+            "addedLines": [
+              "import type { ServerCapabilities, SubscriptionFilter } from '@modelcontextprotocol/core-internal';"
+            ],
+            "removedLines": [
+              "import type { JSONRPCNotification, ServerCapabilities, SubscriptionFilter } from '@modelcontextprotocol/core-internal';"
+            ]
+          },
+          {
+            "oldStart": 12,
+            "oldCount": 2,
+            "newStart": 12,
+            "newCount": 2,
+            "addedLines": [
+              " * The bus carries the EVENT, not the wire shape — the entry's listen router",
+              " * owns subscription-id stamping and per-stream filtering."
+            ],
+            "removedLines": [
+              " * The bus carries the event and any forwarded notification params — the",
+              " * entry's listen router owns subscription-id stamping and per-stream filtering."
+            ]
+          },
+          {
+            "oldStart": 15,
+            "oldCount": 1,
+            "newStart": 15,
+            "newCount": 1,
+            "addedLines": [
+              "export type ServerEvent ="
+            ],
+            "removedLines": [
+              "export type ServerEvent = ("
+            ]
+          },
+          {
+            "oldStart": 19,
+            "oldCount": 5,
+            "newStart": 19,
+            "newCount": 1,
+            "addedLines": [
+              "    | { kind: 'resource_updated'; uri: string };"
+            ],
+            "removedLines": [
+              "    | { kind: 'resource_updated'; uri: string }",
+              ") & {",
+              "    /** Forwarded notification params; the router stamps its own subscription ID and the event's resource URI. */",
+              "    params?: JSONRPCNotification['params'];",
+              "};"
+            ]
+          },
+          {
+            "oldStart": 183,
+            "oldCount": 1,
+            "newStart": 179,
+            "newCount": 1,
+            "addedLines": [
+              "export function serverEventToNotification(event: ServerEvent): { method: string; params?: { uri: string } } {"
+            ],
+            "removedLines": [
+              "export function serverEventToNotification(event: ServerEvent): { method: string; params?: JSONRPCNotification['params'] } {"
+            ]
+          },
+          {
+            "oldStart": 186,
+            "oldCount": 1,
+            "newStart": 182,
+            "newCount": 1,
+            "addedLines": [
+              "            return { method: 'notifications/tools/list_changed' };"
+            ],
+            "removedLines": [
+              "            return { method: 'notifications/tools/list_changed', ...(event.params !== undefined && { params: event.params }) };"
+            ]
+          },
+          {
+            "oldStart": 189,
+            "oldCount": 1,
+            "newStart": 185,
+            "newCount": 1,
+            "addedLines": [
+              "            return { method: 'notifications/prompts/list_changed' };"
+            ],
+            "removedLines": [
+              "            return { method: 'notifications/prompts/list_changed', ...(event.params !== undefined && { params: event.params }) };"
+            ]
+          },
+          {
+            "oldStart": 192,
+            "oldCount": 1,
+            "newStart": 188,
+            "newCount": 1,
+            "addedLines": [
+              "            return { method: 'notifications/resources/list_changed' };"
+            ],
+            "removedLines": [
+              "            return { method: 'notifications/resources/list_changed', ...(event.params !== undefined && { params: event.params }) };"
+            ]
+          },
+          {
+            "oldStart": 195,
+            "oldCount": 1,
+            "newStart": 191,
+            "newCount": 1,
+            "addedLines": [
+              "            return { method: 'notifications/resources/updated', params: { uri: event.uri } };"
+            ],
+            "removedLines": [
+              "            return { method: 'notifications/resources/updated', params: { ...event.params, uri: event.uri } };"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "test/integration/test/server/forwardNotifications.test.ts",
+        "status": "deleted",
+        "category": "test",
+        "hunks": [
+          {
+            "oldStart": 1,
+            "oldCount": 237,
+            "newStart": 0,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "import { createServer } from 'node:http';",
+              "",
+              "import { Client, InMemoryTransport } from '@modelcontextprotocol/client';",
+              "import { toNodeHandler } from '@modelcontextprotocol/node';",
+              "import type { ServerEvent } from '@modelcontextprotocol/server';",
+              "import {",
+              "    classifyInboundRequest,",
+              "    CLIENT_CAPABILITIES_META_KEY,",
+              "    CLIENT_INFO_META_KEY,",
+              "    createMcpHandler,",
+              "    InMemoryServerEventBus,",
+              "    McpServer,",
+              "    PerRequestHTTPServerTransport,",
+              "    PROTOCOL_VERSION_META_KEY,",
+              "    Server,",
+              "    SUBSCRIPTION_ID_META_KEY",
+              "} from '@modelcontextprotocol/server';",
+              "import { listenOnRandomPort } from '@modelcontextprotocol/test-helpers';",
+              "import { describe, expect, it } from 'vitest';",
+              "",
+              "const revision = '2026-07-28';",
+              "const envelope = {",
+              "    [PROTOCOL_VERSION_META_KEY]: revision,",
+              "    [CLIENT_INFO_META_KEY]: { name: 'forwarding-client', version: '1' },",
+              "    [CLIENT_CAPABILITIES_META_KEY]: {}",
+              "};",
+              "",
+              "describe('public gateway serving APIs', () => {",
+              "    it.each([",
+              "        ['tools_list_changed', 'notifications/tools/list_changed'],",
+              "        ['prompts_list_changed', 'notifications/prompts/list_changed'],",
+              "        ['resources_list_changed', 'notifications/resources/list_changed'],",
+              "        ['resource_updated', 'notifications/resources/updated']",
+              "    ] as const)('preserves forwarded %s params on the subscription stream', async (kind, method) => {",
+              "        const bus = new InMemoryServerEventBus();",
+              "        const handler = createMcpHandler(",
+              "            () =>",
+              "                new Server(",
+              "                    { name: 'gateway', version: '1' },",
+              "                    {",
+              "                        capabilities: {",
+              "                            tools: { listChanged: true },",
+              "                            prompts: { listChanged: true },",
+              "                            resources: { listChanged: true, subscribe: true }",
+              "                        }",
+              "                    }",
+              "                ),",
+              "            { bus, keepAliveMs: 0 }",
+              "        );",
+              "        const http = createServer(toNodeHandler(handler));",
+              "        const url = await listenOnRandomPort(http);",
+              "        const abort = new AbortController();",
+              "        try {",
+              "            const response = await fetch(url, {",
+              "                method: 'POST',",
+              "                headers: {",
+              "                    'Content-Type': 'application/json',",
+              "                    Accept: 'application/json, text/event-stream',",
+              "                    'MCP-Protocol-Version': revision,",
+              "                    'Mcp-Method': 'subscriptions/listen'",
+              "                },",
+              "                signal: abort.signal,",
+              "                body: JSON.stringify({",
+              "                    jsonrpc: '2.0',",
+              "                    id: 'downstream',",
+              "                    method: 'subscriptions/listen',",
+              "                    params: {",
+              "                        _meta: envelope,",
+              "                        notifications: {",
+              "                            toolsListChanged: true,",
+              "                            promptsListChanged: true,",
+              "                            resourcesListChanged: true,",
+              "                            resourceSubscriptions: ['file:///config']",
+              "                        }",
+              "                    }",
+              "                })",
+              "            });",
+              "            expect(response.status).toBe(200);",
+              "            const reader = response.body!.getReader();",
+              "            const decoder = new TextDecoder();",
+              "            let buffer = '';",
+              "            const next = async () => {",
+              "                while (!buffer.includes('\\n\\n')) {",
+              "                    const chunk = await reader.read();",
+              "                    if (chunk.done) throw new Error('Subscription ended before notification');",
+              "                    buffer += decoder.decode(chunk.value, { stream: true });",
+              "                }",
+              "                const end = buffer.indexOf('\\n\\n');",
+              "                const frame = buffer.slice(0, end);",
+              "                buffer = buffer.slice(end + 2);",
+              "                return JSON.parse(",
+              "                    frame",
+              "                        .split('\\n')",
+              "                        .find(line => line.startsWith('data: '))!",
+              "                        .slice(6)",
+              "                );",
+              "            };",
+              "            const acknowledgement = await next();",
+              "            expect(acknowledgement.method).toBe('notifications/subscriptions/acknowledged');",
+              "            const params = {",
+              "                _meta: { fixture: 'kept', nested: { value: 7 }, [SUBSCRIPTION_ID_META_KEY]: 'upstream' },",
+              "                extension: { changed: ['one', 'two'] },",
+              "                ...(kind === 'resource_updated' ? { uri: 'file:///upstream' } : {})",
+              "            };",
+              "            const event: ServerEvent = kind === 'resource_updated' ? { kind, uri: 'file:///config', params } : { kind, params };",
+              "            bus.publish(event);",
+              "            expect(await next()).toEqual({",
+              "                jsonrpc: '2.0',",
+              "                method,",
+              "                params: {",
+              "                    ...params,",
+              "                    ...(kind === 'resource_updated' ? { uri: 'file:///config' } : {}),",
+              "                    _meta: { ...params._meta, [SUBSCRIPTION_ID_META_KEY]: 'downstream' }",
+              "                }",
+              "            });",
+              "            expect(params._meta[SUBSCRIPTION_ID_META_KEY]).toBe('upstream');",
+              "            await reader.cancel();",
+              "        } finally {",
+              "            abort.abort();",
+              "            await handler.close();",
+              "            await new Promise<void>((resolve, reject) => http.close(error => (error ? reject(error) : resolve())));",
+              "        }",
+              "    });",
+              "",
+              "    it.each(['Server', 'McpServer'] as const)('admits a classified modern request on a manually connected %s', async kind => {",
+              "        const message = { jsonrpc: '2.0' as const, id: 1, method: 'tools/list', params: { _meta: envelope } };",
+              "        const route = classifyInboundRequest({",
+              "            httpMethod: 'POST',",
+              "            protocolVersionHeader: revision,",
+              "            mcpMethodHeader: message.method,",
+              "            body: message",
+              "        });",
+              "        if (route.kind !== 'modern') throw new Error('Expected modern request');",
+              "        const server =",
+              "            kind === 'Server'",
+              "                ? new Server(",
+              "                      { name: 'gateway', version: '1' },",
+              "                      {",
+              "                          supportedProtocolVersions: [revision],",
+              "                          capabilities: { tools: {} }",
+              "                      }",
+              "                  )",
+              "                : new McpServer(",
+              "                      { name: 'gateway', version: '1' },",
+              "                      {",
+              "                          supportedProtocolVersions: [revision],",
+              "                          capabilities: { tools: {} }",
+              "                      }",
+              "                  );",
+              "        let called = false;",
+              "        const protocol = server instanceof McpServer ? server.server : server;",
+              "        protocol.setRequestHandler('tools/list', () => {",
+              "            called = true;",
+              "            return { tools: [] };",
+              "        });",
+              "        const transport = new PerRequestHTTPServerTransport({ classification: route.classification });",
+              "        try {",
+              "            await server.connect(transport);",
+              "            const response = await transport.handleMessage(route.message);",
+              "            expect(response.status).toBe(200);",
+              "            expect(called).toBe(true);",
+              "            expect(await response.json()).toMatchObject({ id: 1, result: { tools: [] } });",
+              "        } finally {",
+              "            await server.close();",
+              "        }",
+              "    });",
+              "",
+              "    it.each([",
+              "        ['2030-01-01', ['2025-11-25']],",
+              "        [revision, ['2025-11-25']],",
+              "        ['2030-01-01', [revision, '2030-01-01']]",
+              "    ])('answers a %s classification with -32022 when the server lists %j', async (classified, supportedProtocolVersions) => {",
+              "        const server = new Server({ name: 'gateway', version: '1' }, { supportedProtocolVersions, capabilities: { tools: {} } });",
+              "        server.setRequestHandler('tools/list', () => ({ tools: [] }));",
+              "        server.onerror = () => {};",
+              "        const transport = new PerRequestHTTPServerTransport({ classification: { era: 'modern', revision: classified } });",
+              "        try {",
+              "            await server.connect(transport);",
+              "            expect(server.getNegotiatedProtocolVersion()).toBeUndefined();",
+              "            const response = await transport.handleMessage({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: { _meta: envelope } });",
+              "            expect(response.status).toBe(400);",
+              "            expect(await response.json()).toMatchObject({ id: 1, error: { code: -32_022, data: { requested: classified } } });",
+              "        } finally {",
+              "            await server.close();",
+              "        }",
+              "    });",
+              "",
+              "    it('allows a legacy connection after closing a transport-bound modern connection', async () => {",
+              "        const server = new Server(",
+              "            { name: 'gateway', version: '1' },",
+              "            {",
+              "                supportedProtocolVersions: [revision, '2025-11-25']",
+              "            }",
+              "        );",
+              "        const modern = new PerRequestHTTPServerTransport({ classification: { era: 'modern', revision } });",
+              "        let versionInOnclose: string | undefined;",
+              "        server.onclose = () => {",
+              "            versionInOnclose = server.getNegotiatedProtocolVersion();",
+              "        };",
+              "        await server.connect(modern);",
+              "        expect(server.getNegotiatedProtocolVersion()).toBe(revision);",
+              "        await server.close();",
+              "        expect(versionInOnclose).toBe(revision);",
+              "        server.onclose = undefined;",
+              "        const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();",
+              "        const client = new Client({ name: 'legacy-client', version: '1' });",
+              "        try {",
+              "            await server.connect(serverTransport);",
+              "            await client.connect(clientTransport);",
+              "            expect(server.getNegotiatedProtocolVersion()).toBe('2025-11-25');",
+              "        } finally {",
+              "            await client.close();",
+              "            await server.close();",
+              "        }",
+              "    });",
+              "",
+              "    it('allows a legacy connection made from onclose of a transport-bound modern connection', async () => {",
+              "        const server = new Server({ name: 'gateway', version: '1' }, { supportedProtocolVersions: [revision, '2025-11-25'] });",
+              "        await server.connect(new PerRequestHTTPServerTransport({ classification: { era: 'modern', revision } }));",
+              "        const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();",
+              "        let reconnected: Promise<void> | undefined;",
+              "        server.onclose = () => {",
+              "            server.onclose = undefined;",
+              "            reconnected = server.connect(serverTransport);",
+              "        };",
+              "        await server.close();",
+              "        await reconnected;",
+              "        const client = new Client({ name: 'legacy-client', version: '1' });",
+              "        try {",
+              "            await client.connect(clientTransport);",
+              "            expect(server.getNegotiatedProtocolVersion()).toBe('2025-11-25');",
+              "        } finally {",
+              "            await client.close();",
+              "            await server.close();",
+              "        }",
+              "    });",
+              "});"
+            ]
+          }
+        ]
+      }
+    ],
+    "changedSymbols": [
+      {
+        "name": "PerRequestHTTPServerTransport",
+        "qualifiedName": "PerRequestHTTPServerTransport",
+        "kind": "class",
+        "filePath": "packages/server/src/server/perRequestTransport.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "PerRequestHTTPServerTransport",
+        "headSignature": "PerRequestHTTPServerTransport",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 127,
+          "end": 450
+        },
+        "headRange": {
+          "start": 122,
+          "end": 441
+        },
+        "baseSourceExcerpt": "export class PerRequestHTTPServerTransport implements Transport {\n    static {\n        readClassification = transport => transport._classification;\n    }\n\n    onclose?: () => void;\n    onerror?: (error: Error) => void;\n    onmessage?: <T extends JSONRPCMessage>(message: T, extra?: MessageExtraInfo) => void;\n\n    private readonly _classification: MessageClassification;\n    private readonly _responseMode: PerRequestResponseMode;\n\n    private _started = false;\n    private _used = false;\n    private _closed = false;\n    private _terminalDelivered = false;\n    /**\n     * `true` only while the inbound message is being delivered synchronously\n     * to the connected protocol layer. The pre-handler gates (the era\n     * registry gate, the edge→instance handoff check, the missing-handler\n     * rejection) answer inside this window; request handlers always run\n     * after it (the protocol layer defers them to a microtask). An error\n     * sent inside the window is therefore ladder-originated, and an error\n     * sent after it is handler-produced.\n     */\n    private _dispatchWindowOpen = false;\n    private _requestId?: RequestId;\n    private _deferredResponse?: DeferredResponse;\n    private _sse?: SseSink;\n    private _abortCleanup?: () => void;\n    private readonly _keepAliveMs: number;\n\n    constructor(options: PerRequestHTTPServerTransportOptions) {\n        this._classification = options.classification;\n        this._responseMode = options.responseMode ?? 'auto';\n        this._keepAliveMs = options.keepAliveMs ?? DEFAULT_SSE_KEEP_ALIVE_MS;\n    }\n\n    async start(): Promise<void> {\n        if (this._started) {\n            throw new Error('PerRequestHTTPServerTransport is already started');\n        }\n        this._started = true;\n    }\n\n    /**\n     * Serves the single exchange: delivers the classified message to the\n     * connected server instance and resolves with the HTTP response.\n     *\n     * Throws when called a second time (the transport is strictly\n     * single-use), or before a server has been connected to the transport.\n     * The returned promise rejects with a connection-closed error when the\n     * transport is closed before a response was produced (for example because\n     * the client disconnected).\n     */\n    async handleMessage(message: JSONRPCRequest | JSONRPCNotification, extra?: PerRequestMessageExtra): Promise<Response> {\n        if (this._used) {\n            throw new Error('PerRequestHTTPServerTransport serves exactly one exchange; construct a new transport per request');\n        }\n        if (!this._started || this.onmessage === undefined) {\n            throw new Error('PerRequestHTTPServerTransport is not connected: connect a server to this transport before handling a message');\n        }\n        if (this._closed) {\n            throw new Error('PerRequestHTTPServerTransport is closed');\n        }\n        this._used = true;\n\n        const signal = extra?.request?.signal;\n        if (signal?.aborted) {\n            await this.close();\n            throw new SdkError(SdkErrorCode.ConnectionClosed, 'The request was aborted before it could be handled');\n        }\n\n        // authInfo is strictly pass-through from the caller; it is never\n        // derived from the inbound request's headers.\n        const messageExtra: MessageExtraInfo = {\n            classification: this._classification,\n            ...(extra?.request !== undefined && { request: extra.request }),\n            ...(extra?.authInfo !== undefined && { authInfo:\n// ...truncated",
+        "eligibleForCatchingTest": true
+      },
+      {
+        "name": "perRequestClassificationOf",
+        "qualifiedName": "perRequestClassificationOf",
+        "kind": "function",
+        "filePath": "packages/server/src/server/perRequestTransport.ts",
+        "exported": true,
+        "status": "removed",
+        "baseSignature": "(transport: Transport) => MessageClassification | undefined",
+        "signatureChanged": true,
+        "baseRange": {
+          "start": 453,
+          "end": 455
+        },
+        "eligibleForCatchingTest": false
+      },
+      {
+        "name": "readClassification",
+        "qualifiedName": "readClassification",
+        "kind": "variable",
+        "filePath": "packages/server/src/server/perRequestTransport.ts",
+        "exported": false,
+        "status": "removed",
+        "baseSignature": "(transport: PerRequestHTTPServerTransport) => MessageClassification",
+        "signatureChanged": true,
+        "baseRange": {
+          "start": 117,
+          "end": 117
+        },
+        "eligibleForCatchingTest": false
+      },
+      {
+        "name": "connect",
+        "qualifiedName": "Server.connect",
+        "kind": "method",
+        "filePath": "packages/server/src/server/server.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "(transport: Transport) => Promise<void>",
+        "headSignature": "(transport: Transport) => Promise<void>",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 357,
+          "end": 381
+        },
+        "headRange": {
+          "start": 356,
+          "end": 364
+        },
+        "baseSourceExcerpt": "override async connect(transport: Transport): Promise<void> {\n        if (this.transport !== undefined) {\n            throw new SdkError(\n                SdkErrorCode.AlreadyConnected,\n                'Use a separate Server instance per connection: this instance is already connected to a transport. To connect it to a new transport, call close() first.'\n            );\n        }\n        // A new connection never inherits a binding taken from an earlier per-request transport.\n        if (this._boundFromTransport) {\n            this._boundFromTransport = false;\n            this._negotiatedProtocolVersion = undefined;\n        }\n        // A per-request transport classified at a modern revision this instance lists and the SDK implements binds that revision.\n        const revision = perRequestClassificationOf(transport)?.revision;\n        if (\n            revision !== undefined &&\n            !this._servedModernEra() &&\n            SUPPORTED_MODERN_PROTOCOL_VERSIONS.includes(revision) &&\n            modernProtocolVersions(this._supportedProtocolVersions).includes(revision)\n        ) {\n            this._negotiatedProtocolVersion = revision;\n            this._boundFromTransport = true;\n        }\n        await super.connect(transport);\n    }",
+        "eligibleForCatchingTest": true
+      },
+      {
+        "name": "serverEventToNotification",
+        "qualifiedName": "serverEventToNotification",
+        "kind": "function",
+        "filePath": "packages/server/src/server/serverEventBus.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "(event: ServerEvent) => { method: string; params?: JSONRPCNotification[\"params\"]; }",
+        "headSignature": "(event: ServerEvent) => { method: string; params?: { uri: string; }; }",
+        "signatureChanged": true,
+        "baseRange": {
+          "start": 183,
+          "end": 198
+        },
+        "headRange": {
+          "start": 179,
+          "end": 194
+        },
+        "baseSourceExcerpt": "export function serverEventToNotification(event: ServerEvent): { method: string; params?: JSONRPCNotification['params'] } {\n    switch (event.kind) {\n        case 'tools_list_changed': {\n            return { method: 'notifications/tools/list_changed', ...(event.params !== undefined && { params: event.params }) };\n        }\n        case 'prompts_list_changed': {\n            return { method: 'notifications/prompts/list_changed', ...(event.params !== undefined && { params: event.params }) };\n        }\n        case 'resources_list_changed': {\n            return { method: 'notifications/resources/list_changed', ...(event.params !== undefined && { params: event.params }) };\n        }\n        case 'resource_updated': {\n            return { method: 'notifications/resources/updated', params: { ...event.params, uri: event.uri } };\n        }\n    }\n}",
+        "eligibleForCatchingTest": true
+      }
+    ],
+    "referencedTypes": [
+      {
+        "name": "JSONRPCMessage",
+        "filePath": "packages/core-internal/src/types/types.ts",
+        "declarationText": "export type JSONRPCMessage = JSONRPCRequest | JSONRPCNotification | JSONRPCResultResponse | JSONRPCErrorResponse;"
+      },
+      {
+        "name": "MessageExtraInfo",
+        "filePath": "packages/core-internal/src/types/types.ts",
+        "declarationText": "export interface MessageExtraInfo {\n    /**\n     * The original HTTP request.\n     */\n    request?: globalThis.Request;\n\n    /**\n     * Protocol-era classification of the message, when the transport\n     * classified it at the edge. Validated by the protocol layer against the\n     * instance's negotiated era at dispatch (the edge→instance handoff\n     * check); it does not select the era itself.\n     */\n    classification?: MessageClassification;\n\n    /**\n     * The authentication information.\n     */\n    authInfo?: AuthInfo;\n\n    /**\n     * Callback to close the SSE stream for this request, triggering client reconnection.\n     * Only available when using {@linkcode @modelcontextprotocol/node!streamableHttp.NodeStreamableHTTPServerTransport | NodeStreamableHTTPServerTransport} with eventStore configured.\n     */\n    closeSSEStream?: () => void;\n\n    /**\n     * Callback to close the standalone GET SSE stream, triggering client reconnection.\n     * Only available when using {@linkcode @modelcontextprotocol/node!streamableHttp.NodeStreamableHTTPServerTransport | NodeStreamableHTTPServerTransport} with eventStore configured.\n     */\n    closeStandaloneSSEStream?: () => void;\n}"
+      },
+      {
+        "name": "MessageClassification",
+        "filePath": "packages/core-internal/src/types/types.ts",
+        "declarationText": "export interface MessageClassification {\n    /**\n     * The wire era the message was classified into: `legacy` for the\n     * 2025-11-25 family of revisions, `modern` for 2026-07-28 and later.\n     */\n    era: 'legacy' | 'modern';\n\n    /**\n     * The exact protocol revision, when the classifier derived one.\n     */\n    revision?: string;\n}"
+      },
+      {
+        "name": "PerRequestResponseMode",
+        "filePath": "packages/server/src/server/perRequestTransport.ts",
+        "declarationText": "export type PerRequestResponseMode = 'auto' | 'sse' | 'json';"
+      },
+      {
+        "name": "RequestId",
+        "filePath": "packages/core-internal/src/types/types.ts",
+        "declarationText": "export type RequestId = Infer<typeof RequestIdSchema>;"
+      },
+      {
+        "name": "DeferredResponse",
+        "filePath": "packages/server/src/server/perRequestTransport.ts",
+        "declarationText": "interface DeferredResponse {\n    promise: Promise<Response>;\n    resolve: (response: Response) => void;\n    reject: (error: Error) => void;\n    settled: boolean;\n}"
+      },
+      {
+        "name": "SseSink",
+        "filePath": "packages/server/src/server/perRequestTransport.ts",
+        "declarationText": "interface SseSink {\n    controller: ReadableStreamDefaultController<Uint8Array>;\n    encoder: InstanceType<typeof TextEncoder>;\n    closed: boolean;\n    keepAliveTimer?: ReturnType<typeof setInterval>;\n}"
+      },
+      {
+        "name": "PerRequestHTTPServerTransportOptions",
+        "filePath": "packages/server/src/server/perRequestTransport.ts",
+        "declarationText": "export interface PerRequestHTTPServerTransportOptions {\n    /** The edge classification of the message this transport will serve. */\n    classification: MessageClassification;\n    /** Response shaping for the exchange; defaults to `auto`. */\n    responseMode?: PerRequestResponseMode;\n    /** SSE keep-alive interval in milliseconds; defaults to `15000`, `0` disables. */\n    keepAliveMs?: number;\n}"
+      },
+      {
+        "name": "JSONRPCRequest",
+        "filePath": "packages/core-internal/src/types/types.ts",
+        "declarationText": "export type JSONRPCRequest = Infer<typeof JSONRPCRequestSchema>;"
+      },
+      {
+        "name": "JSONRPCNotification",
+        "filePath": "packages/core-internal/src/types/types.ts",
+        "declarationText": "export type JSONRPCNotification = Infer<typeof JSONRPCNotificationSchema>;"
+      },
+      {
+        "name": "PerRequestMessageExtra",
+        "filePath": "packages/server/src/server/perRequestTransport.ts",
+        "declarationText": "export interface PerRequestMessageExtra {\n    /**\n     * The original HTTP request. Used for handler context and, when the\n     * runtime provides an abort signal on it, to cancel the exchange when the\n     * client disconnects.\n     */\n    request?: globalThis.Request;\n    /**\n     * Validated authentication information supplied by the caller. Strictly\n     * pass-through: the transport never populates this from request headers.\n     */\n    authInfo?: AuthInfo;\n}"
+      },
+      {
+        "name": "TransportSendOptions",
+        "filePath": "packages/core-internal/src/shared/transport.ts",
+        "declarationText": "export type TransportSendOptions = {\n    /**\n     * If present, `relatedRequestId` is used to indicate to the transport which incoming request to associate this outgoing message with.\n     */\n    relatedRequestId?: RequestId | undefined;\n\n    /**\n     * The resumption token used to continue long-running requests that were interrupted.\n     *\n     * This allows clients to reconnect and continue from where they left off, if supported by the transport.\n     */\n    resumptionToken?: string | undefined;\n\n    /**\n     * A callback that is invoked when the resumption token changes, if supported by the transport.\n     *\n     * This allows clients to persist the latest token for potential reconnection.\n     */\n    onresumptiontoken?: ((token: string) => void) | undefined;\n\n    /**\n     * An abort signal for THIS outbound message's underlying request, when the\n     * transport sends one outbound message per underlying request (the\n     * Streamable HTTP transport's POST-per-request model). Aborting it cancels\n     * the underlying request (and its SSE response stream) without closing the\n     * transport. Transports that share a single channel (stdio, in-memory)\n     * ignore it.\n     */\n   \n// ...truncated"
+      },
+      {
+        "name": "Transport",
+        "filePath": "packages/core-internal/src/shared/transport.ts",
+        "declarationText": "export interface Transport {\n    /**\n     * Starts processing messages on the transport, including any connection steps that might need to be taken.\n     *\n     * This method should only be called after callbacks are installed, or else messages may be lost.\n     *\n     * NOTE: This method should not be called explicitly when using {@linkcode @modelcontextprotocol/client!client/client.Client | Client} or {@linkcode @modelcontextprotocol/server!server/server.Server | Server} classes, as they will implicitly call {@linkcode Transport.start | start()}.\n     */\n    start(): Promise<void>;\n\n    /**\n     * Sends a JSON-RPC message (request or response).\n     *\n     * If present, `relatedRequestId` is used to indicate to the transport which incoming request to associate this outgoing message with.\n     */\n    send(message: JSONRPCMessage, options?: TransportSendOptions): Promise<void>;\n\n    /**\n     * Closes the connection.\n     */\n    close(): Promise<void>;\n\n    /**\n     * `true` when this transport opens one underlying request per outbound\n     * JSON-RPC request (the Streamable HTTP POST-per-request model) and\n     * therefore honors {@linkcode TransportSendOptions.requestSignal}. The\n\n// ...truncated"
+      },
+      {
+        "name": "ServerEvent",
+        "filePath": "packages/server/src/server/serverEventBus.ts",
+        "declarationText": "export type ServerEvent =\n    | { kind: 'tools_list_changed' }\n    | { kind: 'prompts_list_changed' }\n    | { kind: 'resources_list_changed' }\n    | { kind: 'resource_updated'; uri: string };"
+      }
+    ],
+    "relatedTestFiles": [
+      {
+        "filePath": "packages/server/test/server/perRequestTransport.test.ts",
+        "importsTargetModule": true,
+        "excerpt": "/**\n * The per-request HTTP server transport: single-exchange contract, the\n * classification handoff into protocol dispatch, HTTP status mapping for\n * pre-handler rejections, auth-info pass-through, and the close/teardown\n * chain.\n */\nimport type {\n    CallToolResult,\n    JSONRPCNotification,\n    JSONRPCRequest,\n    MessageClassification,\n    ServerContext\n} from '@modelcontextprotocol/core-internal';\nimport {\n    CLIENT_CAPABILITIES_META_KEY,\n    CLIENT_INFO_META_KEY,\n    PROTOCOL_VERSION_META_KEY,\n    ProtocolError,\n    SdkError,\n    SdkErrorCode,\n    setNegotiatedProtocolVersion\n} from '@modelcontextprotocol/core-internal';\nimport { describe, expect, it } from 'vitest';\nimport * as z from 'zod/v4';\n\nimport { PerRequestHTTPServerTransport } from '../../src/server/perRequestTransport';\nimport { Server } from '../../src/server/server';\n\nconst MODERN_REVISION = '2026-07-28';\nconst MODERN: MessageClassification = { era: 'modern', revision: MODERN_REVISION };\nconst LEGACY: MessageClassification = { era: 'legacy' };\n\nconst ENVELOPE = {\n    [PROTOCOL_VERSION_META_KEY]: MODERN_REVISION,\n    [CLIENT_INFO_META_KEY]: { name: 'per-request-test-client', version: '1.0.0' },\n    [CLIENT_CAPABILITIES_META_KEY]: {}\n};\n\n// `meta: null` builds an envelope-less request; the default is the full envelope.\nconst toolsCall = (id = 1, meta: Record<string, unknown> | null = ENVELOPE): JSONRPCRequest =>\n    ({\n        jsonrpc: '2.0',\n        id,\n        method: 'tools/call',\n        params: { name: 'echo', arguments: {}, ...(meta !== null && { _meta: meta }) }\n    }) as JSONRPCRequest;\n\nconst envelopedRequest = (method: string, id = 1): JSONRPCRequest =>\n    ({ jsonrpc: '2.0', id, method, params: { _meta: ENVELOPE } }) as JSONRPCRequest;\n\ninterface ServerSetup {\n    server: Server;\n    lastCtx: () => ServerContext | undefined;\n}\n\nfunction modernServer(options: { toolsCallHandler?: (ctx: ServerContext) => Promise<CallToolResult> } = {}): ServerSetup {\n    const server = new Server({ name: 'per-request-test', version: '1.0.0' }, { capabilities: { tools: {} } });\n    let captured: ServerContext | undefined;\n    const defaultHandler = async (): Promise<CallToolResult> => ({ content: [{ type: 'text', text: 'served' }] });\n    server.setRequestHandler('tools/call', async (_request, ctx) => {\n        captured = ctx;\n        return (options.toolsCallHandler ?? defaultHandler)(ctx);\n    });\n    setNegotiatedProtocolVersion(server, MODERN_REVISION);\n    return { server, lastCtx: () => captured };\n}\n\nasync function connectedTransport(\n    server: Server,\n    options?: ConstructorParameters<typeof PerRequestHTTPServerTransport>[0]\n): Promise<PerRequestHTTPServerTransport> {\n    const transport = new PerRequestHTTPServerTransport(options ?? { classification: MODERN });\n    await server.connect(transport);\n    return transport;\n}\n\nconst errorOf = (body: unknown) => (body as { error?: { code: number; message: string; data?: unknown } }).error;\n\ndescribe('single-exchange contract', () => {\n    it('throws when a message is handled before a server is connected', async () => {"
+      },
+      {
+        "filePath": "packages/server/test/server/server.test.ts",
+        "importsTargetModule": true,
+        "excerpt": "import type { CallToolResult, JSONRPCMessage, JSONRPCRequest } from '@modelcontextprotocol/core-internal';\nimport {\n    InitializeResultSchema,\n    InMemoryTransport,\n    isJSONRPCResultResponse,\n    LATEST_PROTOCOL_VERSION,\n    SUPPORTED_PROTOCOL_VERSIONS\n} from '@modelcontextprotocol/core-internal';\nimport { Server } from '../../src/server/server';\n\n/** An older protocol version the server supports out of the box. */\nconst OLDER_SUPPORTED_VERSION = '2025-03-26';\n\n/** A protocol version the server does not support. */\nconst UNSUPPORTED_VERSION = '1999-01-01';\n\n/**\n * Connects the server to a fresh linked in-memory transport pair and drives the\n * initialize handshake from the client side, requesting `requestedVersion`.\n * Returns the protocol version the server responded with.\n */\nasync function initializeServer(server: Server, requestedVersion: string): Promise<string> {\n    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();\n\n    await server.connect(serverTransport);\n\n    const responsePromise = new Promise<JSONRPCMessage>(resolve => {\n        clientTransport.onmessage = msg => resolve(msg);\n    });\n    await clientTransport.start();\n\n    const initializeRequest: JSONRPCRequest = {\n        jsonrpc: '2.0',\n        id: 1,\n        method: 'initialize',\n        params: {\n            protocolVersion: requestedVersion,\n            capabilities: {},\n            clientInfo: { name: 'test-client', version: '1.0.0' }\n        }\n    };\n    await clientTransport.send(initializeRequest);\n\n    const response = await responsePromise;\n    if (!isJSONRPCResultResponse(response)) {\n        throw new Error(`Expected a result response to initialize, got: ${JSON.stringify(response)}`);\n    }\n    return InitializeResultSchema.parse(response.result).protocolVersion;\n}\n\ndescribe('Server', () => {\n    describe('_oninitialize', () => {\n        it('should propagate negotiated protocol version to transport', async () => {\n            const server = new Server({ name: 'test', version: '1.0.0' }, { capabilities: {} });\n\n            const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();\n\n            const setProtocolVersion = vi.fn();\n            (serverTransport as { setProtocolVersion?: (version: string) => void }).setProtocolVersion = setProtocolVersion;\n\n            await server.connect(serverTransport);\n\n            // Collect response from the server\n            const responsePromise = new Promise<JSONRPCMessage>(resolve => {\n                clientTransport.onmessage = msg => resolve(msg);\n            });\n            await clientTransport.start();\n\n            // Send initialize request directly\n            await clientTransport.send({\n                jsonrpc: '2.0',\n                id: 1,\n                method: 'initialize',\n                params: {\n                    protocolVersion: LATEST_PROTOCOL_VERSION,\n                    capabilities: {},\n                    clientInfo: { name: 'test-client', version: '1.0.0' }\n                }\n            } as JSONRPCMessage);\n"
+      },
+      {
+        "filePath": "packages/server/test/server/serverEventBus.test.ts",
+        "importsTargetModule": true,
+        "excerpt": "import { describe, expect, it } from 'vitest';\n\nimport {\n    InMemoryServerEventBus,\n    createServerNotifier,\n    honoredSubset,\n    listenFilterAccepts,\n    serverEventToNotification\n} from '../../src/server/serverEventBus';\n\ndescribe('listenFilterAccepts', () => {\n    it('accepts only the change types the filter explicitly opted in to', () => {\n        const filter = { toolsListChanged: true as const };\n        expect(listenFilterAccepts(filter, { kind: 'tools_list_changed' })).toBe(true);\n        expect(listenFilterAccepts(filter, { kind: 'prompts_list_changed' })).toBe(false);\n        expect(listenFilterAccepts(filter, { kind: 'resources_list_changed' })).toBe(false);\n        expect(listenFilterAccepts(filter, { kind: 'resource_updated', uri: 'file:///x' })).toBe(false);\n    });\n\n    it('treats false and absent identically (opt-in only on true)', () => {\n        expect(listenFilterAccepts({ toolsListChanged: false }, { kind: 'tools_list_changed' })).toBe(false);\n        expect(listenFilterAccepts({}, { kind: 'tools_list_changed' })).toBe(false);\n    });\n\n    it('matches resource_updated only on the exact opted-in URI', () => {\n        const filter = { resourceSubscriptions: ['file:///project/config.json'] };\n        expect(listenFilterAccepts(filter, { kind: 'resource_updated', uri: 'file:///project/config.json' })).toBe(true);\n        expect(listenFilterAccepts(filter, { kind: 'resource_updated', uri: 'file:///other' })).toBe(false);\n        // Empty list = no resource updates accepted.\n        expect(listenFilterAccepts({ resourceSubscriptions: [] }, { kind: 'resource_updated', uri: 'file:///x' })).toBe(false);\n        // Absent = no resource updates accepted.\n        expect(listenFilterAccepts({}, { kind: 'resource_updated', uri: 'file:///x' })).toBe(false);\n    });\n\n    it('an empty filter accepts nothing (un-requested types are provably never delivered)', () => {\n        const filter = {};\n        expect(listenFilterAccepts(filter, { kind: 'tools_list_changed' })).toBe(false);\n        expect(listenFilterAccepts(filter, { kind: 'prompts_list_changed' })).toBe(false);\n        expect(listenFilterAccepts(filter, { kind: 'resources_list_changed' })).toBe(false);\n        expect(listenFilterAccepts(filter, { kind: 'resource_updated', uri: 'file:///x' })).toBe(false);\n    });\n});\n\ndescribe('honoredSubset', () => {\n    it('keeps only explicitly-true / non-empty fields', () => {\n        expect(honoredSubset({ toolsListChanged: true, promptsListChanged: false, resourceSubscriptions: ['file:///a'] })).toEqual({\n            toolsListChanged: true,\n            resourceSubscriptions: ['file:///a']\n        });\n    });\n\n    it('returns an empty object for an all-absent / all-false filter', () => {\n        expect(honoredSubset({})).toEqual({});\n        expect(honoredSubset({ toolsListChanged: false, resourceSubscriptions: [] })).toEqual({});\n    });\n\n    it('does not alias the requested resourceSubscriptions array', () => {\n        const requested = { resourceSubscriptions: ['file:///a'] };\n        const honored = honoredSubset(requested);\n        requested.resourceSubscriptions.push('file:///b');\n        expect(honored.resourceSubscriptions).toEqual(['file:///a']);\n    });\n\n    it('narrows against the supplied server capabilities', () => {\n        const requested = {\n            toolsListChanged: true as const,\n            promptsListChanged: true as const,\n            resourcesListChanged: true as const,\n            resourceSubscriptions: ['file:///a']\n        };\n        // Only tools.listChanged advertised → only toolsListChanged honored.\n        expect(honoredSubset(requested, { tools: { listChanged: true } })).toEqual({ toolsListChanged: true });\n        // resources.subscribe gates resourceSubscriptions; resources.listChanged gates resourcesListChanged.\n        expect(honoredSubset(requested, { resources: { subscribe: true } })).toEqual({ resourceSubscriptions: ['file:///a'] });\n        expect(honoredSubset(requested, { resources: { listChanged: true } })).toEqual({ resourcesListChanged: true });\n        // No relevant capability advertised → empty.\n        expect(honoredSubset(requested, {})).toEqual({});\n        // Omitted capabilities → requested set honored as-is (back-compat).\n        expect(honoredSubset(requested)).toEqual(requested);\n    });"
+      },
+      {
+        "filePath": "test/integration/test/server.test.ts",
+        "importsTargetModule": true,
+        "excerpt": "/* eslint-disable @typescript-eslint/no-unused-vars */\nimport { Client } from '@modelcontextprotocol/client';\nimport type {\n    CreateMessageResult,\n    ElicitRequestSchema,\n    ElicitResult,\n    JsonSchemaType,\n    JsonSchemaValidator,\n    jsonSchemaValidator,\n    LoggingMessageNotification,\n    Transport\n} from '@modelcontextprotocol/core-internal';\nimport {\n    InMemoryTransport,\n    LATEST_PROTOCOL_VERSION,\n    SdkError,\n    SdkErrorCode,\n    SUPPORTED_PROTOCOL_VERSIONS\n} from '@modelcontextprotocol/core-internal';\nimport { createMcpExpressApp } from '@modelcontextprotocol/express';\nimport { McpServer, Server } from '@modelcontextprotocol/server';\nimport type { Request, Response } from 'express';\nimport supertest from 'supertest';\nimport * as z from 'zod/v4';\n\ndescribe('Server with standard protocol methods', () => {\n    /*\n    Test that Server class works with standard protocol method handlers.\n    */\n    test('should typecheck with standard protocol methods', () => {\n        // Create a Server with default types\n        const server = new Server(\n            {\n                name: 'TestServer',\n                version: '1.0.0'\n            },\n            {\n                capabilities: {\n                    prompts: {},\n                    resources: {},\n                    tools: {},\n                    logging: {}\n                }\n            }\n        );\n\n        // Register handlers using method strings\n        server.setRequestHandler('ping', _request => {\n            return {};\n        });\n\n        server.setNotificationHandler('notifications/initialized', () => {\n            console.log('Client initialized');\n        });\n    });\n});\n\ndescribe('Server with tools capability', () => {\n    test('should register tools/list handler', () => {\n        const server = new Server(\n            {\n                name: 'ToolServer',\n                version: '1.0.0'\n            },\n            {\n                capabilities: {\n                    tools: {}\n                }\n            }\n        );\n\n        // Register handler using method string\n        server.setRequestHandler('tools/list', _request => {\n            return {\n                tools: []\n            };\n        });\n    });\n});\n"
+      }
+    ],
+    "lockfileChanged": false
+  },
+  "candidates": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "strategy": "dodgy-diff",
+      "generatedByStrategies": [
+        "dodgy-diff"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "serverEventToNotification forwards list-changed event params",
+      "targetSymbol": "serverEventToNotification",
+      "hypothesis": "BASE forwards any event.params onto the returned notification for tools/prompts/resources list_changed events. HEAD drops event.params entirely, so a list-changed event carrying params produces a notification without them.",
+      "code": "import { describe, expect, it } from 'vitest';\n\nimport { serverEventToNotification } from '../src/server/serverEventBus.js';\n\ndescribe('serverEventToNotification list-changed params forwarding', () => {\n    it('preserves forwarded params for tools_list_changed', () => {\n        const event = {\n            kind: 'tools_list_changed' as const,\n            params: { _meta: { cursor: 'page-2' } }\n        };\n\n        const notification = serverEventToNotification(event as Parameters<typeof serverEventToNotification>[0]);\n\n        expect(notification).toStrictEqual({\n            method: 'notifications/tools/list_changed',\n            params: { _meta: { cursor: 'page-2' } }\n        });\n    });\n});",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T21:48:02.053Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "strategy": "dodgy-diff",
+      "generatedByStrategies": [
+        "dodgy-diff"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "serverEventToNotification merges resource_updated event params with uri",
+      "targetSymbol": "serverEventToNotification",
+      "hypothesis": "BASE builds resource_updated params by spreading event.params before adding the event URI. HEAD returns only the URI, so extra event params are silently lost.",
+      "code": "import { describe, expect, it } from 'vitest';\n\nimport { serverEventToNotification } from '../src/server/serverEventBus.js';\n\ndescribe('serverEventToNotification resource-updated params merging', () => {\n    it('preserves extra event params alongside the resource uri', () => {\n        const event = {\n            kind: 'resource_updated' as const,\n            uri: 'file:///tmp/report.txt',\n            params: { _meta: { source: 'watcher' } }\n        };\n\n        const notification = serverEventToNotification(event as Parameters<typeof serverEventToNotification>[0]);\n\n        expect(notification).toStrictEqual({\n            method: 'notifications/resources/updated',\n            params: {\n                _meta: { source: 'watcher' },\n                uri: 'file:///tmp/report.txt'\n            }\n        });\n    });\n});",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T21:48:02.053Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "strategy": "intent-aware",
+      "generatedByStrategies": [
+        "intent-aware"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "serverEventToNotification forwards params on tools_list_changed events",
+      "targetSymbol": "serverEventToNotification",
+      "hypothesis": "BASE spreads event.params into the tools_list_changed notification; HEAD drops params entirely, so a forwarded-params event loses its payload. Test passes on BASE (params present) and fails on HEAD (params absent).",
+      "code": "import { describe, expect, it } from 'vitest';\nimport { serverEventToNotification } from '../src/server/serverEventBus.js';\n\ntype EventArg = Parameters<typeof serverEventToNotification>[0];\n\ndescribe('serverEventToNotification', () => {\n    it('forwards params on tools_list_changed events', () => {\n        const event = { kind: 'tools_list_changed', params: { reason: 'refresh' } } as unknown as EventArg;\n        const result = serverEventToNotification(event);\n        expect(result).toEqual({ method: 'notifications/tools/list_changed', params: { reason: 'refresh' } });\n    });\n});",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T21:47:58.807Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "strategy": "intent-aware",
+      "generatedByStrategies": [
+        "intent-aware"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "serverEventToNotification merges forwarded params with resource uri on resource_updated events",
+      "targetSymbol": "serverEventToNotification",
+      "hypothesis": "BASE spreads event.params together with event.uri for resource_updated; HEAD only emits { uri }, dropping forwarded params. Test passes on BASE (merged params) and fails on HEAD (params missing).",
+      "code": "import { describe, expect, it } from 'vitest';\nimport { serverEventToNotification } from '../src/server/serverEventBus.js';\n\ntype EventArg = Parameters<typeof serverEventToNotification>[0];\n\ndescribe('serverEventToNotification', () => {\n    it('merges forwarded params with the resource uri on resource_updated events', () => {\n        const event = { kind: 'resource_updated', uri: 'file:///a.txt', params: { subscriptionId: 42 } } as unknown as EventArg;\n        const result = serverEventToNotification(event);\n        expect(result).toEqual({ method: 'notifications/resources/updated', params: { subscriptionId: 42, uri: 'file:///a.txt' } });\n    });\n});",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T21:47:58.807Z"
+    }
+  ],
+  "receipts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "candidateFilePath": "packages/server/__ephemeral_catch__/dodgy-diff-01.test.ts",
+      "baseSha": "c05225a636c679870b65f8ca4fe83a76ea1cf113",
+      "headSha": "46d9c9921b6542e813c1ecc5f9fc964085e8e3bb",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "c05225a636c679870b65f8ca4fe83a76ea1cf113",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1643,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "c05225a636c679870b65f8ca4fe83a76ea1cf113",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1567,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "46d9c9921b6542e813c1ecc5f9fc964085e8e3bb",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1590,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected { Object (method) } to strictly equal { …(2) }",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "Object {\n  \"method\": \"notifications/tools/list_changed\",\n}",
+              "expected": "Object {\n  \"method\": \"notifications/tools/list_changed\",\n  \"params\": Object {\n    \"_meta\": Object {\n      \"cursor\": \"page-2\",\n    },\n  },\n}",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/server/__ephemeral_catch__/dodgy-diff-01-r1.test.ts",
+                "line": 14,
+                "column": 30,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected { Object (method) } to strictly equal { …(2) }\n    at <worktree>/packages/server/__ephemeral_catch__/dodgy-diff-01-r1.test.ts:14:30\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:1893:26\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2316:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2313:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2295:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2262:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2945:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "46d9c9921b6542e813c1ecc5f9fc964085e8e3bb",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1330,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected { Object (method) } to strictly equal { …(2) }",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "Object {\n  \"method\": \"notifications/tools/list_changed\",\n}",
+              "expected": "Object {\n  \"method\": \"notifications/tools/list_changed\",\n  \"params\": Object {\n    \"_meta\": Object {\n      \"cursor\": \"page-2\",\n    },\n  },\n}",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/server/__ephemeral_catch__/dodgy-diff-01-r2.test.ts",
+                "line": 14,
+                "column": 30,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected { Object (method) } to strictly equal { …(2) }\n    at <worktree>/packages/server/__ephemeral_catch__/dodgy-diff-01-r2.test.ts:14:30\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:1893:26\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2316:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2313:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2295:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2262:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2945:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "unfrozen-install",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:49:23.140Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "candidateFilePath": "packages/server/__ephemeral_catch__/dodgy-diff-02.test.ts",
+      "baseSha": "c05225a636c679870b65f8ca4fe83a76ea1cf113",
+      "headSha": "46d9c9921b6542e813c1ecc5f9fc964085e8e3bb",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "c05225a636c679870b65f8ca4fe83a76ea1cf113",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1634,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "c05225a636c679870b65f8ca4fe83a76ea1cf113",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 914,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "46d9c9921b6542e813c1ecc5f9fc964085e8e3bb",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1515,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected { …(2) } to strictly equal { …(2) }",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "Object {\n  \"method\": \"notifications/resources/updated\",\n  \"params\": Object {\n    \"uri\": \"file:///tmp/report.txt\",\n  },\n}",
+              "expected": "Object {\n  \"method\": \"notifications/resources/updated\",\n  \"params\": Object {\n    \"_meta\": Object {\n      \"source\": \"watcher\",\n    },\n    \"uri\": \"file:///tmp/report.txt\",\n  },\n}",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/server/__ephemeral_catch__/dodgy-diff-02-r1.test.ts",
+                "line": 15,
+                "column": 30,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected { …(2) } to strictly equal { …(2) }\n    at <worktree>/packages/server/__ephemeral_catch__/dodgy-diff-02-r1.test.ts:15:30\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:1893:26\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2316:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2313:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2295:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2262:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2945:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "46d9c9921b6542e813c1ecc5f9fc964085e8e3bb",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 749,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected { …(2) } to strictly equal { …(2) }",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "Object {\n  \"method\": \"notifications/resources/updated\",\n  \"params\": Object {\n    \"uri\": \"file:///tmp/report.txt\",\n  },\n}",
+              "expected": "Object {\n  \"method\": \"notifications/resources/updated\",\n  \"params\": Object {\n    \"_meta\": Object {\n      \"source\": \"watcher\",\n    },\n    \"uri\": \"file:///tmp/report.txt\",\n  },\n}",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/server/__ephemeral_catch__/dodgy-diff-02-r2.test.ts",
+                "line": 15,
+                "column": 30,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected { …(2) } to strictly equal { …(2) }\n    at <worktree>/packages/server/__ephemeral_catch__/dodgy-diff-02-r2.test.ts:15:30\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:1893:26\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2316:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2313:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2295:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2262:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2945:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "unfrozen-install",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:49:27.977Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "candidateFilePath": "packages/server/__ephemeral_catch__/intent-aware-01.test.ts",
+      "baseSha": "c05225a636c679870b65f8ca4fe83a76ea1cf113",
+      "headSha": "46d9c9921b6542e813c1ecc5f9fc964085e8e3bb",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "c05225a636c679870b65f8ca4fe83a76ea1cf113",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 718,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "c05225a636c679870b65f8ca4fe83a76ea1cf113",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 796,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "46d9c9921b6542e813c1ecc5f9fc964085e8e3bb",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 746,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected { Object (method) } to deeply equal { …(2) }",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "Object {\n  \"method\": \"notifications/tools/list_changed\",\n}",
+              "expected": "Object {\n  \"method\": \"notifications/tools/list_changed\",\n  \"params\": Object {\n    \"reason\": \"refresh\",\n  },\n}",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/server/__ephemeral_catch__/intent-aware-01-r1.test.ts",
+                "line": 10,
+                "column": 24,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected { Object (method) } to deeply equal { …(2) }\n    at <worktree>/packages/server/__ephemeral_catch__/intent-aware-01-r1.test.ts:10:24\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:1893:26\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2316:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2313:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2295:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2262:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2945:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "46d9c9921b6542e813c1ecc5f9fc964085e8e3bb",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 743,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected { Object (method) } to deeply equal { …(2) }",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "Object {\n  \"method\": \"notifications/tools/list_changed\",\n}",
+              "expected": "Object {\n  \"method\": \"notifications/tools/list_changed\",\n  \"params\": Object {\n    \"reason\": \"refresh\",\n  },\n}",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/server/__ephemeral_catch__/intent-aware-01-r2.test.ts",
+                "line": 10,
+                "column": 24,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected { Object (method) } to deeply equal { …(2) }\n    at <worktree>/packages/server/__ephemeral_catch__/intent-aware-01-r2.test.ts:10:24\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:1893:26\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2316:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2313:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2295:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2262:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2945:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "unfrozen-install",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:49:30.998Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "candidateFilePath": "packages/server/__ephemeral_catch__/intent-aware-02.test.ts",
+      "baseSha": "c05225a636c679870b65f8ca4fe83a76ea1cf113",
+      "headSha": "46d9c9921b6542e813c1ecc5f9fc964085e8e3bb",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "c05225a636c679870b65f8ca4fe83a76ea1cf113",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 718,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "c05225a636c679870b65f8ca4fe83a76ea1cf113",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 774,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "46d9c9921b6542e813c1ecc5f9fc964085e8e3bb",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 785,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected { …(2) } to deeply equal { …(2) }",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "Object {\n  \"method\": \"notifications/resources/updated\",\n  \"params\": Object {\n    \"uri\": \"file:///a.txt\",\n  },\n}",
+              "expected": "Object {\n  \"method\": \"notifications/resources/updated\",\n  \"params\": Object {\n    \"subscriptionId\": 42,\n    \"uri\": \"file:///a.txt\",\n  },\n}",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/server/__ephemeral_catch__/intent-aware-02-r1.test.ts",
+                "line": 10,
+                "column": 24,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected { …(2) } to deeply equal { …(2) }\n    at <worktree>/packages/server/__ephemeral_catch__/intent-aware-02-r1.test.ts:10:24\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:1893:26\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2316:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2313:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2295:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2262:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2945:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "46d9c9921b6542e813c1ecc5f9fc964085e8e3bb",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1088,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected { …(2) } to deeply equal { …(2) }",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "Object {\n  \"method\": \"notifications/resources/updated\",\n  \"params\": Object {\n    \"uri\": \"file:///a.txt\",\n  },\n}",
+              "expected": "Object {\n  \"method\": \"notifications/resources/updated\",\n  \"params\": Object {\n    \"subscriptionId\": 42,\n    \"uri\": \"file:///a.txt\",\n  },\n}",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/server/__ephemeral_catch__/intent-aware-02-r2.test.ts",
+                "line": 10,
+                "column": 24,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected { …(2) } to deeply equal { …(2) }\n    at <worktree>/packages/server/__ephemeral_catch__/intent-aware-02-r2.test.ts:10:24\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:1893:26\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2316:20\n    at new Promise (<anonymous>)\n    at runWithCancel (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2313:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2295:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (<worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2262:10)\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:2945:64"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "unfrozen-install",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:49:34.384Z"
+    }
+  ],
+  "rubFakeVerdicts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "action": "DOWNRANK",
+      "priorScore": 0.15,
+      "scoreDelta": -0.35,
+      "summary": "DOWNRANK (prior=0.15, delta=-0.35): RF_DOWNRANK_SIGNATURE_CHANGED.",
+      "findings": [
+        {
+          "ruleId": "RF_DOWNRANK_SIGNATURE_CHANGED",
+          "severity": "DOWNRANK",
+          "weight": -0.35,
+          "message": "Candidate targets modified symbol \"serverEventToNotification\" whose TypeScript signature changed between base and head.",
+          "evidence": "(event: ServerEvent) => { method: string; params?: JSONRPCNotification[\"params\"]; } -> (event: ServerEvent) => { method: string; params?: { uri: string; }; }"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 1,
+        "strongAssertionCount": 1,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "serverEventToNotification"
+        ],
+        "matchedChangedFiles": [
+          "packages/server/src/server/serverEventBus.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "action": "DOWNRANK",
+      "priorScore": 0.15,
+      "scoreDelta": -0.35,
+      "summary": "DOWNRANK (prior=0.15, delta=-0.35): RF_DOWNRANK_SIGNATURE_CHANGED.",
+      "findings": [
+        {
+          "ruleId": "RF_DOWNRANK_SIGNATURE_CHANGED",
+          "severity": "DOWNRANK",
+          "weight": -0.35,
+          "message": "Candidate targets modified symbol \"serverEventToNotification\" whose TypeScript signature changed between base and head.",
+          "evidence": "(event: ServerEvent) => { method: string; params?: JSONRPCNotification[\"params\"]; } -> (event: ServerEvent) => { method: string; params?: { uri: string; }; }"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 1,
+        "strongAssertionCount": 1,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "serverEventToNotification"
+        ],
+        "matchedChangedFiles": [
+          "packages/server/src/server/serverEventBus.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "action": "DOWNRANK",
+      "priorScore": 0.05,
+      "scoreDelta": -0.55,
+      "summary": "DOWNRANK (prior=0.05, delta=-0.55): RF_DOWNRANK_SIGNATURE_CHANGED, RF_DOWNRANK_TYPE_ESCAPE_HATCH.",
+      "findings": [
+        {
+          "ruleId": "RF_DOWNRANK_SIGNATURE_CHANGED",
+          "severity": "DOWNRANK",
+          "weight": -0.35,
+          "message": "Candidate targets modified symbol \"serverEventToNotification\" whose TypeScript signature changed between base and head.",
+          "evidence": "(event: ServerEvent) => { method: string; params?: JSONRPCNotification[\"params\"]; } -> (event: ServerEvent) => { method: string; params?: { uri: string; }; }"
+        },
+        {
+          "ruleId": "RF_DOWNRANK_TYPE_ESCAPE_HATCH",
+          "severity": "DOWNRANK",
+          "weight": -0.2,
+          "message": "Candidate uses 1 TypeScript type-safety escape hatch(es) (as any / as unknown as / @ts-*).",
+          "line": 8,
+          "evidence": "{ kind: 'tools_list_changed', params: { reason: 'refresh' } } as unknown as EventArg"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 1,
+        "strongAssertionCount": 1,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 1,
+        "targetedChangedSymbols": [
+          "serverEventToNotification"
+        ],
+        "matchedChangedFiles": [
+          "packages/server/src/server/serverEventBus.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "action": "DOWNRANK",
+      "priorScore": 0.05,
+      "scoreDelta": -0.55,
+      "summary": "DOWNRANK (prior=0.05, delta=-0.55): RF_DOWNRANK_SIGNATURE_CHANGED, RF_DOWNRANK_TYPE_ESCAPE_HATCH.",
+      "findings": [
+        {
+          "ruleId": "RF_DOWNRANK_SIGNATURE_CHANGED",
+          "severity": "DOWNRANK",
+          "weight": -0.35,
+          "message": "Candidate targets modified symbol \"serverEventToNotification\" whose TypeScript signature changed between base and head.",
+          "evidence": "(event: ServerEvent) => { method: string; params?: JSONRPCNotification[\"params\"]; } -> (event: ServerEvent) => { method: string; params?: { uri: string; }; }"
+        },
+        {
+          "ruleId": "RF_DOWNRANK_TYPE_ESCAPE_HATCH",
+          "severity": "DOWNRANK",
+          "weight": -0.2,
+          "message": "Candidate uses 1 TypeScript type-safety escape hatch(es) (as any / as unknown as / @ts-*).",
+          "line": 8,
+          "evidence": "{ kind: 'resource_updated', uri: 'file:///a.txt', params: { subscriptionId: 42 } } as unknown as EventArg"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 1,
+        "strongAssertionCount": 1,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 1,
+        "targetedChangedSymbols": [
+          "serverEventToNotification"
+        ],
+        "matchedChangedFiles": [
+          "packages/server/src/server/serverEventBus.ts"
+        ]
+      }
+    }
+  ],
+  "assessments": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "decision": "BORDERLINE_REVIEW",
+      "finalScore": 0.45,
+      "meanJudgeProbability": 0.55,
+      "voteSpread": 0,
+      "majorityLabel": "BRITTLE_OR_FAKE_TEST",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "DOWNRANK",
+      "rubFakePriorScore": 0.15,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "BRITTLE_OR_FAKE_TEST",
+          "regressionProbability": 0.55,
+          "severity": "LOW",
+          "rationale": "The diff deliberately narrows ServerEvent by removing the `params?: JSONRPCNotification['params']` intersection and drops `...event.params` spreading in serverEventToNotification for tools/prompts/resources list_changed, with the comment updated to 'The bus carries the EVENT, not the wire shape'. The candidate test fabricates an event with `params` and casts via `as Parameters<typeof serverEventToNotification>[0]` to bypass the now-invalid type, asserting forwarding of a field the type contract no longer permits. This is an over-specified test against intentionally removed API surface, not a genuine unintended regression; RubFake flags RF_DOWNRANK_SIGNATURE_CHANGED on the modified symbol.",
+          "citedRubFakeRules": [
+            "RF_DOWNRANK_SIGNATURE_CHANGED"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 9673
+        }
+      ],
+      "assessedAt": "2026-12-01T21:49:49.109Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "decision": "SUPPRESS",
+      "finalScore": 0.2,
+      "meanJudgeProbability": 0.25,
+      "voteSpread": 0,
+      "majorityLabel": "INTENTIONAL_CHANGE",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "DOWNRANK",
+      "rubFakePriorScore": 0.05,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "INTENTIONAL_CHANGE",
+          "regressionProbability": 0.25,
+          "severity": "LOW",
+          "rationale": "The diff deliberately removes the `params` passthrough from ServerEvent and serverEventToNotification, and rewrites the doc comment from 'carries the event and any forwarded notification params' to 'carries the EVENT, not the wire shape' (serverEventBus.ts lines 12-19, 183-195). This is a designed contract change, not an accidental regression. The candidate test fabricates an event with `params` via `as unknown as EventArg`, a shape the new ServerEvent type forbids, so it exercises an input that cannot legitimately occur in HEAD. RubFake flags both the signature change and the type escape hatch, supporting downrank.",
+          "citedRubFakeRules": [
+            "RF_DOWNRANK_SIGNATURE_CHANGED",
+            "RF_DOWNRANK_TYPE_ESCAPE_HATCH"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 12143
+        }
+      ],
+      "assessedAt": "2026-12-01T21:49:49.110Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "decision": "SUPPRESS",
+      "finalScore": 0.1875,
+      "meanJudgeProbability": 0.2,
+      "voteSpread": 0,
+      "majorityLabel": "INTENTIONAL_CHANGE",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "DOWNRANK",
+      "rubFakePriorScore": 0.15,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "INTENTIONAL_CHANGE",
+          "regressionProbability": 0.2,
+          "severity": "LOW",
+          "rationale": "The diff deliberately removes the `params?: JSONRPCNotification['params']` field from the `ServerEvent` type and strips the `...event.params` spread from every branch of `serverEventToNotification`, including `resource_updated` (now `params: { uri: event.uri }`). The candidate test constructs an event with `params: { _meta: ... }` (bypassing the now-removed type via a cast) and asserts those params survive, which directly contradicts the intentional API/type change. The failure is the expected consequence of the refactor, not an unintended regression; RubFake also flags RF_DOWNRANK_SIGNATURE_CHANGED for this modified symbol.",
+          "citedRubFakeRules": [
+            "RF_DOWNRANK_SIGNATURE_CHANGED"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 3248
+        }
+      ],
+      "assessedAt": "2026-12-01T21:49:49.109Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "decision": "SUPPRESS",
+      "finalScore": 0.125,
+      "meanJudgeProbability": 0.15,
+      "voteSpread": 0,
+      "majorityLabel": "INTENTIONAL_CHANGE",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "DOWNRANK",
+      "rubFakePriorScore": 0.05,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "INTENTIONAL_CHANGE",
+          "regressionProbability": 0.15,
+          "severity": "LOW",
+          "rationale": "The diff deliberately removes the `params` field from `ServerEvent` and from `serverEventToNotification` (serverEventBus.ts lines 15-19, 183-195), and updates the doc comment to state 'The bus carries the EVENT, not the wire shape.' This is an explicit, commented design change, not an accidental regression. The candidate test only detects this intended removal by using `as unknown as EventArg` to inject a `params` field the new type forbids, so it over-specifies removed behavior. RubFake flags both the signature change and the type escape hatch.",
+          "citedRubFakeRules": [
+            "RF_DOWNRANK_SIGNATURE_CHANGED",
+            "RF_DOWNRANK_TYPE_ESCAPE_HATCH"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 3248
+        }
+      ],
+      "assessedAt": "2026-12-01T21:49:49.110Z"
+    }
+  ],
+  "surfacedCatches": [],
+  "telemetry": {
+    "totalDurationMs": 140352,
+    "inputTokens": 20634,
+    "outputTokens": 8961,
+    "funnel": {
+      "generated": 4,
+      "repairedOnBase": 0,
+      "verifiedWeakCatches": 4,
+      "survivedRubFake": 4,
+      "assessed": 4,
+      "surfaced": 0
+    },
+    "targetPackages": [
+      "packages/server"
+    ]
+  },
+  "completedAt": "2026-12-01T21:50:01.254Z"
+}

@@ -1,0 +1,722 @@
+{
+  "schemaVersion": "1.1",
+  "provenance": {
+    "toolVersion": "0.1.0",
+    "nodeVersion": "v26.13.1",
+    "platform": "win32-arm64",
+    "config": {
+      "benchmarkCaseId": "hono-clean-04",
+      "maxCandidates": 4,
+      "confirmationRuns": 1,
+      "assessKilledCandidatesForAblation": true
+    },
+    "llm": {
+      "generator": {
+        "provider": "openrouter",
+        "model": "deepseek/deepseek-v4.1-flash-1017"
+      },
+      "judges": [
+        {
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017"
+        }
+      ],
+      "judgeIsGenerator": true
+    },
+    "replay": false
+  },
+  "repoRoot": "<capture-tmp>\\jittest-bench-repos\\hono",
+  "baseSha": "ab74a8dd94e35784a2a456a47f35e8bbd61f9ab9",
+  "headSha": "0e24cf650659915629e8b3c401a4799dc89604b3",
+  "diffContext": {
+    "schemaVersion": "1.0",
+    "repoRoot": "<capture-tmp>\\jittest-bench-repos\\hono",
+    "baseSha": "ab74a8dd94e35784a2a456a47f35e8bbd61f9ab9",
+    "headSha": "0e24cf650659915629e8b3c401a4799dc89604b3",
+    "extractedAt": "2026-12-01T21:59:38.138Z",
+    "changeMetadata": {
+      "commitMessages": [
+        "feat(secure-headers): add an overwrite option (#5634)\n\nCo-authored-by: hono-kun[bot] <322447950+hono-kun[bot]@users.noreply.github.com>"
+      ],
+      "prTitle": "feat(secure-headers): add an overwrite option (#5634)",
+      "prBody": "Original upstream commit 0e24cf65: feat(secure-headers): add an overwrite option (#5634)"
+    },
+    "owningPackages": [
+      {
+        "name": "hono",
+        "rootDir": "<capture-tmp>\\jittest-bench-repos\\hono",
+        "relativeRootDir": "",
+        "packageManager": "pnpm",
+        "tsconfigPath": "tsconfig.json",
+        "vitestConfigPath": "vitest.config.ts"
+      }
+    ],
+    "changedFiles": [
+      {
+        "path": "src/middleware/secure-headers/index.test.ts",
+        "status": "modified",
+        "category": "test",
+        "hunks": [
+          {
+            "oldStart": 670,
+            "oldCount": 0,
+            "newStart": 671,
+            "newCount": 38,
+            "addedLines": [
+              "  describe('overwrite option', () => {",
+              "    const csp = { defaultSrc: [\"'self'\"], scriptSrc: [\"'self'\"] }",
+              "    const build = (options: Parameters<typeof secureHeaders>[0]) => {",
+              "      const app = new Hono()",
+              "      app.use('*', secureHeaders(options))",
+              "      app.get('/uploads', (c) => {",
+              "        c.header('Content-Security-Policy', \"default-src 'none'\")",
+              "        c.header('X-Frame-Options', 'DENY')",
+              "        return c.body('<p>user content</p>', 200, { 'Content-Type': 'text/html' })",
+              "      })",
+              "      app.get('/page', (c) => c.text('page'))",
+              "      return app",
+              "    }",
+              "",
+              "    it('replaces a header set by the handler by default', async () => {",
+              "      const res = await build({ contentSecurityPolicy: csp }).request('/uploads')",
+              "      expect(res.headers.get('Content-Security-Policy')).toBe(",
+              "        \"default-src 'self'; script-src 'self'\"",
+              "      )",
+              "      expect(res.headers.get('X-Frame-Options')).toBe('SAMEORIGIN')",
+              "    })",
+              "",
+              "    it('keeps a header set by the handler when overwrite is false', async () => {",
+              "      const res = await build({ contentSecurityPolicy: csp, overwrite: false }).request('/uploads')",
+              "      expect(res.headers.get('Content-Security-Policy')).toBe(\"default-src 'none'\")",
+              "      expect(res.headers.get('X-Frame-Options')).toBe('DENY')",
+              "      // Headers the handler did not set are still added.",
+              "      expect(res.headers.get('X-Content-Type-Options')).toBe('nosniff')",
+              "    })",
+              "",
+              "    it('still sets every header on a route that sets none when overwrite is false', async () => {",
+              "      const res = await build({ contentSecurityPolicy: csp, overwrite: false }).request('/page')",
+              "      expect(res.headers.get('Content-Security-Policy')).toBe(",
+              "        \"default-src 'self'; script-src 'self'\"",
+              "      )",
+              "      expect(res.headers.get('X-Frame-Options')).toBe('SAMEORIGIN')",
+              "    })",
+              "  })"
+            ],
+            "removedLines": []
+          }
+        ]
+      },
+      {
+        "path": "src/middleware/secure-headers/secure-headers.ts",
+        "status": "modified",
+        "category": "source",
+        "hunks": [
+          {
+            "oldStart": 87,
+            "oldCount": 0,
+            "newStart": 88,
+            "newCount": 1,
+            "addedLines": [
+              "  overwrite?: boolean"
+            ],
+            "removedLines": []
+          },
+          {
+            "oldStart": 123,
+            "oldCount": 0,
+            "newStart": 125,
+            "newCount": 1,
+            "addedLines": [
+              "  overwrite: true,"
+            ],
+            "removedLines": []
+          },
+          {
+            "oldStart": 170,
+            "oldCount": 0,
+            "newStart": 173,
+            "newCount": 1,
+            "addedLines": [
+              " * @param {boolean} [customOptions.overwrite=true] - Whether to replace a header that the response already has. Set `false` to keep a header that a handler set itself."
+            ],
+            "removedLines": []
+          },
+          {
+            "oldStart": 229,
+            "oldCount": 1,
+            "newStart": 232,
+            "newCount": 1,
+            "addedLines": [
+              "    setHeaders(ctx, headersToSetForReq, options.overwrite !== false)"
+            ],
+            "removedLines": [
+              "    setHeaders(ctx, headersToSetForReq)"
+            ]
+          },
+          {
+            "oldStart": 337,
+            "oldCount": 1,
+            "newStart": 340,
+            "newCount": 1,
+            "addedLines": [
+              "function setHeaders(ctx: Context, headersToSet: [string, string][], overwrite: boolean) {"
+            ],
+            "removedLines": [
+              "function setHeaders(ctx: Context, headersToSet: [string, string][]) {"
+            ]
+          },
+          {
+            "oldStart": 338,
+            "oldCount": 0,
+            "newStart": 342,
+            "newCount": 3,
+            "addedLines": [
+              "    if (!overwrite && ctx.res.headers.has(header)) {",
+              "      return",
+              "    }"
+            ],
+            "removedLines": []
+          }
+        ]
+      }
+    ],
+    "changedSymbols": [
+      {
+        "name": "DEFAULT_OPTIONS",
+        "qualifiedName": "DEFAULT_OPTIONS",
+        "kind": "variable",
+        "filePath": "src/middleware/secure-headers/secure-headers.ts",
+        "exported": false,
+        "status": "modified",
+        "baseSignature": "{ crossOriginEmbedderPolicy: false; crossOriginResourcePolicy: true; crossOriginOpenerPolicy: true; originAgentCluster: true; referrerPolicy: true; strictTransportSecurity: true; xContentTypeOptions: true; xDnsPrefetchControl: true; xDownloadOptions: true; xFrameOptions: true; xPermittedCrossDomainPolicies: true; xXssProtection: true; removePoweredBy: true; permissionsPolicy: {}; }",
+        "headSignature": "{ crossOriginEmbedderPolicy: false; crossOriginResourcePolicy: true; crossOriginOpenerPolicy: true; originAgentCluster: true; referrerPolicy: true; strictTransportSecurity: true; xContentTypeOptions: true; xDnsPrefetchControl: true; xDownloadOptions: true; xFrameOptions: true; xPermittedCrossDomainPolicies: true; xXssProtection: true; removePoweredBy: true; permissionsPolicy: {}; overwrite: true; }",
+        "signatureChanged": true,
+        "baseRange": {
+          "start": 109,
+          "end": 124
+        },
+        "headRange": {
+          "start": 110,
+          "end": 126
+        },
+        "baseSourceExcerpt": "DEFAULT_OPTIONS: SecureHeadersOptions = {\n  crossOriginEmbedderPolicy: false,\n  crossOriginResourcePolicy: true,\n  crossOriginOpenerPolicy: true,\n  originAgentCluster: true,\n  referrerPolicy: true,\n  strictTransportSecurity: true,\n  xContentTypeOptions: true,\n  xDnsPrefetchControl: true,\n  xDownloadOptions: true,\n  xFrameOptions: true,\n  xPermittedCrossDomainPolicies: true,\n  xXssProtection: true,\n  removePoweredBy: true,\n  permissionsPolicy: {},\n}",
+        "eligibleForCatchingTest": true
+      },
+      {
+        "name": "secureHeaders",
+        "qualifiedName": "secureHeaders",
+        "kind": "arrow_function",
+        "filePath": "src/middleware/secure-headers/secure-headers.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "(customOptions?: SecureHeadersOptions) => MiddlewareHandler",
+        "headSignature": "(customOptions?: SecureHeadersOptions) => MiddlewareHandler",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 179,
+          "end": 235
+        },
+        "headRange": {
+          "start": 182,
+          "end": 238
+        },
+        "baseSourceExcerpt": "secureHeaders = (customOptions?: SecureHeadersOptions): MiddlewareHandler => {\n  const options = { ...DEFAULT_OPTIONS, ...customOptions }\n  const headersToSet = getFilteredHeaders(options)\n  const callbacks: SecureHeadersCallback[] = []\n\n  if (options.contentSecurityPolicy) {\n    const [callback, value] = getCSPDirectives(\n      options.contentSecurityPolicy,\n      'Content-Security-Policy'\n    )\n    if (callback) {\n      callbacks.push(callback)\n    }\n    headersToSet.push(['Content-Security-Policy', value as string])\n  }\n\n  if (options.contentSecurityPolicyReportOnly) {\n    const [callback, value] = getCSPDirectives(\n      options.contentSecurityPolicyReportOnly,\n      'Content-Security-Policy-Report-Only'\n    )\n    if (callback) {\n      callbacks.push(callback)\n    }\n    headersToSet.push(['Content-Security-Policy-Report-Only', value as string])\n  }\n\n  if (options.permissionsPolicy && Object.keys(options.permissionsPolicy).length > 0) {\n    headersToSet.push([\n      'Permissions-Policy',\n      getPermissionsPolicyDirectives(options.permissionsPolicy),\n    ])\n  }\n\n  if (options.reportingEndpoints) {\n    headersToSet.push(['Reporting-Endpoints', getReportingEndpoints(options.reportingEndpoints)])\n  }\n\n  if (options.reportTo) {\n    headersToSet.push(['Report-To', getReportToOptions(options.reportTo)])\n  }\n\n  return async function secureHeaders(ctx, next) {\n    // should evaluate callbacks before next()\n    // some callback calls ctx.set() for embedding nonce to the page\n    const headersToSetForReq =\n      callbacks.length === 0\n        ? headersToSet\n        : callbacks.reduce((acc, cb) => cb(ctx, acc), headersToSet)\n    await next()\n    setHeaders(ctx, headersToSetForReq)\n\n    if (options?.removePoweredBy) {\n      ctx.res.headers.delete('X-Powered-By')\n    }\n  }\n}",
+        "eligibleForCatchingTest": true
+      },
+      {
+        "name": "setHeaders",
+        "qualifiedName": "setHeaders",
+        "kind": "function",
+        "filePath": "src/middleware/secure-headers/secure-headers.ts",
+        "exported": false,
+        "status": "modified",
+        "baseSignature": "(ctx: Context, headersToSet: [string, string][]) => void",
+        "headSignature": "(ctx: Context, headersToSet: [string, string][], overwrite: boolean) => void",
+        "signatureChanged": true,
+        "baseRange": {
+          "start": 337,
+          "end": 341
+        },
+        "headRange": {
+          "start": 340,
+          "end": 347
+        },
+        "baseSourceExcerpt": "function setHeaders(ctx: Context, headersToSet: [string, string][]) {\n  headersToSet.forEach(([header, value]) => {\n    ctx.res.headers.set(header, value)\n  })\n}",
+        "eligibleForCatchingTest": true
+      }
+    ],
+    "referencedTypes": [
+      {
+        "name": "SecureHeadersOptions",
+        "filePath": "src/middleware/secure-headers/secure-headers.ts",
+        "declarationText": "interface SecureHeadersOptions {\n  contentSecurityPolicy?: ContentSecurityPolicyOptions\n  contentSecurityPolicyReportOnly?: ContentSecurityPolicyOptions\n  crossOriginEmbedderPolicy?: overridableHeader\n  crossOriginResourcePolicy?: overridableHeader\n  crossOriginOpenerPolicy?: overridableHeader\n  originAgentCluster?: overridableHeader\n  referrerPolicy?: overridableHeader\n  reportingEndpoints?: ReportingEndpointOptions[]\n  reportTo?: ReportToOptions[]\n  strictTransportSecurity?: overridableHeader\n  xContentTypeOptions?: overridableHeader\n  xDnsPrefetchControl?: overridableHeader\n  xDownloadOptions?: overridableHeader\n  xFrameOptions?: overridableHeader\n  xPermittedCrossDomainPolicies?: overridableHeader\n  xXssProtection?: overridableHeader\n  removePoweredBy?: boolean\n  permissionsPolicy?: PermissionsPolicyOptions\n  overwrite?: boolean\n}"
+      },
+      {
+        "name": "MiddlewareHandler",
+        "filePath": "src/types.ts",
+        "declarationText": "export type MiddlewareHandler<\n  E extends Env = any,\n  P extends string = string,\n  I extends Input = {},\n  R extends HandlerResponse<any> = Response,\n> = (c: Context<E, P, I>, next: Next) => Promise<R | void>"
+      },
+      {
+        "name": "SecureHeadersCallback",
+        "filePath": "src/middleware/secure-headers/secure-headers.ts",
+        "declarationText": "type SecureHeadersCallback = (\n  ctx: Context,\n  headersToSet: [string, string | string[]][]\n) => [string, string][]"
+      }
+    ],
+    "relatedTestFiles": [
+      {
+        "filePath": "src/middleware/secure-headers/index.test.ts",
+        "importsTargetModule": false,
+        "excerpt": "import { NONCE, secureHeaders } from '.'\nimport type { ContentSecurityPolicyOptionHandler } from '.'\nimport { Hono } from '../../hono'\nimport { poweredBy } from '../powered-by'\n\ndeclare module '../..' {\n  interface ContextVariableMap {\n    ['test-scriptSrc-nonce']?: string\n    ['test-styleSrc-nonce']?: string\n  }\n}\n\ndescribe('Secure Headers Middleware', () => {\n  it('default middleware', async () => {\n    const app = new Hono()\n    app.use('*', secureHeaders())\n    app.get('/test', async (ctx) => {\n      return ctx.text('test')\n    })\n\n    const res = await app.request('/test')\n    expect(res).not.toBeNull()\n    expect(res.status).toBe(200)\n    expect(res.headers.get('X-Frame-Options')).toEqual('SAMEORIGIN')\n    expect(res.headers.get('Strict-Transport-Security')).toEqual(\n      'max-age=15552000; includeSubDomains'\n    )\n    expect(res.headers.get('X-Download-Options')).toEqual('noopen')\n    expect(res.headers.get('X-XSS-Protection')).toEqual('0')\n    expect(res.headers.get('X-Powered-By')).toBeNull()\n    expect(res.headers.get('X-DNS-Prefetch-Control')).toEqual('off')\n    expect(res.headers.get('X-Content-Type-Options')).toEqual('nosniff')\n    expect(res.headers.get('Referrer-Policy')).toEqual('no-referrer')\n    expect(res.headers.get('X-Permitted-Cross-Domain-Policies')).toEqual('none')\n    expect(res.headers.get('Cross-Origin-Resource-Policy')).toEqual('same-origin')\n    expect(res.headers.get('Cross-Origin-Opener-Policy')).toEqual('same-origin')\n    expect(res.headers.get('Origin-Agent-Cluster')).toEqual('?1')\n    expect(res.headers.get('Permissions-Policy')).toBeNull()\n    expect(res.headers.get('Content-Security-Policy')).toBeFalsy()\n    expect(res.headers.get('Content-Security-Policy-ReportOnly')).toBeFalsy()\n  })\n\n  it('all headers enabled', async () => {\n    const app = new Hono()\n    app.use(\n      '*',\n      secureHeaders({\n        contentSecurityPolicy: {\n          defaultSrc: [\"'self'\"],\n        },\n        contentSecurityPolicyReportOnly: {\n          defaultSrc: [\"'self'\"],\n        },\n        crossOriginEmbedderPolicy: true,\n        permissionsPolicy: {\n          camera: [],\n        },\n      })\n    )\n    app.get('/test', async (ctx) => {\n      return ctx.text('test')\n    })\n\n    const res = await app.request('/test')\n    expect(res).not.toBeNull()\n    expect(res.status).toBe(200)\n    expect(res.headers.get('X-Frame-Options')).toEqual('SAMEORIGIN')\n    expect(res.headers.get('Strict-Transport-Security')).toEqual(\n      'max-age=15552000; includeSubDomains'\n    )\n    expect(res.headers.get('X-Download-Options')).toEqual('noopen')\n    expect(res.headers.get('X-XSS-Protection')).toEqual('0')\n    expect(res.headers.get('X-Powered-By')).toBeNull()\n    expect(res.headers.get('X-DNS-Prefetch-Control')).toEqual('off')\n    expect(res.headers.get('X-Content-Type-Options')).toEqual('nosniff')\n    expect(res.headers.get('Referrer-Policy')).toEqual('no-referrer')\n    expect(res.headers.get('X-Permitted-Cross-Domain-Policies')).toEqual('none')\n    expect(res.headers.get('Cross-Origin-Resource-Policy')).toEqual('same-origin')\n    expect(res.headers.get('Cross-Origin-Opener-Policy')).toEqual('same-origin')\n    expect(res.headers.get('Origin-Agent-Cluster')).toEqual('?1')"
+      }
+    ],
+    "lockfileChanged": false
+  },
+  "candidates": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "strategy": "dodgy-diff",
+      "generatedByStrategies": [
+        "dodgy-diff"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "secureHeaders overwrites existing X-Frame-Options when overwrite is false (BASE behavior)",
+      "targetSymbol": "secureHeaders",
+      "hypothesis": "BASE ignores the unknown overwrite option and always sets headers, so an existing X-Frame-Options header is overwritten to SAMEORIGIN. HEAD honors overwrite:false and preserves the existing DENY header, causing the assertion to fail.",
+      "code": "import { describe, it, expect } from 'vitest'\nimport { Hono } from '../src/hono.js'\nimport { secureHeaders } from '../src/middleware/secure-headers/secure-headers.js'\n\ndescribe('secureHeaders overwrite option', () => {\n  it('overwrites an existing X-Frame-Options header even when overwrite is false (BASE behavior)', async () => {\n    const app = new Hono()\n    const options = { overwrite: false }\n\n    app.use('*', secureHeaders(options))\n    app.use('*', async (ctx, next) => {\n      await next()\n      ctx.res.headers.set('X-Frame-Options', 'DENY')\n    })\n    app.get('/test', (ctx) => ctx.text('test'))\n\n    const res = await app.request('/test')\n    expect(res.headers.get('X-Frame-Options')).toBe('SAMEORIGIN')\n  })\n})",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T22:00:02.079Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "strategy": "dodgy-diff",
+      "generatedByStrategies": [
+        "dodgy-diff"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "secureHeaders overwrites existing Content-Security-Policy when overwrite is false (BASE behavior)",
+      "targetSymbol": "secureHeaders",
+      "hypothesis": "BASE ignores the unknown overwrite option and always sets headers, so an existing Content-Security-Policy header is overwritten to default-src 'self'. HEAD honors overwrite:false and preserves the existing default-src 'none' header, causing the assertion to fail.",
+      "code": "import { describe, it, expect } from 'vitest'\nimport { Hono } from '../src/hono.js'\nimport { secureHeaders } from '../src/middleware/secure-headers/secure-headers.js'\n\ndescribe('secureHeaders overwrite option', () => {\n  it('overwrites an existing Content-Security-Policy header even when overwrite is false (BASE behavior)', async () => {\n    const app = new Hono()\n    const options = {\n      overwrite: false,\n      contentSecurityPolicy: { defaultSrc: [\"'self'\"] },\n    }\n\n    app.use('*', secureHeaders(options))\n    app.use('*', async (ctx, next) => {\n      await next()\n      ctx.res.headers.set('Content-Security-Policy', \"default-src 'none'\")\n    })\n    app.get('/test', (ctx) => ctx.text('test'))\n\n    const res = await app.request('/test')\n    expect(res.headers.get('Content-Security-Policy')).toBe(\"default-src 'self'\")\n  })\n})",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T22:00:02.079Z"
+    }
+  ],
+  "receipts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "candidateFilePath": "__ephemeral_catch__/dodgy-diff-01.test.ts",
+      "baseSha": "ab74a8dd94e35784a2a456a47f35e8bbd61f9ab9",
+      "headSha": "0e24cf650659915629e8b3c401a4799dc89604b3",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "ab74a8dd94e35784a2a456a47f35e8bbd61f9ab9",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1817,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "ab74a8dd94e35784a2a456a47f35e8bbd61f9ab9",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1669,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "0e24cf650659915629e8b3c401a4799dc89604b3",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1798,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected 'DENY' to be 'SAMEORIGIN' // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "DENY",
+              "expected": "SAMEORIGIN",
+              "topUserFrame": {
+                "filePath": "<worktree>/__ephemeral_catch__/dodgy-diff-01-r1.test.ts",
+                "line": 18,
+                "column": 48,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected 'DENY' to be 'SAMEORIGIN' // Object.is equality\n    at <worktree>/__ephemeral_catch__/dodgy-diff-01-r1.test.ts:18:48\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:2783:20"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-01-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "0e24cf650659915629e8b3c401a4799dc89604b3",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1707,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected 'DENY' to be 'SAMEORIGIN' // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "DENY",
+              "expected": "SAMEORIGIN",
+              "topUserFrame": {
+                "filePath": "<worktree>/__ephemeral_catch__/dodgy-diff-01-r2.test.ts",
+                "line": 18,
+                "column": 48,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected 'DENY' to be 'SAMEORIGIN' // Object.is equality\n    at <worktree>/__ephemeral_catch__/dodgy-diff-01-r2.test.ts:18:48\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:2783:20"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-01-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "linked-node-modules",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T22:01:13.215Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "candidateFilePath": "__ephemeral_catch__/dodgy-diff-02.test.ts",
+      "baseSha": "ab74a8dd94e35784a2a456a47f35e8bbd61f9ab9",
+      "headSha": "0e24cf650659915629e8b3c401a4799dc89604b3",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "ab74a8dd94e35784a2a456a47f35e8bbd61f9ab9",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1741,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "base",
+          "sha": "ab74a8dd94e35784a2a456a47f35e8bbd61f9ab9",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1736,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "0e24cf650659915629e8b3c401a4799dc89604b3",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1666,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected 'default-src \\'none\\'' to be 'default-src \\'self\\'' // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "default-src 'none'",
+              "expected": "default-src 'self'",
+              "topUserFrame": {
+                "filePath": "<worktree>/__ephemeral_catch__/dodgy-diff-02-r1.test.ts",
+                "line": 21,
+                "column": 56,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected 'default-src \\'none\\'' to be 'default-src \\'self\\'' // Object.is equality\n    at <worktree>/__ephemeral_catch__/dodgy-diff-02-r1.test.ts:21:56\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:2783:20"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-02-r1.json\n",
+          "stderrExcerpt": ""
+        },
+        {
+          "revision": "head",
+          "sha": "0e24cf650659915629e8b3c401a4799dc89604b3",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 1885,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected 'default-src \\'none\\'' to be 'default-src \\'self\\'' // Object.is equality",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "default-src 'none'",
+              "expected": "default-src 'self'",
+              "topUserFrame": {
+                "filePath": "<worktree>/__ephemeral_catch__/dodgy-diff-02-r2.test.ts",
+                "line": 21,
+                "column": 56,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected 'default-src \\'none\\'' to be 'default-src \\'self\\'' // Object.is equality\n    at <worktree>/__ephemeral_catch__/dodgy-diff-02-r2.test.ts:21:56\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at <repo>/node_modules/.pnpm/vitest@5.0.1_@types+node@24_68c5305fb163089a9626a63dab7b643c/node_modules/vitest/dist/chunks/run.C5UmxDPh.js:2783:20"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-dodgy-diff-02-r2.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "environment": {
+        "installStrategy": "linked-node-modules",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T22:01:20.412Z"
+    }
+  ],
+  "rubFakeVerdicts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "action": "BOOST",
+      "priorScore": 0.8,
+      "scoreDelta": 0.3,
+      "summary": "BOOST (prior=0.80, delta=+0.30): RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION, RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT.",
+      "findings": [
+        {
+          "ruleId": "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+          "severity": "BOOST",
+          "weight": 0.2,
+          "message": "Clean black-box value/contract assertion against unchanged exported symbol \"secureHeaders\".",
+          "evidence": "secureHeaders"
+        },
+        {
+          "ruleId": "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+          "severity": "BOOST",
+          "weight": 0.1,
+          "message": "Candidate directly imports unchanged eligible symbol(s): secureHeaders.",
+          "evidence": "secureHeaders"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 1,
+        "strongAssertionCount": 1,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "secureHeaders"
+        ],
+        "matchedChangedFiles": [
+          "src/middleware/secure-headers/secure-headers.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "action": "BOOST",
+      "priorScore": 0.8,
+      "scoreDelta": 0.3,
+      "summary": "BOOST (prior=0.80, delta=+0.30): RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION, RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT.",
+      "findings": [
+        {
+          "ruleId": "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+          "severity": "BOOST",
+          "weight": 0.2,
+          "message": "Clean black-box value/contract assertion against unchanged exported symbol \"secureHeaders\".",
+          "evidence": "secureHeaders"
+        },
+        {
+          "ruleId": "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+          "severity": "BOOST",
+          "weight": 0.1,
+          "message": "Candidate directly imports unchanged eligible symbol(s): secureHeaders.",
+          "evidence": "secureHeaders"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 1,
+        "strongAssertionCount": 1,
+        "weakAssertionCount": 0,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "secureHeaders"
+        ],
+        "matchedChangedFiles": [
+          "src/middleware/secure-headers/secure-headers.ts"
+        ]
+      }
+    }
+  ],
+  "assessments": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-02",
+      "decision": "SUPPRESS",
+      "finalScore": 0.2225,
+      "meanJudgeProbability": 0.03,
+      "voteSpread": 0,
+      "majorityLabel": "INTENTIONAL_CHANGE",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.8,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "INTENTIONAL_CHANGE",
+          "regressionProbability": 0.03,
+          "severity": "LOW",
+          "rationale": "The PR explicitly adds an `overwrite` option to secureHeaders. The diff changes `setHeaders(ctx, headersToSetForReq)` to pass `options.overwrite !== false` and adds a guard that skips setting a header when `!overwrite && ctx.res.headers.has(header)`. The candidate test asserts the old BASE behavior: with `overwrite: false`, an existing CSP header should still be replaced by `default-src 'self'`. HEAD correctly preserves the handler-set `default-src 'none'`, so the failure is the intended new behavior, not an unintended regression.",
+          "citedRubFakeRules": [
+            "RF_BOOST_CLEAN_PUBLIC_CONTRACT_ASSERTION",
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 2723
+        }
+      ],
+      "assessedAt": "2026-12-01T22:01:21.065Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "decision": "SUPPRESS",
+      "finalScore": 0.215,
+      "meanJudgeProbability": 0.02,
+      "voteSpread": 0,
+      "majorityLabel": "INTENTIONAL_CHANGE",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "BOOST",
+      "rubFakePriorScore": 0.8,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "INTENTIONAL_CHANGE",
+          "regressionProbability": 0.02,
+          "severity": "LOW",
+          "rationale": "The candidate test asserts the intended behavior change: with the new `overwrite: false` option, HEAD should preserve an existing `X-Frame-Options: DENY` header. The diff explicitly adds `overwrite?: boolean`, defaults it to `true`, and changes `setHeaders` to return early when `!overwrite && ctx.res.headers.has(header)`. The failure is therefore the expected consequence of the PR, not an unintended regression. The test is a BASE-behavior assertion rather than a valid regression test for the new contract.",
+          "citedRubFakeRules": [],
+          "parseStatus": "OK",
+          "latencyMs": 2293
+        }
+      ],
+      "assessedAt": "2026-12-01T22:01:21.065Z"
+    }
+  ],
+  "surfacedCatches": [],
+  "telemetry": {
+    "totalDurationMs": 107404,
+    "inputTokens": 5385,
+    "outputTokens": 8281,
+    "funnel": {
+      "generated": 2,
+      "repairedOnBase": 0,
+      "verifiedWeakCatches": 2,
+      "survivedRubFake": 2,
+      "assessed": 2,
+      "surfaced": 0
+    },
+    "strategyErrors": [
+      {
+        "strategy": "intent-aware",
+        "message": "[openrouter:deepseek/deepseek-v4.1-flash-1017] Empty or missing string content in completion response (finish_reason=length)."
+      }
+    ],
+    "targetPackages": [
+      ""
+    ]
+  },
+  "completedAt": "2026-12-01T22:01:23.790Z"
+}

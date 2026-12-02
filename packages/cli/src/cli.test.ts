@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -8,8 +9,11 @@ import {
   cliVersion,
   createLlmClientFromSpec,
   inferCandidatePackage,
+  isAllowedViewerHost,
+  isOwnStickyComment,
   loadJittestConfig,
   readGitHubPullRequestEvent,
+  resolveSandboxSettings,
   runCli,
   runPrVerificationPipeline,
   splitBudget,
@@ -362,7 +366,20 @@ function makeMinimalReport(): PrVerificationReport {
 describe('Phase 5: GitHub comments, report re-rendering, and local receipt viewer', () => {
   it('upserts sticky PR comments (creates when absent, patches in place when marker exists)', async () => {
     const calls: { url: string; method: string; body?: string }[] = [];
-    const comments: { id: number; body: string; html_url: string }[] = [];
+    const comments: {
+      id: number;
+      body: string;
+      html_url: string;
+      user: { login: string; type: string };
+    }[] = [
+      // A contributor pasting the marker must never be mistaken for the bot's comment (B25).
+      {
+        id: 5,
+        body: `${STICKY_COMMENT_MARKER} spoof`,
+        html_url: 'https://github.com/o/r/pull/7#issuecomment-5',
+        user: { login: 'mallory', type: 'User' },
+      },
+    ];
 
     const mockFetch: typeof fetch = async (input, init) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
@@ -370,8 +387,19 @@ describe('Phase 5: GitHub comments, report re-rendering, and local receipt viewe
       const bodyStr = typeof init?.body === 'string' ? init.body : undefined;
       calls.push({ url, method, ...(bodyStr !== undefined ? { body: bodyStr } : {}) });
 
+      if (method === 'GET' && url.endsWith('/user')) {
+        return new Response('Resource not accessible by integration', { status: 403 });
+      }
       if (method === 'GET') {
-        return new Response(JSON.stringify(comments), { status: 200 });
+        // Two pages: the bot's comment (once created) lives on page 2.
+        const page2 = url.includes('page=2');
+        const pageItems = page2 ? comments.slice(1) : comments.slice(0, 1);
+        const headers = page2
+          ? {}
+          : {
+              link: '<https://api.github.com/repos/org/repo/issues/7/comments?per_page=100&page=2>; rel="next"',
+            };
+        return new Response(JSON.stringify(pageItems), { status: 200, headers });
       }
       if (method === 'POST') {
         const parsed = JSON.parse(bodyStr ?? '{}') as { body: string };
@@ -379,14 +407,16 @@ describe('Phase 5: GitHub comments, report re-rendering, and local receipt viewe
           id: 101,
           body: parsed.body,
           html_url: 'https://github.com/o/r/pull/7#issuecomment-101',
+          user: { login: 'github-actions[bot]', type: 'Bot' },
         };
         comments.push(created);
         return new Response(JSON.stringify(created), { status: 201 });
       }
       if (method === 'PATCH') {
         const parsed = JSON.parse(bodyStr ?? '{}') as { body: string };
-        comments[0]!.body = parsed.body;
-        return new Response(JSON.stringify(comments[0]), { status: 200 });
+        const target = comments.find((c) => url.endsWith(`/comments/${c.id}`))!;
+        target.body = parsed.body;
+        return new Response(JSON.stringify(target), { status: 200 });
       }
       return new Response('err', { status: 500 });
     };
@@ -401,7 +431,7 @@ describe('Phase 5: GitHub comments, report re-rendering, and local receipt viewe
     });
     expect(first.action).toBe('created');
     expect(first.commentId).toBe(101);
-    expect(comments[0]?.body).toContain(STICKY_COMMENT_MARKER);
+    expect(comments[1]?.body).toContain(STICKY_COMMENT_MARKER);
 
     const second = await upsertGitHubPrComment({
       repository: 'org/repo',
@@ -413,8 +443,21 @@ describe('Phase 5: GitHub comments, report re-rendering, and local receipt viewe
     });
     expect(second.action).toBe('updated');
     expect(second.commentId).toBe(101);
-    expect(comments).toHaveLength(1);
-    expect(comments[0]?.body).toContain('## updated run');
+    expect(comments).toHaveLength(2);
+    expect(comments[1]?.body).toContain('## updated run');
+    expect(comments[0]?.body).toBe(`${STICKY_COMMENT_MARKER} spoof`);
+    expect(calls.some((c) => c.method === 'GET' && c.url.includes('page=2'))).toBe(true);
+
+    // Identity rules: PAT/user tokens match their own login; unknown identity accepts bots only.
+    const marked = (login: string, type: string) => ({
+      id: 1,
+      body: `${STICKY_COMMENT_MARKER} x`,
+      user: { login, type },
+    });
+    expect(isOwnStickyComment(marked('me', 'User'), 'me')).toBe(true);
+    expect(isOwnStickyComment(marked('mallory', 'User'), 'me')).toBe(false);
+    expect(isOwnStickyComment(marked('my-app[bot]', 'Bot'), undefined)).toBe(true);
+    expect(isOwnStickyComment(marked('mallory', 'User'), undefined)).toBe(false);
 
     const skipped = await upsertGitHubPrComment({
       repository: 'org/repo',
@@ -425,6 +468,55 @@ describe('Phase 5: GitHub comments, report re-rendering, and local receipt viewe
       fetchImpl: mockFetch,
     });
     expect(skipped.action).toBe('skipped');
+
+    // Another bot's marked comment is never preferred over ours, and an uneditable one (403)
+    // falls through to ours instead of creating a duplicate on every run.
+    const botThread = [
+      {
+        id: 50,
+        body: `${STICKY_COMMENT_MARKER} quoted`,
+        user: { login: 'renovate[bot]', type: 'Bot' },
+      },
+      {
+        id: 60,
+        body: `${STICKY_COMMENT_MARKER} ours`,
+        user: { login: 'github-actions[bot]', type: 'Bot' },
+      },
+    ];
+    const patched: number[] = [];
+    const botFetch: typeof fetch = async (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      const method = init?.method ?? 'GET';
+      if (url.endsWith('/user')) return new Response('', { status: 403 });
+      if (method === 'GET') return new Response(JSON.stringify(botThread), { status: 200 });
+      if (method === 'PATCH') {
+        const id = Number(url.split('/').pop());
+        patched.push(id);
+        return id === 60
+          ? new Response(JSON.stringify({ id, html_url: 'u' }), { status: 200 })
+          : new Response('forbidden', { status: 403 });
+      }
+      return new Response(JSON.stringify({ id: 99 }), { status: 201 });
+    };
+    const viaBots = await upsertGitHubPrComment({
+      repository: 'org/repo',
+      prNumber: 7,
+      body: 'x',
+      token: 't',
+      fetchImpl: botFetch,
+    });
+    expect(viaBots).toMatchObject({ action: 'updated', commentId: 60 });
+    expect(patched).toEqual([60]);
+    botThread.pop();
+    const onlyForeign = await upsertGitHubPrComment({
+      repository: 'org/repo',
+      prNumber: 7,
+      body: 'x',
+      token: 't',
+      fetchImpl: botFetch,
+    });
+    expect(onlyForeign.action).toBe('created');
+    expect(patched).toEqual([60, 50]);
 
     const dir = await tempDir();
     const summaryFile = path.join(dir, 'summary.md');
@@ -477,6 +569,29 @@ describe('Phase 5: GitHub comments, report re-rendering, and local receipt viewe
       const jsonRes = await fetch(`${single.url}api/report.json`);
       expect(jsonRes.status).toBe(200);
       expect(((await jsonRes.json()) as PrVerificationReport).baseSha).toBe('aaaa1111aaaa1111');
+
+      // S9: the secret path token is required, and a rebinding Host header is refused.
+      expect(single.url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/[A-Za-z0-9_-]{22}\/$/);
+      const origin = `http://127.0.0.1:${single.port}`;
+      expect((await fetch(`${origin}/api/report.json`)).status).toBe(404);
+      const rebound = await new Promise<number>((resolve, reject) => {
+        const req = http.get(
+          `${single.url}api/report.json`,
+          { headers: { host: `attacker.example:${single.port}` } },
+          (r) => {
+            r.resume();
+            resolve(r.statusCode ?? 0);
+          },
+        );
+        req.on('error', reject);
+      });
+      expect(rebound).toBe(421);
+      expect(isAllowedViewerHost(`localhost:${single.port}`, single.port)).toBe(true);
+
+      // The token URL without its trailing slash redirects so relative links keep the token.
+      const bare = await fetch(single.url.replace(/\/$/, ''), { redirect: 'manual' });
+      expect(bare.status).toBe(308);
+      expect(bare.headers.get('location')).toBe(new URL(single.url).pathname);
     } finally {
       await single.close();
     }
@@ -533,5 +648,84 @@ describe('Phase 5: GitHub comments, report re-rendering, and local receipt viewe
     } finally {
       await bench.close();
     }
+  });
+});
+
+describe('shared sandbox settings and best-effort PR comments (post-Phase-5 review)', () => {
+  it('resolves sandbox settings with flag > config > default precedence', () => {
+    const warnings: string[] = [];
+    const fromConfig = resolveSandboxSettings(
+      {},
+      { sandbox: 'docker', dockerImage: 'node:22@sha256:abc', dockerPullPolicy: 'never' },
+    );
+    expect(fromConfig.mode).toBe('docker');
+    expect(fromConfig.isolation).toEqual({ fsWrite: 'ephemeral-only', network: 'none' });
+    expect(fromConfig.docker).toMatchObject({ image: 'node:22@sha256:abc', pullPolicy: 'never' });
+
+    const flagWins = resolveSandboxSettings(
+      { sandbox: 'local', 'docker-image': 'x' },
+      { sandbox: 'docker' },
+    );
+    expect(flagWins.mode).toBe('local');
+    expect(flagWins.network).toBe('loopback-only');
+
+    // The Action's --sandbox-default only applies when neither flag nor config chooses.
+    expect(resolveSandboxSettings({ 'sandbox-default': 'docker' }, {}).mode).toBe('docker');
+    expect(resolveSandboxSettings({ 'sandbox-default': 'docker' }, { sandbox: 'local' }).mode).toBe(
+      'local',
+    );
+
+    resolveSandboxSettings({ 'allow-install-scripts': true }, {}, (m) => warnings.push(m));
+    expect(warnings.join('')).toContain('only applies to --sandbox docker');
+  });
+
+  it('warns but succeeds when the PR comment cannot be posted, unless --require-comment', async () => {
+    const dir = await tempDir();
+    await runGit(dir, ['init', '-b', 'main']);
+    await runGit(dir, ['config', 'user.name', 'Test Author']);
+    await runGit(dir, ['config', 'user.email', 'test@example.com']);
+    await fs.writeFile(path.join(dir, 'README.md'), 'a\n');
+    await runGit(dir, ['add', '-A']);
+    await runGit(dir, ['commit', '-m', 'base']);
+    const base = (await runGit(dir, ['rev-parse', 'HEAD'])).trim();
+    await fs.writeFile(path.join(dir, 'README.md'), 'b\n');
+    await runGit(dir, ['commit', '-am', 'head']);
+    const head = (await runGit(dir, ['rev-parse', 'HEAD'])).trim();
+    const eventPath = path.join(dir, 'event.json');
+    await fs.writeFile(
+      eventPath,
+      JSON.stringify({
+        number: 3,
+        repository: { full_name: 'o/r' },
+        pull_request: { number: 3, base: { sha: base }, head: { sha: head } },
+      }),
+    );
+    const forbidden: typeof fetch = () =>
+      Promise.resolve(new Response('Resource not accessible by integration', { status: 403 }));
+    const args = [
+      'run',
+      '--repo',
+      dir,
+      '--github-event',
+      eventPath,
+      '--judge',
+      'none',
+      '--post-comment',
+      '--format',
+      'json',
+    ];
+    const deps = {
+      generatorClient: new MockLlmClient(() => '{"candidates":[]}'),
+      env: { GITHUB_TOKEN: 't' },
+      fetchImpl: forbidden,
+    };
+
+    const soft = capture();
+    expect(await runCli(args, soft.io, deps)).toBe(0);
+    expect(soft.out.stderr).toContain('Warning: could not post the PR comment');
+    expect(JSON.parse(soft.out.stdout)).toHaveProperty('schemaVersion');
+
+    const hard = capture();
+    expect(await runCli([...args, '--require-comment'], hard.io, deps)).toBe(1);
   });
 });

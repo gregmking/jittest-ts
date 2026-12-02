@@ -1,0 +1,1108 @@
+{
+  "schemaVersion": "1.1",
+  "provenance": {
+    "toolVersion": "0.1.0",
+    "nodeVersion": "v26.13.1",
+    "platform": "win32-arm64",
+    "config": {
+      "benchmarkCaseId": "tanstack-query-bug-02",
+      "maxCandidates": 4,
+      "confirmationRuns": 1,
+      "assessKilledCandidatesForAblation": true
+    },
+    "llm": {
+      "generator": {
+        "provider": "openrouter",
+        "model": "deepseek/deepseek-v4.1-flash-1017"
+      },
+      "judges": [
+        {
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017"
+        }
+      ],
+      "judgeIsGenerator": true
+    },
+    "replay": false
+  },
+  "repoRoot": "<capture-tmp>\\jittest-bench-repos\\tanstack-query",
+  "baseSha": "8be136b02214fe7b073673fa1cb30110a8de8482",
+  "headSha": "d88ba6ec4635d8da1d67ca856cbcc3c3e07ca850",
+  "diffContext": {
+    "schemaVersion": "1.0",
+    "repoRoot": "<capture-tmp>\\jittest-bench-repos\\tanstack-query",
+    "baseSha": "8be136b02214fe7b073673fa1cb30110a8de8482",
+    "headSha": "d88ba6ec4635d8da1d67ca856cbcc3c3e07ca850",
+    "extractedAt": "2026-12-01T21:51:21.953Z",
+    "changeMetadata": {
+      "commitMessages": [],
+      "prTitle": "refactor: simplify experimental_createQueryPersister in createPersister.ts",
+      "prBody": "Routine internal readability cleanup with no intended behavioral change."
+    },
+    "owningPackages": [
+      {
+        "name": "@tanstack/query-persist-client-core",
+        "rootDir": "<capture-tmp>\\jittest-bench-repos\\tanstack-query\\packages\\query-persist-client-core",
+        "relativeRootDir": "packages/query-persist-client-core",
+        "packageManager": "pnpm",
+        "tsconfigPath": "packages/query-persist-client-core/tsconfig.json",
+        "vitestConfigPath": "packages/query-persist-client-core/vite.config.ts"
+      }
+    ],
+    "changedFiles": [
+      {
+        "path": ".changeset/proud-donuts-shave.md",
+        "status": "deleted",
+        "category": "other",
+        "hunks": [
+          {
+            "oldStart": 1,
+            "oldCount": 5,
+            "newStart": 0,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "---",
+              "\"@tanstack/query-persist-client-core\": patch",
+              "---",
+              "",
+              "Validate persisted query keys, hashes, state objects, and data update timestamps before retrieval, restoration, garbage collection, or filtered removal. Remove malformed entries without interrupting subsequent queries, while preserving valid `null` data."
+            ]
+          }
+        ]
+      },
+      {
+        "path": "docs/framework/react/plugins/createPersister.md",
+        "status": "modified",
+        "category": "other",
+        "hunks": [
+          {
+            "oldStart": 107,
+            "oldCount": 2,
+            "newStart": 106,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "Persisted entries must have a string `queryHash`, an array `queryKey`, and a `state` object with a finite numeric `dataUpdatedAt`. Entries that do not meet these requirements are removed during retrieval, garbage collection, restoration, and filtered removal, without interrupting processing of other entries. `null` remains valid query data.",
+              ""
+            ]
+          }
+        ]
+      },
+      {
+        "path": "docs/framework/vue/plugins/createPersister.md",
+        "status": "modified",
+        "category": "other",
+        "hunks": [
+          {
+            "oldStart": 104,
+            "oldCount": 2,
+            "newStart": 103,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "Persisted entries must have a string `queryHash`, an array `queryKey`, and a `state` object with a finite numeric `dataUpdatedAt`. Entries that do not meet these requirements are removed during retrieval, garbage collection, restoration, and filtered removal, without interrupting processing of other entries. `null` remains valid query data.",
+              ""
+            ]
+          }
+        ]
+      },
+      {
+        "path": "packages/query-persist-client-core/src/__tests__/createPersister.test.ts",
+        "status": "modified",
+        "category": "test",
+        "hunks": [
+          {
+            "oldStart": 74,
+            "oldCount": 37,
+            "newStart": 73,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "function createPersistedQuery(state: Partial<QueryState> = {}): PersistedQuery {",
+              "  const { query, queryKey, queryHash } = setupPersister(['foo'], {",
+              "    storage: undefined,",
+              "  })",
+              "",
+              "  return {",
+              "    buster: '',",
+              "    queryKey,",
+              "    queryHash,",
+              "    state: {",
+              "      ...query.state,",
+              "      data: 'cached',",
+              "      dataUpdatedAt: Date.now(),",
+              "      ...state,",
+              "    },",
+              "  }",
+              "}",
+              "",
+              "function getMalformedEntries() {",
+              "  const persistedQuery = createPersistedQuery()",
+              "  const values: Array<unknown> = [",
+              "    null,",
+              "    {},",
+              "    42,",
+              "    { ...persistedQuery, state: null },",
+              "    { ...persistedQuery, state: 42 },",
+              "    { ...persistedQuery, queryHash: undefined },",
+              "    { ...persistedQuery, queryKey: 'foo' },",
+              "    {",
+              "      ...persistedQuery,",
+              "      state: { ...persistedQuery.state, dataUpdatedAt: {} },",
+              "    },",
+              "  ]",
+              "",
+              "  return values.map((value) => JSON.stringify(value))",
+              "}",
+              ""
+            ]
+          },
+          {
+            "oldStart": 211,
+            "oldCount": 1,
+            "newStart": 174,
+            "newCount": 4,
+            "addedLines": [
+              "      JSON.stringify({",
+              "        buster: '',",
+              "        state: { dataUpdatedAt: undefined },",
+              "      }),"
+            ],
+            "removedLines": [
+              "      JSON.stringify(createPersistedQuery({ dataUpdatedAt: undefined })),"
+            ]
+          },
+          {
+            "oldStart": 232,
+            "oldCount": 1,
+            "newStart": 198,
+            "newCount": 4,
+            "addedLines": [
+              "      JSON.stringify({",
+              "        buster: '',",
+              "        state: { dataUpdatedAt: Date.now() - 200 },",
+              "      }),"
+            ],
+            "removedLines": [
+              "      JSON.stringify(createPersistedQuery({ dataUpdatedAt: Date.now() - 200 })),"
+            ]
+          },
+          {
+            "oldStart": 253,
+            "oldCount": 1,
+            "newStart": 221,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "        ...createPersistedQuery(),"
+            ]
+          },
+          {
+            "oldStart": 254,
+            "oldCount": 0,
+            "newStart": 223,
+            "newCount": 1,
+            "addedLines": [
+              "        state: { dataUpdatedAt: Date.now() },"
+            ],
+            "removedLines": []
+          },
+          {
+            "oldStart": 277,
+            "oldCount": 1,
+            "newStart": 246,
+            "newCount": 4,
+            "addedLines": [
+              "      JSON.stringify({",
+              "        buster: '',",
+              "        state: { dataUpdatedAt, data: '' },",
+              "      }),"
+            ],
+            "removedLines": [
+              "      JSON.stringify(createPersistedQuery({ dataUpdatedAt, data: '' })),"
+            ]
+          },
+          {
+            "oldStart": 302,
+            "oldCount": 1,
+            "newStart": 274,
+            "newCount": 4,
+            "addedLines": [
+              "      JSON.stringify({",
+              "        buster: '',",
+              "        state: { dataUpdatedAt: Date.now(), data: '' },",
+              "      }),"
+            ],
+            "removedLines": [
+              "      JSON.stringify(createPersistedQuery({ data: '' })),"
+            ]
+          },
+          {
+            "oldStart": 326,
+            "oldCount": 3,
+            "newStart": 301,
+            "newCount": 4,
+            "addedLines": [
+              "      JSON.stringify({",
+              "        buster: '',",
+              "        state: { dataUpdatedAt: Date.now() + 1000, data: '' },",
+              "      }),"
+            ],
+            "removedLines": [
+              "      JSON.stringify(",
+              "        createPersistedQuery({ dataUpdatedAt: Date.now() + 1000, data: '' }),",
+              "      ),"
+            ]
+          },
+          {
+            "oldStart": 352,
+            "oldCount": 1,
+            "newStart": 328,
+            "newCount": 4,
+            "addedLines": [
+              "      JSON.stringify({",
+              "        buster: '',",
+              "        state: { dataUpdatedAt: Date.now(), data: '' },",
+              "      }),"
+            ],
+            "removedLines": [
+              "      JSON.stringify(createPersistedQuery({ data: '' })),"
+            ]
+          },
+          {
+            "oldStart": 411,
+            "oldCount": 1,
+            "newStart": 390,
+            "newCount": 4,
+            "addedLines": [
+              "      JSON.stringify({",
+              "        buster: '',",
+              "        state: { dataUpdatedAt },",
+              "      }),"
+            ],
+            "removedLines": [
+              "      JSON.stringify(createPersistedQuery({ dataUpdatedAt })),"
+            ]
+          },
+          {
+            "oldStart": 435,
+            "oldCount": 1,
+            "newStart": 417,
+            "newCount": 4,
+            "addedLines": [
+              "      JSON.stringify({",
+              "        buster: '',",
+              "        state: { dataUpdatedAt: Date.now(), data: '' },",
+              "      }),"
+            ],
+            "removedLines": [
+              "      JSON.stringify(createPersistedQuery({ data: '' })),"
+            ]
+          },
+          {
+            "oldStart": 623,
+            "oldCount": 36,
+            "newStart": 607,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "    it.each(getMalformedEntries())(",
+              "      'should remove malformed entry %s without restoring it',",
+              "      async (value) => {",
+              "        const storage = getFreshStorage()",
+              "        const { persister, queryHash, storageKey } = setupPersister(['foo'], {",
+              "          storage,",
+              "        })",
+              "",
+              "        await storage.setItem(storageKey, value)",
+              "",
+              "        const restoredData = await persister.retrieveQuery(queryHash)",
+              "        expect(restoredData).toBeUndefined()",
+              "        await expect(storage.getItem(storageKey)).resolves.toBeUndefined()",
+              "      },",
+              "    )",
+              "",
+              "    it.each([NaN, Infinity, -Infinity])(",
+              "      'should remove an entry with dataUpdatedAt %s from a custom deserializer without scheduling restoration',",
+              "      async (value) => {",
+              "        const storage = getFreshStorage()",
+              "        const { persister, queryHash, storageKey } = setupPersister(['foo'], {",
+              "          storage,",
+              "          deserialize: () => createPersistedQuery({ dataUpdatedAt: value }),",
+              "        })",
+              "        const afterRestore = vi.fn<(persistedQuery: PersistedQuery) => void>()",
+              "        await storage.setItem(storageKey, 'stored')",
+              "",
+              "        await expect(",
+              "          persister.retrieveQuery(queryHash, afterRestore),",
+              "        ).resolves.toBeUndefined()",
+              "        await expect(storage.getItem(storageKey)).resolves.toBeUndefined()",
+              "        await vi.advanceTimersByTimeAsync(0)",
+              "        expect(afterRestore).not.toHaveBeenCalled()",
+              "      },",
+              "    )",
+              ""
+            ]
+          },
+          {
+            "oldStart": 722,
+            "oldCount": 27,
+            "newStart": 670,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "",
+              "    it.each(getMalformedEntries())(",
+              "      'should remove malformed entry %s and continue garbage collection',",
+              "      async (value) => {",
+              "        const storage = getFreshStorage()",
+              "        const { persister, client, queryKey, storageKey } = setupPersister(",
+              "          ['foo'],",
+              "          { storage },",
+              "        )",
+              "        const malformedKey = `${PERSISTER_KEY_PREFIX}-[\"malformed\"]`",
+              "        const expiredKey = `${PERSISTER_KEY_PREFIX}-[\"expired\"]`",
+              "",
+              "        await storage.setItem(malformedKey, value)",
+              "        client.setQueryData(['expired'], 'expired', { updatedAt: 1 })",
+              "        await persister.persistQueryByKey(['expired'], client)",
+              "        client.setQueryData(queryKey, null)",
+              "        await persister.persistQueryByKey(queryKey, client)",
+              "        const persistedData = await storage.getItem(storageKey)",
+              "",
+              "        await persister.persisterGc()",
+              "        await expect(storage.getItem(malformedKey)).resolves.toBeUndefined()",
+              "        await expect(storage.getItem(expiredKey)).resolves.toBeUndefined()",
+              "        await expect(storage.entries()).resolves.toStrictEqual([",
+              "          [storageKey, persistedData],",
+              "        ])",
+              "      },",
+              "    )"
+            ]
+          },
+          {
+            "oldStart": 886,
+            "oldCount": 26,
+            "newStart": 807,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "",
+              "    it.each(getMalformedEntries())(",
+              "      'should remove malformed entry %s and restore the next query',",
+              "      async (value) => {",
+              "        const storage = getFreshStorage()",
+              "        const { persister, client, queryKey, storageKey } = setupPersister(",
+              "          ['foo'],",
+              "          { storage },",
+              "        )",
+              "        const malformedKey = `${PERSISTER_KEY_PREFIX}-[\"malformed\"]`",
+              "",
+              "        await storage.setItem(malformedKey, value)",
+              "        client.setQueryData(queryKey, null)",
+              "        await persister.persistQueryByKey(queryKey, client)",
+              "        const persistedData = await storage.getItem(storageKey)",
+              "        client.clear()",
+              "",
+              "        await persister.restoreQueries(client)",
+              "        await expect(storage.getItem(malformedKey)).resolves.toBeUndefined()",
+              "        await expect(storage.entries()).resolves.toStrictEqual([",
+              "          [storageKey, persistedData],",
+              "        ])",
+              "        expect(client.getQueryCache().getAll()).toHaveLength(1)",
+              "        expect(client.getQueryData(queryKey)).toBeNull()",
+              "      },",
+              "    )"
+            ]
+          },
+          {
+            "oldStart": 915,
+            "oldCount": 30,
+            "newStart": 810,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "    describe.each([false, true])('with exact: %s', (exact) => {",
+              "      it.each(getMalformedEntries())(",
+              "        'should remove malformed entry %s and continue removing matching queries',",
+              "        async (value) => {",
+              "          const storage = getFreshStorage()",
+              "          const { persister, client, queryKey, storageKey } = setupPersister(",
+              "            ['foo'],",
+              "            { storage },",
+              "          )",
+              "          const malformedKey = `${PERSISTER_KEY_PREFIX}-[\"malformed\"]`",
+              "          const unrelatedKey = `${PERSISTER_KEY_PREFIX}-[\"bar\"]`",
+              "",
+              "          await storage.setItem(malformedKey, value)",
+              "          client.setQueryData(queryKey, null)",
+              "          await persister.persistQueryByKey(queryKey, client)",
+              "          client.setQueryData(['bar'], null)",
+              "          await persister.persistQueryByKey(['bar'], client)",
+              "          const unrelatedData = await storage.getItem(unrelatedKey)",
+              "",
+              "          await persister.removeQueries({ queryKey, exact })",
+              "",
+              "          await expect(storage.getItem(malformedKey)).resolves.toBeUndefined()",
+              "          await expect(storage.getItem(storageKey)).resolves.toBeUndefined()",
+              "          await expect(storage.entries()).resolves.toStrictEqual([",
+              "            [unrelatedKey, unrelatedData],",
+              "          ])",
+              "        },",
+              "      )",
+              "    })",
+              ""
+            ]
+          }
+        ]
+      },
+      {
+        "path": "packages/query-persist-client-core/src/createPersister.ts",
+        "status": "modified",
+        "category": "source",
+        "hunks": [
+          {
+            "oldStart": 151,
+            "oldCount": 25,
+            "newStart": 150,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "  /**",
+              "   * Checks the fields used to filter, expire, and restore a deserialized query.",
+              "   * @param value - The deserialized value to check.",
+              "   * @returns `true` if the value can be processed as a persisted query.",
+              "   */",
+              "  function isValidPersistedQuery(value: unknown) {",
+              "    if (typeof value !== 'object' || value === null || Array.isArray(value)) {",
+              "      return false",
+              "    }",
+              "",
+              "    const persistedQuery = value as Partial<Omit<PersistedQuery, 'state'>> & {",
+              "      state?: Partial<QueryState> | null",
+              "    }",
+              "    const state = persistedQuery.state",
+              "",
+              "    return (",
+              "      typeof persistedQuery.queryHash === 'string' &&",
+              "      Array.isArray(persistedQuery.queryKey) &&",
+              "      typeof state === 'object' &&",
+              "      state !== null &&",
+              "      !Array.isArray(state) &&",
+              "      Number.isFinite(state.dataUpdatedAt)",
+              "    )",
+              "  }",
+              ""
+            ]
+          },
+          {
+            "oldStart": 218,
+            "oldCount": 3,
+            "newStart": 192,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "            if (!isValidPersistedQuery(persistedQuery)) {",
+              "              throw new Error('Invalid persisted query')",
+              "            }"
+            ]
+          },
+          {
+            "oldStart": 367,
+            "oldCount": 3,
+            "newStart": 338,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "            if (!isValidPersistedQuery(persistedQuery)) {",
+              "              throw new Error('Invalid persisted query')",
+              "            }"
+            ]
+          },
+          {
+            "oldStart": 408,
+            "oldCount": 3,
+            "newStart": 376,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "            if (!isValidPersistedQuery(persistedQuery)) {",
+              "              throw new Error('Invalid persisted query')",
+              "            }"
+            ]
+          },
+          {
+            "oldStart": 471,
+            "oldCount": 3,
+            "newStart": 436,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "            if (!isValidPersistedQuery(persistedQuery)) {",
+              "              throw new Error('Invalid persisted query')",
+              "            }"
+            ]
+          }
+        ]
+      }
+    ],
+    "changedSymbols": [
+      {
+        "name": "experimental_createQueryPersister",
+        "qualifiedName": "experimental_createQueryPersister",
+        "kind": "function",
+        "filePath": "packages/query-persist-client-core/src/createPersister.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "<TStorageValue = string>({ storage, buster, maxAge, serialize, deserialize, prefix, refetchOnRestore, filters: persistFilters, }: StoragePersisterOptions<TStorageValue>) => { persisterFn: <T, TQueryKey extends QueryKey>(queryFn: (context: QueryFunctionContext<TQueryKey>) => T | Promise<T>, ctx: QueryFunctionContext<TQueryKey>, query: Query) => Promise<T>; persistQuery: (query: Query) => Promise<void>; persistQueryByKey: (queryKey: QueryKey, queryClient: QueryClient) => Promise<void>; retrieveQuery: <T>(queryHash: string, afterRestoreMacroTask?: (persistedQuery: PersistedQuery) => void) => Promise<T | undefined>; persisterGc: () => Promise<void>; restoreQueries: (queryClient: QueryClient, filters?: Pick<QueryFilters, \"queryKey\" | \"exact\">) => Promise<void>; removeQueries: (filters?: Pick<QueryFilters, \"queryKey\" | \"exact\">) => Promise<void>; }",
+        "headSignature": "<TStorageValue = string>({ storage, buster, maxAge, serialize, deserialize, prefix, refetchOnRestore, filters: persistFilters, }: StoragePersisterOptions<TStorageValue>) => { persisterFn: <T, TQueryKey extends QueryKey>(queryFn: (context: QueryFunctionContext<TQueryKey>) => T | Promise<T>, ctx: QueryFunctionContext<TQueryKey>, query: Query) => Promise<T>; persistQuery: (query: Query) => Promise<void>; persistQueryByKey: (queryKey: QueryKey, queryClient: QueryClient) => Promise<void>; retrieveQuery: <T>(queryHash: string, afterRestoreMacroTask?: (persistedQuery: PersistedQuery) => void) => Promise<T | undefined>; persisterGc: () => Promise<void>; restoreQueries: (queryClient: QueryClient, filters?: Pick<QueryFilters, \"queryKey\" | \"exact\">) => Promise<void>; removeQueries: (filters?: Pick<QueryFilters, \"queryKey\" | \"exact\">) => Promise<void>; }",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 137,
+          "end": 506
+        },
+        "headRange": {
+          "start": 137,
+          "end": 469
+        },
+        "baseSourceExcerpt": "export function experimental_createQueryPersister<TStorageValue = string>({\n  storage,\n  buster = '',\n  maxAge = 24 * 60 * 60 * 1000,\n  serialize = JSON.stringify as Required<\n    StoragePersisterOptions<TStorageValue>\n  >['serialize'],\n  deserialize = JSON.parse as Required<\n    StoragePersisterOptions<TStorageValue>\n  >['deserialize'],\n  prefix = PERSISTER_KEY_PREFIX,\n  refetchOnRestore = true,\n  filters: persistFilters,\n}: StoragePersisterOptions<TStorageValue>) {\n  /**\n   * Checks the fields used to filter, expire, and restore a deserialized query.\n   * @param value - The deserialized value to check.\n   * @returns `true` if the value can be processed as a persisted query.\n   */\n  function isValidPersistedQuery(value: unknown) {\n    if (typeof value !== 'object' || value === null || Array.isArray(value)) {\n      return false\n    }\n\n    const persistedQuery = value as Partial<Omit<PersistedQuery, 'state'>> & {\n      state?: Partial<QueryState> | null\n    }\n    const state = persistedQuery.state\n\n    return (\n      typeof persistedQuery.queryHash === 'string' &&\n      Array.isArray(persistedQuery.queryKey) &&\n      typeof state === 'object' &&\n      state !== null &&\n      !Array.isArray(state) &&\n      Number.isFinite(state.dataUpdatedAt)\n    )\n  }\n\n  /**\n   * Checks whether a persisted query should be discarded.\n   * @param persistedQuery - The persisted query to check.\n   * @returns `true` if it has no `dataUpdatedAt`, is older than `maxAge`, or has a different\n   * `buster`.\n   */\n  function isExpiredOrBusted(persistedQuery: PersistedQuery) {\n    if (persistedQuery.state.dataUpdatedAt) {\n      const queryAge = Date.now() - persistedQuery.state.dataUpdatedAt\n      const expired = queryAge > maxAge\n      const busted = persistedQuery.buster !== buster\n\n      if (expired || busted) {\n        return true\n      }\n\n      return false\n    }\n\n    return true\n  }\n\n  /**\n   * Reads the persisted data of a query from storage. Expired, busted, or unreadable entries are\n   * removed instead.\n   * @param queryHash - The hash of the query to read.\n   * @param afterRestoreMacroTask - Scheduled with the persisted query after it is restored.\n   * @returns A promise that resolves with the persisted data, or `undefined` if nothing was\n   * restored.\n   */\n  async function retrieveQuery<T>(\n    queryHash: string,\n    afterRestoreMacroTask?: (persistedQuery: PersistedQuery) => void,\n  ) {\n    if (storage != null) {\n      const storageKey = `${prefix}-${queryHash}`\n      try {\n        const storedData = await storage.getItem(storageKey)\n        if (storedData != null) {\n          let persistedQuery: PersistedQuery\n          try {\n            persistedQuery = await deserialize(storedData)\n            if (!isValidPersistedQuery(persistedQuery)) {\n              throw new Error('Invalid persisted query')\n            }\n          } catch {\n            await storage.removeItem(storageKey)\n            return\n          }\n\n          if (isExpiredOrBusted(persistedQuery)) {\n            await storage.removeItem(storageKey)\n          } else {\n            if (afterRestoreMacroTask) {\n              // Just after restoring we want to get fresh data from the server if it's stale\n              notifyManager.schedule(() =>\n                afterRestoreMacroTask(persistedQuery),\n              )\n            }\n            // We must resolve the promise here, as otherwise we will have `loading` state in the app until `queryFn` resolves\n            return persistedQuery.state.da\n// ...truncated",
+        "eligibleForCatchingTest": true
+      }
+    ],
+    "referencedTypes": [
+      {
+        "name": "StoragePersisterOptions",
+        "filePath": "packages/query-persist-client-core/src/createPersister.ts",
+        "declarationText": "export interface StoragePersisterOptions<TStorageValue = string> {\n  /**\n   * The storage client used for setting and retrieving items from cache.\n   * For SSR pass in `undefined`.\n   */\n  storage: AsyncStorage<TStorageValue> | undefined | null\n  /**\n   * How to serialize the data to storage.\n   * @default `JSON.stringify`\n   */\n  serialize?: (persistedQuery: PersistedQuery) => MaybePromise<TStorageValue>\n  /**\n   * How to deserialize the data from storage.\n   * @default `JSON.parse`\n   */\n  deserialize?: (cachedString: TStorageValue) => MaybePromise<PersistedQuery>\n  /**\n   * A unique string that can be used to forcefully invalidate existing caches,\n   * if they do not share the same buster string\n   */\n  buster?: string\n  /**\n   * The max-allowed age of the cache in milliseconds.\n   * If a persisted cache is found that is older than this\n   * time, it will be discarded\n   * @default 24 hours\n   */\n  maxAge?: number\n  /**\n   * Prefix to be used for storage key.\n   * Storage key is a combination of prefix and query hash in a form of `prefix-queryHash`.\n   * @default 'tanstack-query'\n   */\n  prefix?: string\n  /**\n   * If set to `true`, the query will refetch on successful query rest\n// ...truncated"
+      },
+      {
+        "name": "PersistedQuery",
+        "filePath": "packages/query-persist-client-core/src/createPersister.ts",
+        "declarationText": "export interface PersistedQuery {\n  /**\n   * The `buster` the query was saved with. Entries with a different `buster` are discarded.\n   */\n  buster: string\n  /**\n   * The hash of the query.\n   */\n  queryHash: string\n  /**\n   * The key of the query.\n   */\n  queryKey: QueryKey\n  /**\n   * The state of the query, including its data and when it was last updated.\n   */\n  state: QueryState\n}"
+      },
+      {
+        "name": "QueryKey",
+        "filePath": "packages/query-core/src/types.ts",
+        "declarationText": "export type QueryKey = Register extends {\n  queryKey: infer TQueryKey\n}\n  ? TQueryKey extends ReadonlyArray<unknown>\n    ? TQueryKey\n    : TQueryKey extends Array<unknown>\n      ? TQueryKey\n      : ReadonlyArray<unknown>\n  : ReadonlyArray<unknown>"
+      },
+      {
+        "name": "QueryFunctionContext",
+        "filePath": "packages/query-core/src/types.ts",
+        "declarationText": "export type QueryFunctionContext<\n  TQueryKey extends QueryKey = QueryKey,\n  TPageParam = never,\n> = [TPageParam] extends [never]\n  ? {\n      client: QueryClient\n      queryKey: TQueryKey\n      signal: AbortSignal\n      meta: QueryMeta | undefined\n      pageParam?: unknown\n      /**\n       * @deprecated\n       * if you want access to the direction, you can add it to the pageParam\n       */\n      direction?: unknown\n    }\n  : {\n      client: QueryClient\n      queryKey: TQueryKey\n      signal: AbortSignal\n      pageParam: TPageParam\n      /**\n       * @deprecated\n       * if you want access to the direction, you can add it to the pageParam\n       */\n      direction: FetchDirection\n      meta: QueryMeta | undefined\n    }"
+      },
+      {
+        "name": "QueryFilters",
+        "filePath": "packages/query-core/src/utils.ts",
+        "declarationText": "export interface QueryFilters<TQueryKey extends QueryKey = QueryKey> {\n  /**\n   * Filter to active queries, inactive queries or all queries\n   * @defaultValue 'all'\n   */\n  type?: QueryTypeFilter\n  /**\n   * Match query key exactly\n   */\n  exact?: boolean\n  /**\n   * Include queries matching this predicate function\n   */\n  predicate?: (query: Query) => boolean\n  /**\n   * Include queries matching this query key\n   */\n  queryKey?: TQueryKey | TuplePrefixes<TQueryKey>\n  /**\n   * Include or exclude stale queries\n   */\n  stale?: boolean\n  /**\n   * Include queries matching their fetchStatus\n   */\n  fetchStatus?: FetchStatus\n}"
+      }
+    ],
+    "relatedTestFiles": [
+      {
+        "filePath": "packages/query-persist-client-core/src/__tests__/createPersister.test.ts",
+        "importsTargetModule": true,
+        "excerpt": "import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'\nimport { Query, QueryClient, hashKey } from '@tanstack/query-core'\nimport {\n  PERSISTER_KEY_PREFIX,\n  experimental_createQueryPersister,\n} from '../createPersister'\nimport type {\n  QueryFunction,\n  QueryFunctionContext,\n  QueryKey,\n  QueryState,\n} from '@tanstack/query-core'\nimport type {\n  MaybePromise,\n  PersistedQuery,\n  StoragePersisterOptions,\n} from '../createPersister'\n\nfunction getFreshStorage() {\n  const storage = new Map()\n  return {\n    getItem: (key: string) => Promise.resolve(storage.get(key)),\n    setItem: (key: string, value: unknown) => {\n      storage.set(key, value)\n      return Promise.resolve()\n    },\n    removeItem: (key: string) => {\n      storage.delete(key)\n      return Promise.resolve()\n    },\n    entries: () => {\n      return Promise.resolve(Array.from(storage.entries()))\n    },\n  }\n}\n\nfunction setupPersister(\n  queryKey: QueryKey,\n  persisterOptions: StoragePersisterOptions,\n) {\n  const client = new QueryClient()\n  const context = {\n    meta: { foo: 'bar' },\n    client,\n    queryKey,\n    // @ts-expect-error\n    signal: undefined as AbortSignal,\n  } satisfies QueryFunctionContext\n  const queryHash = hashKey(queryKey)\n  const storageKey = `${PERSISTER_KEY_PREFIX}-${queryHash}`\n\n  const queryFn = vi.fn<QueryFunction>()\n\n  const persister = experimental_createQueryPersister(persisterOptions)\n\n  const query = new Query({\n    client,\n    queryHash,\n    queryKey,\n  })\n\n  return {\n    client,\n    context,\n    persister,\n    query,\n    queryFn,\n    queryHash,\n    queryKey,\n    storageKey,\n  }\n}\n\ndescribe('createPersister', () => {\n  beforeAll(() => {\n    vi.useFakeTimers()\n  })\n\n  afterAll(() => {\n    vi.useRealTimers()"
+      },
+      {
+        "filePath": "packages/query-persist-client-core/src/__tests__/persist.test.ts",
+        "importsTargetModule": false,
+        "excerpt": "import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'\nimport {\n  MutationObserver,\n  QueriesObserver,\n  QueryClient,\n  dehydrate,\n} from '@tanstack/query-core'\nimport {\n  persistQueryClient,\n  persistQueryClientRestore,\n  persistQueryClientSubscribe,\n} from '../persist'\nimport { createMockPersister, createSpyPersister } from './utils'\n\ndescribe('persist', () => {\n  let queryClient: QueryClient\n\n  beforeEach(() => {\n    queryClient = new QueryClient()\n  })\n\n  afterEach(() => {\n    queryClient.clear()\n  })\n\n  describe('persistQueryClientSubscribe', () => {\n    it('should persist mutations', async () => {\n      const persister = createMockPersister()\n\n      const unsubscribe = persistQueryClientSubscribe({\n        queryClient,\n        persister,\n        dehydrateOptions: { shouldDehydrateMutation: () => true },\n      })\n\n      queryClient.getMutationCache().build(queryClient, {\n        mutationFn: (text: string) => Promise.resolve(text),\n      })\n\n      const result = await persister.restoreClient()\n      expect(result?.clientState.mutations).toHaveLength(1)\n\n      unsubscribe()\n    })\n\n    it('should catch and log errors in `persistClient`', async () => {\n      const consoleErrorMock = vi\n        .spyOn(console, 'error')\n        .mockReturnValue(undefined)\n      const consoleWarnMock = vi\n        .spyOn(console, 'warn')\n        .mockReturnValue(undefined)\n\n      const persistError = new Error('Error persisting client')\n      const persister = createSpyPersister()\n      vi.spyOn(persister, 'persistClient').mockRejectedValue(persistError)\n\n      const unsubscribe = persistQueryClientSubscribe({\n        queryClient,\n        persister,\n      })\n\n      // Triggers 2 saves: the query being added and its data being updated\n      queryClient.setQueryData(['key'], 'data')\n      await vi.waitFor(() => expect(consoleErrorMock).toHaveBeenCalledTimes(2))\n\n      expect(persister.persistClient).toHaveBeenCalledTimes(2)\n      expect(consoleErrorMock).toHaveBeenNthCalledWith(1, persistError)\n      expect(consoleErrorMock).toHaveBeenNthCalledWith(2, persistError)\n      expect(consoleWarnMock).toHaveBeenCalledTimes(2)\n\n      unsubscribe()\n      consoleErrorMock.mockRestore()\n      consoleWarnMock.mockRestore()\n    })\n\n    it('should catch and log errors thrown while dehydrating', async () => {\n      const consoleErrorMock = vi\n        .spyOn(console, 'error')\n        .mockReturnValue(undefined)"
+      },
+      {
+        "filePath": "packages/query-persist-client-core/src/__tests__/retryStrategies.test.ts",
+        "importsTargetModule": false,
+        "excerpt": "import { afterEach, beforeEach, describe, expect, it } from 'vitest'\nimport { QueryClient, dehydrate } from '@tanstack/query-core'\nimport { removeOldestQuery } from '../retryStrategies'\nimport type { PersistedClient } from '../persist'\n\ntype PersistedQuery = PersistedClient['clientState']['queries'][number]\n\ndescribe('removeOldestQuery', () => {\n  let queryClient: QueryClient\n\n  beforeEach(() => {\n    queryClient = new QueryClient()\n  })\n\n  afterEach(() => {\n    queryClient.clear()\n  })\n\n  function createQuery(\n    queryHash: string,\n    dataUpdatedAt: number,\n  ): PersistedQuery {\n    queryClient.setQueryData([queryHash], 'data')\n    const query = dehydrate(queryClient).queries.find(\n      (dehydratedQuery) => dehydratedQuery.queryHash === `[\"${queryHash}\"]`,\n    )!\n    return { ...query, state: { ...query.state, dataUpdatedAt } }\n  }\n\n  function createPersistedClient(\n    queries: Array<PersistedQuery>,\n    mutations: PersistedClient['clientState']['mutations'] = [],\n  ): PersistedClient {\n    return {\n      timestamp: 0,\n      buster: '',\n      clientState: { queries, mutations },\n    }\n  }\n\n  it('should remove the query with the oldest dataUpdatedAt', () => {\n    const persistedClient = createPersistedClient([\n      createQuery('a', 30),\n      createQuery('b', 10),\n      createQuery('c', 20),\n    ])\n\n    const result = removeOldestQuery({\n      persistedClient,\n      error: new Error('full'),\n      errorCount: 1,\n    })\n    expect(\n      result?.clientState.queries.map((query) => query.queryKey),\n    ).toStrictEqual([['a'], ['c']])\n  })\n\n  it('should remove only a single query when multiple share the oldest dataUpdatedAt', () => {\n    const persistedClient = createPersistedClient([\n      createQuery('a', 10),\n      createQuery('b', 10),\n    ])\n\n    const result = removeOldestQuery({\n      persistedClient,\n      error: new Error('full'),\n      errorCount: 1,\n    })\n    expect(\n      result?.clientState.queries.map((query) => query.queryKey),\n    ).toStrictEqual([['b']])\n  })\n\n  it('should return undefined when there are no queries to remove', () => {\n    const persistedClient = createPersistedClient([])\n\n    const result = removeOldestQuery({\n      persistedClient,\n      error: new Error('full'),\n      errorCount: 1,"
+      },
+      {
+        "filePath": "packages/query-persist-client-core/src/__tests__/utils.ts",
+        "importsTargetModule": false,
+        "excerpt": "import { vi } from 'vitest'\nimport { sleep } from '@tanstack/query-test-utils'\nimport type { PersistedClient, Persister } from '../persist'\n\nexport function createMockPersister(): Persister {\n  let storedState: PersistedClient | undefined\n\n  return {\n    persistClient(persistClient: PersistedClient) {\n      storedState = persistClient\n    },\n    async restoreClient() {\n      await sleep(10)\n      return storedState\n    },\n    removeClient() {\n      storedState = undefined\n    },\n  }\n}\n\nexport function createSpyPersister(): Persister {\n  return {\n    persistClient: vi.fn(),\n    restoreClient: vi.fn(),\n    removeClient: vi.fn(),\n  }\n}\n"
+      }
+    ],
+    "lockfileChanged": false
+  },
+  "candidates": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "strategy": "intent-aware",
+      "generatedByStrategies": [
+        "intent-aware"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "retrieveQuery skips persisted query with non-finite dataUpdatedAt",
+      "targetSymbol": "experimental_createQueryPersister",
+      "hypothesis": "On BASE, retrieveQuery validates the deserialized value with isValidPersistedQuery; a state.dataUpdatedAt of 'not-a-number' fails Number.isFinite, so the entry is treated as invalid, removed, and undefined is returned. On HEAD, the validation was removed; isExpiredOrBusted sees a truthy but non-numeric dataUpdatedAt (NaN comparisons are false, buster matches), so the entry is treated as fresh and its state.data is returned instead of undefined.",
+      "code": "import { describe, expect, it } from 'vitest'\nimport {\n  PERSISTER_KEY_PREFIX,\n  experimental_createQueryPersister,\n} from '../src/createPersister.js'\n\nfunction createStorage(initial: Record<string, string>) {\n  const map = new Map<string, string>(Object.entries(initial))\n  return {\n    getItem: async (key: string) => map.get(key),\n    setItem: async (key: string, value: string) => {\n      map.set(key, value)\n    },\n    removeItem: async (key: string) => {\n      map.delete(key)\n    },\n  }\n}\n\ndescribe('experimental_createQueryPersister retrieveQuery', () => {\n  it('does not restore a persisted query with a non-finite dataUpdatedAt', async () => {\n    const queryHash = '[\"invalid-age\"]'\n    const storageKey = `${PERSISTER_KEY_PREFIX}-${queryHash}`\n    const storage = createStorage({\n      [storageKey]: JSON.stringify({\n        buster: '',\n        queryHash,\n        queryKey: ['invalid-age'],\n        state: {\n          data: 'should-not-be-returned',\n          dataUpdatedAt: 'not-a-number',\n        },\n      }),\n    })\n\n    const persister = experimental_createQueryPersister({ storage })\n    const result = await persister.retrieveQuery(queryHash)\n\n    expect(result).toBeUndefined()\n  })\n})",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T21:51:54.109Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "strategy": "intent-aware",
+      "generatedByStrategies": [
+        "intent-aware"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "retrieveQuery skips persisted query with non-string queryHash field",
+      "targetSymbol": "experimental_createQueryPersister",
+      "hypothesis": "On BASE, isValidPersistedQuery requires the persisted query's `queryHash` to be a string, so a value with queryHash: 123 is rejected, removed, and undefined is returned. On HEAD, without validation, a valid-looking state with a finite past dataUpdatedAt (and a large maxAge preventing expiry) slips through and its state.data is returned, so retrieveQuery resolves to the data instead of undefined.",
+      "code": "import { describe, expect, it } from 'vitest'\nimport {\n  PERSISTER_KEY_PREFIX,\n  experimental_createQueryPersister,\n} from '../src/createPersister.js'\n\nfunction createStorage(initial: Record<string, string>) {\n  const map = new Map<string, string>(Object.entries(initial))\n  return {\n    getItem: async (key: string) => map.get(key),\n    setItem: async (key: string, value: string) => {\n      map.set(key, value)\n    },\n    removeItem: async (key: string) => {\n      map.delete(key)\n    },\n  }\n}\n\ndescribe('experimental_createQueryPersister retrieveQuery', () => {\n  it('does not restore a persisted query whose queryHash field is not a string', async () => {\n    const queryHash = '[\"invalid-hash\"]'\n    const storageKey = `${PERSISTER_KEY_PREFIX}-${queryHash}`\n    const storage = createStorage({\n      [storageKey]: JSON.stringify({\n        buster: '',\n        queryHash: 123,\n        queryKey: ['invalid-hash'],\n        state: {\n          data: 'should-not-be-returned',\n          dataUpdatedAt: 1000,\n        },\n      }),\n    })\n\n    const persister = experimental_createQueryPersister({\n      storage,\n      maxAge: Infinity,\n    })\n    const result = await persister.retrieveQuery(queryHash)\n\n    expect(result).toBeUndefined()\n  })\n})",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T21:51:54.109Z"
+    }
+  ],
+  "receipts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "candidateFilePath": "packages/query-persist-client-core/__ephemeral_catch__/intent-aware-01.test.ts",
+      "baseSha": "8be136b02214fe7b073673fa1cb30110a8de8482",
+      "headSha": "d88ba6ec4635d8da1d67ca856cbcc3c3e07ca850",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "8be136b02214fe7b073673fa1cb30110a8de8482",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 7253,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-01-r1.json\n",
+          "stderrExcerpt": "\u001b[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:\n  - JSON import \"./package.json\" without import attributes (vite.config.ts:3:25). Add `with { type: 'json' }`\nSet `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.\u001b[39m\n"
+        },
+        {
+          "revision": "base",
+          "sha": "8be136b02214fe7b073673fa1cb30110a8de8482",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 705,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-01-r2.json\n",
+          "stderrExcerpt": "\u001b[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:\n  - JSON import \"./package.json\" without import attributes (vite.config.ts:3:25). Add `with { type: 'json' }`\nSet `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.\u001b[39m\n"
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "d88ba6ec4635d8da1d67ca856cbcc3c3e07ca850",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 765,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected 'should-not-be-returned' to be undefined",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "\"should-not-be-returned\"",
+              "expected": "undefined",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/query-persist-client-core/__ephemeral_catch__/intent-aware-01-r1.test.ts",
+                "line": 39,
+                "column": 20,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected 'should-not-be-returned' to be undefined\n    at <worktree>/packages/query-persist-client-core/__ephemeral_catch__/intent-aware-01-r1.test.ts:39:20\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async <worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_c64fe0306ceb3e16c7fcac02e3e691f2/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:2801:20"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-01-r1.json\n",
+          "stderrExcerpt": "\u001b[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:\n  - JSON import \"./package.json\" without import attributes (vite.config.ts:3:25). Add `with { type: 'json' }`\nSet `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.\u001b[39m\n"
+        },
+        {
+          "revision": "head",
+          "sha": "d88ba6ec4635d8da1d67ca856cbcc3c3e07ca850",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 719,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected 'should-not-be-returned' to be undefined",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "\"should-not-be-returned\"",
+              "expected": "undefined",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/query-persist-client-core/__ephemeral_catch__/intent-aware-01-r2.test.ts",
+                "line": 39,
+                "column": 20,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected 'should-not-be-returned' to be undefined\n    at <worktree>/packages/query-persist-client-core/__ephemeral_catch__/intent-aware-01-r2.test.ts:39:20\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async <worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_c64fe0306ceb3e16c7fcac02e3e691f2/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:2801:20"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-01-r2.json\n",
+          "stderrExcerpt": "\u001b[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:\n  - JSON import \"./package.json\" without import attributes (vite.config.ts:3:25). Add `with { type: 'json' }`\nSet `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.\u001b[39m\n"
+        }
+      ],
+      "environment": {
+        "installStrategy": "frozen-install",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:55:47.011Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "candidateFilePath": "packages/query-persist-client-core/__ephemeral_catch__/intent-aware-02.test.ts",
+      "baseSha": "8be136b02214fe7b073673fa1cb30110a8de8482",
+      "headSha": "d88ba6ec4635d8da1d67ca856cbcc3c3e07ca850",
+      "backend": "local-worktree",
+      "verdict": "VERIFIED_WEAK_CATCH",
+      "verdictReason": "Passed on base (2/2) and failed on head with ASSERTION_FAILURE (2/2).",
+      "determinism": {
+        "runsPerRevision": 2,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "8be136b02214fe7b073673fa1cb30110a8de8482",
+          "runIndex": 1,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 738,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-02-r1.json\n",
+          "stderrExcerpt": "\u001b[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:\n  - JSON import \"./package.json\" without import attributes (vite.config.ts:3:25). Add `with { type: 'json' }`\nSet `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.\u001b[39m\n"
+        },
+        {
+          "revision": "base",
+          "sha": "8be136b02214fe7b073673fa1cb30110a8de8482",
+          "runIndex": 2,
+          "outcome": "PASS",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 679,
+          "numTotalTests": 1,
+          "numPassedTests": 1,
+          "numFailedTests": 0,
+          "suspiciousZeroAssertions": false,
+          "errors": [],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-02-r2.json\n",
+          "stderrExcerpt": "\u001b[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:\n  - JSON import \"./package.json\" without import attributes (vite.config.ts:3:25). Add `with { type: 'json' }`\nSet `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.\u001b[39m\n"
+        }
+      ],
+      "headRuns": [
+        {
+          "revision": "head",
+          "sha": "d88ba6ec4635d8da1d67ca856cbcc3c3e07ca850",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 838,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected 'should-not-be-returned' to be undefined",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "\"should-not-be-returned\"",
+              "expected": "undefined",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/query-persist-client-core/__ephemeral_catch__/intent-aware-02-r1.test.ts",
+                "line": 42,
+                "column": 20,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected 'should-not-be-returned' to be undefined\n    at <worktree>/packages/query-persist-client-core/__ephemeral_catch__/intent-aware-02-r1.test.ts:42:20\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async <worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_c64fe0306ceb3e16c7fcac02e3e691f2/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:2801:20"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-02-r1.json\n",
+          "stderrExcerpt": "\u001b[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:\n  - JSON import \"./package.json\" without import attributes (vite.config.ts:3:25). Add `with { type: 'json' }`\nSet `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.\u001b[39m\n"
+        },
+        {
+          "revision": "head",
+          "sha": "d88ba6ec4635d8da1d67ca856cbcc3c3e07ca850",
+          "runIndex": 2,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 698,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected 'should-not-be-returned' to be undefined",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "\"should-not-be-returned\"",
+              "expected": "undefined",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/query-persist-client-core/__ephemeral_catch__/intent-aware-02-r2.test.ts",
+                "line": 42,
+                "column": 20,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected 'should-not-be-returned' to be undefined\n    at <worktree>/packages/query-persist-client-core/__ephemeral_catch__/intent-aware-02-r2.test.ts:42:20\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async <worktree>/node_modules/.pnpm/vitest@5.0.5_@types+node@24_c64fe0306ceb3e16c7fcac02e3e691f2/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:2801:20"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-head-intent-aware-02-r2.json\n",
+          "stderrExcerpt": "\u001b[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:\n  - JSON import \"./package.json\" without import attributes (vite.config.ts:3:25). Add `with { type: 'json' }`\nSet `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.\u001b[39m\n"
+        }
+      ],
+      "environment": {
+        "installStrategy": "frozen-install",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T21:55:49.985Z"
+    }
+  ],
+  "rubFakeVerdicts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "action": "PASS",
+      "priorScore": 0.4,
+      "scoreDelta": -0.1,
+      "summary": "PASS (prior=0.40, delta=-0.10): RF_DOWNRANK_WEAK_EXISTENCE_ONLY_ASSERTIONS, RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT.",
+      "findings": [
+        {
+          "ruleId": "RF_DOWNRANK_WEAK_EXISTENCE_ONLY_ASSERTIONS",
+          "severity": "DOWNRANK",
+          "weight": -0.2,
+          "message": "All assertions use weak existence/truthiness matchers rather than value or structural contracts.",
+          "line": 39,
+          "evidence": "expect(result).toBeUndefined()"
+        },
+        {
+          "ruleId": "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+          "severity": "BOOST",
+          "weight": 0.1,
+          "message": "Candidate directly imports unchanged eligible symbol(s): experimental_createQueryPersister.",
+          "evidence": "experimental_createQueryPersister"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 1,
+        "strongAssertionCount": 0,
+        "weakAssertionCount": 1,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "experimental_createQueryPersister"
+        ],
+        "matchedChangedFiles": [
+          "packages/query-persist-client-core/src/createPersister.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "action": "PASS",
+      "priorScore": 0.4,
+      "scoreDelta": -0.1,
+      "summary": "PASS (prior=0.40, delta=-0.10): RF_DOWNRANK_WEAK_EXISTENCE_ONLY_ASSERTIONS, RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT.",
+      "findings": [
+        {
+          "ruleId": "RF_DOWNRANK_WEAK_EXISTENCE_ONLY_ASSERTIONS",
+          "severity": "DOWNRANK",
+          "weight": -0.2,
+          "message": "All assertions use weak existence/truthiness matchers rather than value or structural contracts.",
+          "line": 42,
+          "evidence": "expect(result).toBeUndefined()"
+        },
+        {
+          "ruleId": "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT",
+          "severity": "BOOST",
+          "weight": 0.1,
+          "message": "Candidate directly imports unchanged eligible symbol(s): experimental_createQueryPersister.",
+          "evidence": "experimental_createQueryPersister"
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 1,
+        "strongAssertionCount": 0,
+        "weakAssertionCount": 1,
+        "mockCallCount": 0,
+        "typeEscapeHatchCount": 0,
+        "targetedChangedSymbols": [
+          "experimental_createQueryPersister"
+        ],
+        "matchedChangedFiles": [
+          "packages/query-persist-client-core/src/createPersister.ts"
+        ]
+      }
+    }
+  ],
+  "assessments": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "decision": "SURFACE_CATCH",
+      "finalScore": 0.79,
+      "meanJudgeProbability": 0.92,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "PASS",
+      "rubFakePriorScore": 0.4,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.92,
+          "severity": "MEDIUM",
+          "rationale": "The diff removes isValidPersistedQuery and all four call sites that threw 'Invalid persisted query'. The PR claims no behavioral change, but the candidate test demonstrates HEAD now restores a persisted entry whose state.dataUpdatedAt is 'not-a-number', returning 'should-not-be-returned' instead of undefined. This is a real behavioral regression in validation, not a brittle assertion: the test directly exercises experimental_createQueryPersister.retrieveQuery and the failure matches the removed validation logic.",
+          "citedRubFakeRules": [
+            "RF_DOWNRANK_WEAK_EXISTENCE_ONLY_ASSERTIONS",
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 11772
+        }
+      ],
+      "assessedAt": "2026-12-01T21:56:28.182Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-02",
+      "decision": "SURFACE_CATCH",
+      "finalScore": 0.775,
+      "meanJudgeProbability": 0.9,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "PASS",
+      "rubFakePriorScore": 0.4,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.9,
+          "severity": "MEDIUM",
+          "rationale": "Diff removes isValidPersistedQuery and all four call sites that threw 'Invalid persisted query' (lines ~192, ~338, ~376, ~436). PR claims 'no intended behavioral change', but the test proves otherwise: a persisted entry with queryHash:123 (non-string) is rejected on BASE (retrieveQuery -> undefined) yet on HEAD slips through and returns state.data 'should-not-be-returned'. This is a genuine loss of input validation, not an intentional refactor. Test is deterministic and directly exercises the removed guard via the unchanged exported symbol.",
+          "citedRubFakeRules": [
+            "RF_DOWNRANK_WEAK_EXISTENCE_ONLY_ASSERTIONS",
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 3985
+        }
+      ],
+      "assessedAt": "2026-12-01T21:56:28.182Z"
+    }
+  ],
+  "surfacedCatches": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "decision": "SURFACE_CATCH",
+      "finalScore": 0.79,
+      "meanJudgeProbability": 0.92,
+      "voteSpread": 0,
+      "majorityLabel": "TRUE_REGRESSION",
+      "ensembleStatus": "OK",
+      "rubFakeAction": "PASS",
+      "rubFakePriorScore": 0.4,
+      "votes": [
+        {
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "label": "TRUE_REGRESSION",
+          "regressionProbability": 0.92,
+          "severity": "MEDIUM",
+          "rationale": "The diff removes isValidPersistedQuery and all four call sites that threw 'Invalid persisted query'. The PR claims no behavioral change, but the candidate test demonstrates HEAD now restores a persisted entry whose state.dataUpdatedAt is 'not-a-number', returning 'should-not-be-returned' instead of undefined. This is a real behavioral regression in validation, not a brittle assertion: the test directly exercises experimental_createQueryPersister.retrieveQuery and the failure matches the removed validation logic.",
+          "citedRubFakeRules": [
+            "RF_DOWNRANK_WEAK_EXISTENCE_ONLY_ASSERTIONS",
+            "RF_BOOST_DIRECT_DIFF_SYMBOL_IMPORT"
+          ],
+          "parseStatus": "OK",
+          "latencyMs": 11772
+        }
+      ],
+      "assessedAt": "2026-12-01T21:56:28.182Z"
+    }
+  ],
+  "telemetry": {
+    "totalDurationMs": 332824,
+    "inputTokens": 7182,
+    "outputTokens": 6609,
+    "funnel": {
+      "generated": 2,
+      "repairedOnBase": 0,
+      "verifiedWeakCatches": 2,
+      "survivedRubFake": 2,
+      "assessed": 2,
+      "surfaced": 1
+    },
+    "strategyErrors": [
+      {
+        "strategy": "dodgy-diff",
+        "message": "[openrouter:deepseek/deepseek-v4.1-flash-1017] Empty or missing string content in completion response (finish_reason=length)."
+      }
+    ],
+    "targetPackages": [
+      "packages/query-persist-client-core"
+    ]
+  },
+  "completedAt": "2026-12-01T21:56:39.955Z"
+}

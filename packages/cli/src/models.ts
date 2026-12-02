@@ -1,0 +1,153 @@
+import type { LlmClient } from '@jittest-ts/core';
+import type { JudgeSpec } from '@jittest-ts/assessor';
+import { RecordingLlmClient, type LlmRecordingEntry } from '@jittest-ts/llm';
+import type { CliDeps } from './commands.js';
+import { CliUsageError } from './options.js';
+import { createLlmClientFromSpec, parseModelSpec } from './providers.js';
+
+/**
+ * Shared generator/judge resolution for every command that calls LLMs (`run`, `benchmark run`):
+ * `none` handling, judge-defaults-to-generator (with the self-preference warning), record/replay
+ * wrapping, per-request timeouts, and provenance labels (D22).
+ */
+
+export interface ModelLabel {
+  provider: string;
+  model: string;
+  /** Behavior-changing provider settings (e.g. OpenRouter reasoning), for provenance. */
+  requestSettings?: Record<string, unknown>;
+}
+
+export interface JudgeLabel extends ModelLabel {
+  judgeId: string;
+}
+
+export interface ResolveModelClientsInput {
+  env: NodeJS.ProcessEnv;
+  generatorSpec?: string | undefined;
+  /** Judge specs; `['none']` means zero judges, empty/undefined defaults to the generator. */
+  judgeSpecs?: readonly string[] | undefined;
+  llmTimeoutMs?: number | undefined;
+  deps?: Pick<CliDeps, 'generatorClient' | 'generatorModel' | 'judges'>;
+  /** Serve every completion from this client (offline replay); no provider clients are built. */
+  replayClient?: LlmClient | undefined;
+  /** Append every live completion to this sink (record mode). */
+  recordSink?: ((entry: LlmRecordingEntry) => void) | undefined;
+  /** Receives user-facing warnings (e.g. self-judging). */
+  warn?: (message: string) => void;
+}
+
+export interface ResolvedModelClients {
+  generatorClient: LlmClient;
+  generatorModel: string | undefined;
+  generatorLabel: ModelLabel;
+  judges: JudgeSpec[];
+  judgeLabels: JudgeLabel[];
+}
+
+export const SELF_JUDGE_WARNING =
+  'Warning: no --judge given; the generator model also judges its own candidates (self-preference risk).\n';
+
+function isNoJudges(specs: readonly string[] | undefined): boolean {
+  return specs?.length === 1 && specs[0]?.trim().toLowerCase() === 'none';
+}
+
+export function resolveModelClients(input: ResolveModelClientsInput): ResolvedModelClients {
+  const deps = input.deps ?? {};
+  const factory = {
+    ...(input.llmTimeoutMs !== undefined ? { defaultTimeoutMs: input.llmTimeoutMs } : {}),
+  };
+  const wrap = (client: LlmClient): LlmClient =>
+    input.replayClient ??
+    (input.recordSink ? new RecordingLlmClient(client, input.recordSink) : client);
+
+  // Generator
+  let generatorClient: LlmClient;
+  let generatorModel = deps.generatorModel;
+  let generatorLabel: ModelLabel;
+  if (deps.generatorClient) {
+    generatorClient = wrap(deps.generatorClient);
+    generatorLabel = {
+      provider: deps.generatorClient.provider,
+      model: generatorModel ?? deps.generatorClient.defaultModel,
+    };
+  } else if (input.generatorSpec) {
+    const parsed = parseModelSpec(input.generatorSpec);
+    generatorModel = parsed.model;
+    if (input.replayClient) {
+      generatorClient = input.replayClient;
+      generatorLabel = parsed;
+    } else {
+      const resolved = createLlmClientFromSpec(input.generatorSpec, input.env, factory);
+      generatorClient = wrap(resolved.client);
+      generatorLabel = {
+        provider: resolved.provider,
+        model: resolved.model,
+        ...(resolved.requestSettings !== undefined
+          ? { requestSettings: resolved.requestSettings }
+          : {}),
+      };
+    }
+  } else if (input.replayClient) {
+    generatorClient = input.replayClient;
+    generatorLabel = {
+      provider: input.replayClient.provider,
+      model: input.replayClient.defaultModel,
+    };
+  } else {
+    throw new CliUsageError('--generator-model <provider:model> is required (e.g. openai:gpt-5).');
+  }
+
+  // Judges
+  const judgeFromSpec = (spec: string): { judge: JudgeSpec; label: JudgeLabel } => {
+    const parsed = parseModelSpec(spec);
+    const judgeId = `${parsed.provider}:${parsed.model}`;
+    if (input.replayClient) {
+      return {
+        judge: { judgeId, client: input.replayClient, model: parsed.model },
+        label: { judgeId, ...parsed },
+      };
+    }
+    const resolved = createLlmClientFromSpec(spec, input.env, factory);
+    return {
+      judge: { judgeId, client: wrap(resolved.client), model: resolved.model },
+      label: {
+        judgeId,
+        provider: resolved.provider,
+        model: resolved.model,
+        ...(resolved.requestSettings !== undefined
+          ? { requestSettings: resolved.requestSettings }
+          : {}),
+      },
+    };
+  };
+
+  let judges: JudgeSpec[];
+  let judgeLabels: JudgeLabel[];
+  if (deps.judges !== undefined) {
+    judges = deps.judges.map((j) => ({ ...j, client: wrap(j.client) }));
+    judgeLabels = deps.judges.map((j) => ({
+      judgeId: j.judgeId,
+      provider: j.client.provider,
+      model: j.model ?? j.client.defaultModel,
+    }));
+  } else if (isNoJudges(input.judgeSpecs)) {
+    judges = [];
+    judgeLabels = [];
+  } else {
+    const specs =
+      input.judgeSpecs && input.judgeSpecs.length > 0
+        ? input.judgeSpecs
+        : input.generatorSpec && !deps.generatorClient
+          ? [input.generatorSpec]
+          : [];
+    if (specs.length > 0 && (input.judgeSpecs?.length ?? 0) === 0) {
+      input.warn?.(SELF_JUDGE_WARNING);
+    }
+    const resolved = specs.map(judgeFromSpec);
+    judges = resolved.map((r) => r.judge);
+    judgeLabels = resolved.map((r) => r.label);
+  }
+
+  return { generatorClient, generatorModel, generatorLabel, judges, judgeLabels };
+}

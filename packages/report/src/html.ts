@@ -6,7 +6,36 @@ import type {
   RevisionExecutionReceipt,
   RubFakeVerdict,
 } from '@jittest-ts/core';
+import { createHash } from 'node:crypto';
+import { collectReportNotices } from './notices.js';
 import { shortSha } from './text.js';
+
+/**
+ * Adds a `Content-Security-Policy` meta tag allowing exactly this document's inline scripts (by
+ * SHA-256 hash) and nothing else, so the standalone HTML artifact keeps the viewer's protections
+ * when opened from disk (S13). Hashes keep the output deterministic, unlike nonces.
+ */
+export function withContentSecurityPolicy(html: string): string {
+  const hashes = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(
+    (m) =>
+      `'sha256-${createHash('sha256')
+        .update(m[1] ?? '', 'utf8')
+        .digest('base64')}'`,
+  );
+  const policy = [
+    "default-src 'none'",
+    "style-src 'unsafe-inline'",
+    `script-src ${hashes.length > 0 ? hashes.join(' ') : "'none'"}`,
+    "img-src 'none'",
+    "base-uri 'none'",
+    "form-action 'none'",
+  ].join('; ');
+  return html.replace(
+    '<meta charset="utf-8">',
+    `<meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="${policy}">`,
+  );
+}
 
 /** Escapes arbitrary untrusted text for safe HTML body and attribute interpolation. */
 export function escapeHtml(raw: string): string {
@@ -323,18 +352,7 @@ export function renderReportHtml(
     );
   });
 
-  const warnings: string[] = [
-    ...(report.telemetry.packageErrors ?? []).map(
-      (e) => `Package "${e.packageRelativeDir || '.'}" failed generation: ${e.message}`,
-    ),
-    ...(report.telemetry.strategyErrors ?? []).map(
-      (e) => `Strategy "${e.strategy}" failed: ${e.message}`,
-    ),
-    ...(p?.llm.judgeIsGenerator
-      ? ['A judge uses the same model as the generator (self-preference risk).']
-      : []),
-    ...(p?.replay ? ['LLM responses were replayed deterministically from a recording.'] : []),
-  ];
+  const warnings = collectReportNotices(report).map((n) => n.message);
 
   const surfacedCount = report.surfacedCatches.length;
   const borderlineCount = report.assessments.filter(
@@ -342,7 +360,7 @@ export function renderReportHtml(
   ).length;
   const suppressedCount = Math.max(0, orderedCandidates.length - surfacedCount - borderlineCount);
 
-  return `<!doctype html>
+  return withContentSecurityPolicy(`<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -450,7 +468,7 @@ export function renderReportHtml(
   </div>
 </body>
 </html>
-`;
+`);
 }
 
 /**
@@ -476,7 +494,7 @@ export function renderBenchmarkViewerHtml(index: BenchmarkViewerIndex): string {
     })
     .join('\n');
 
-  return `<!doctype html>
+  return withContentSecurityPolicy(`<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -532,5 +550,5 @@ export function renderBenchmarkViewerHtml(index: BenchmarkViewerIndex): string {
   </div>
 </body>
 </html>
-`;
+`);
 }

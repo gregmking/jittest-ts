@@ -1,0 +1,513 @@
+{
+  "schemaVersion": "1.1",
+  "provenance": {
+    "toolVersion": "0.1.0",
+    "nodeVersion": "v26.13.1",
+    "platform": "win32-arm64",
+    "config": {
+      "benchmarkCaseId": "mcp-sdk-bug-05",
+      "maxCandidates": 4,
+      "confirmationRuns": 1,
+      "assessKilledCandidatesForAblation": true
+    },
+    "llm": {
+      "generator": {
+        "provider": "openrouter",
+        "model": "deepseek/deepseek-v4.1-flash-1017"
+      },
+      "judges": [
+        {
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "judgeId": "openrouter:deepseek/deepseek-v4.1-flash-1017"
+        }
+      ],
+      "judgeIsGenerator": true
+    },
+    "replay": false
+  },
+  "repoRoot": "<capture-tmp>\\jittest-bench-repos\\mcp-sdk",
+  "baseSha": "2d731faef167b3df78d4be05f547a134f0e23bcf",
+  "headSha": "b6e5c5574e107c33cb6ae33c2e869780f5684c3a",
+  "diffContext": {
+    "schemaVersion": "1.0",
+    "repoRoot": "<capture-tmp>\\jittest-bench-repos\\mcp-sdk",
+    "baseSha": "2d731faef167b3df78d4be05f547a134f0e23bcf",
+    "headSha": "b6e5c5574e107c33cb6ae33c2e869780f5684c3a",
+    "extractedAt": "2026-12-01T22:35:29.117Z",
+    "changeMetadata": {
+      "commitMessages": [],
+      "prTitle": "refactor: simplify SSEClientTransport._startOrAuth in sse.ts",
+      "prBody": "Routine internal readability cleanup with no intended behavioral change."
+    },
+    "owningPackages": [
+      {
+        "name": "@modelcontextprotocol/client",
+        "rootDir": "<capture-tmp>\\jittest-bench-repos\\mcp-sdk\\packages\\client",
+        "relativeRootDir": "packages/client",
+        "packageManager": "pnpm",
+        "tsconfigPath": "packages/client/tsconfig.json",
+        "vitestConfigPath": "packages/client/vitest.config.js"
+      }
+    ],
+    "changedFiles": [
+      {
+        "path": "packages/client/src/client/auth.ts",
+        "status": "modified",
+        "category": "source",
+        "hunks": [
+          {
+            "oldStart": 90,
+            "oldCount": 2,
+            "newStart": 90,
+            "newCount": 1,
+            "addedLines": [
+              "     * await this, then retry the request once. If the retry also gets 401, or if"
+            ],
+            "removedLines": [
+              "     * await this, then retry the request once. If the retry also gets 401, the",
+              "     * transport throws `SdkHttpError` (`SdkErrorCode.ClientHttpAuthentication`). If"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "packages/client/src/client/sse.ts",
+        "status": "modified",
+        "category": "source",
+        "hunks": [
+          {
+            "oldStart": 79,
+            "oldCount": 2,
+            "newStart": 79,
+            "newCount": 2,
+            "addedLines": [
+              "     * the retry also gets 401, or `onUnauthorized` is not provided, {@linkcode UnauthorizedError}",
+              "     * is thrown."
+            ],
+            "removedLines": [
+              "     * the retry also gets 401, `SdkHttpError` (`SdkErrorCode.ClientHttpAuthentication`) is thrown.",
+              "     * If `onUnauthorized` is not provided, {@linkcode UnauthorizedError} is thrown."
+            ]
+          },
+          {
+            "oldStart": 206,
+            "oldCount": 1,
+            "newStart": 206,
+            "newCount": 1,
+            "addedLines": [
+              "    // True between a 401-triggered reconnect and the next successful open."
+            ],
+            "removedLines": [
+              "    // True from a 401-triggered refresh until the retry opens or fails."
+            ]
+          },
+          {
+            "oldStart": 321,
+            "oldCount": 2,
+            "newStart": 320,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "                // A retry that failed for another reason is over: a later 401 may refresh again.",
+              "                this._connectAuthRetried = false;"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "packages/client/src/client/streamableHttp.ts",
+        "status": "modified",
+        "category": "source",
+        "hunks": [
+          {
+            "oldStart": 164,
+            "oldCount": 2,
+            "newStart": 164,
+            "newCount": 2,
+            "addedLines": [
+              "     * the retry also gets 401, or `onUnauthorized` is not provided, {@linkcode UnauthorizedError}",
+              "     * is thrown."
+            ],
+            "removedLines": [
+              "     * the retry also gets 401, `SdkHttpError` (`SdkErrorCode.ClientHttpAuthentication`) is thrown.",
+              "     * If `onUnauthorized` is not provided, {@linkcode UnauthorizedError} is thrown."
+            ]
+          }
+        ]
+      },
+      {
+        "path": "packages/client/test/client/sse.test.ts",
+        "status": "modified",
+        "category": "test",
+        "hunks": [
+          {
+            "oldStart": 1864,
+            "oldCount": 58,
+            "newStart": 1863,
+            "newCount": 0,
+            "addedLines": [],
+            "removedLines": [
+              "        it('SSE reconnect: a retry that fails at the network level does not use up the refresh — a later 401 refreshes again', async () => {",
+              "            await resourceServer.close();",
+              "",
+              "            let getAttempt = 0;",
+              "            resourceServer = createServer((req, res) => {",
+              "                if (req.method !== 'GET') {",
+              "                    res.writeHead(404).end();",
+              "                    return;",
+              "                }",
+              "                getAttempt++;",
+              "                // 1: opens then drops, 2: 401, 3: connection reset right after the refresh, 4: 401 again, 5: opens and stays.",
+              "                if (getAttempt === 2 || getAttempt === 4) {",
+              "                    res.writeHead(401).end();",
+              "                    return;",
+              "                }",
+              "                if (getAttempt === 3) {",
+              "                    req.socket.destroy();",
+              "                    return;",
+              "                }",
+              "                res.writeHead(200, {",
+              "                    'Content-Type': 'text/event-stream',",
+              "                    'Cache-Control': 'no-cache, no-transform',",
+              "                    Connection: 'keep-alive'",
+              "                });",
+              "                res.write('retry: 10\\n');",
+              "                res.write('event: endpoint\\n');",
+              "                res.write(`data: ${resourceBaseUrl.href}post\\n\\n`);",
+              "                if (getAttempt === 1) {",
+              "                    res.end();",
+              "                }",
+              "            });",
+              "            resourceBaseUrl = await listenOnRandomPort(resourceServer);",
+              "",
+              "            const authProvider: AuthProvider = {",
+              "                token: vi.fn(async () => 'token'),",
+              "                onUnauthorized: vi.fn(async () => {})",
+              "            };",
+              "            transport = new SSEClientTransport(resourceBaseUrl, { authProvider });",
+              "            const onerror = vi.fn();",
+              "            transport.onerror = onerror;",
+              "",
+              "            // The EventSource created after a refresh waits its default 3 s before it reconnects: skip that wait.",
+              "            vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });",
+              "            try {",
+              "                await transport.start();",
+              "                // Two errors so far: the dropped stream (attempt 1) and the reset (attempt 3).",
+              "                await vi.waitFor(() => expect(onerror).toHaveBeenCalledTimes(2));",
+              "                expect(authProvider.onUnauthorized).toHaveBeenCalledTimes(1);",
+              "",
+              "                await vi.advanceTimersByTimeAsync(3000);",
+              "                await vi.waitFor(() => expect(getAttempt).toBe(5));",
+              "                expect(authProvider.onUnauthorized).toHaveBeenCalledTimes(2);",
+              "                expect(onerror).toHaveBeenCalledTimes(2);",
+              "            } finally {",
+              "                vi.useRealTimers();",
+              "            }",
+              "        });",
+              ""
+            ]
+          }
+        ]
+      }
+    ],
+    "changedSymbols": [
+      {
+        "name": "_startOrAuth",
+        "qualifiedName": "SSEClientTransport._startOrAuth",
+        "kind": "method",
+        "filePath": "packages/client/src/client/sse.ts",
+        "exported": true,
+        "status": "modified",
+        "baseSignature": "() => Promise<void>",
+        "headSignature": "() => Promise<void>",
+        "signatureChanged": false,
+        "baseRange": {
+          "start": 251,
+          "end": 365
+        },
+        "headRange": {
+          "start": 251,
+          "end": 363
+        },
+        "baseSourceExcerpt": "private _startOrAuth(): Promise<void> {\n        const eventSourceFetch = this._eventSourceInit?.fetch;\n        const fetchImpl = this._redirects(\n            (eventSourceFetch ? (this._dpop?.(eventSourceFetch as FetchLike) ?? eventSourceFetch) : (this._fetch ?? fetch)) as FetchLike\n        );\n        let redirect: string | undefined;\n        return new Promise((resolve, reject) => {\n            this._eventSource = new EventSource(this._url.href, {\n                ...this._eventSourceInit,\n                fetch: async (url, init) => {\n                    const headers = await this._commonHeaders();\n                    headers.set('Accept', 'text/event-stream');\n                    const response = await fetchImpl(url, {\n                        ...init,\n                        headers\n                    });\n                    redirect = this._unfollowedRedirect(url, response);\n\n                    if (response.status === 401) {\n                        this._last401Response = response;\n                        if (response.headers.has('www-authenticate')) {\n                            const { resourceMetadataUrl, scope } = extractWWWAuthenticateParams(response);\n                            this._resourceMetadataUrl = resourceMetadataUrl;\n                            this._scope = scope;\n                        }\n                    }\n\n                    return response;\n                }\n            });\n            this._abortController = new AbortController();\n\n            this._eventSource.onerror = event => {\n                if (event.code === 401 && this._authProvider) {\n                    if (this._authProvider.onUnauthorized && this._last401Response && !this._connectAuthRetried) {\n                        const response = this._last401Response;\n                        this._last401Response = undefined;\n                        this._connectAuthRetried = true;\n                        this._eventSource?.close();\n                        this._authProvider.onUnauthorized({ response, serverUrl: this._url, fetchFn: this._fetchWithInit }).then(\n                            // onUnauthorized succeeded → retry fresh. Its onerror handles its own onerror?.() + reject.\n                            () => this._startOrAuth().then(resolve, reject),\n                            // onUnauthorized failed → not yet reported. Auth-seam\n                            // stamp: covers the SDK's OAuth flow and custom\n                            // callbacks alike.\n                            (error: unknown) => {\n                                this._connectAuthRetried = false;\n                                markAuthSeamEscape(error);\n                                this.onerror?.(error as Error);\n                                reject(error);\n                            }\n                        );\n                        return;\n                    }\n                    const retried = this._connectAuthRetried;\n                    this._connectAuthRetried = false;\n                    const error = markAuthSeamEscape(\n                        retried\n                            ? new SdkHttpError(SdkErrorCode.ClientHttpAuthentication, 'Server returned 401 after re-authentication', {\n                                  status: 401,\n                                  statusText: this._last401Response?.statusText ?? ''\n                              })\n                            : new UnauthorizedError()\n                    );\n                    this._last401Respons\n// ...truncated",
+        "eligibleForCatchingTest": true
+      }
+    ],
+    "referencedTypes": [
+      {
+        "name": "FetchLike",
+        "filePath": "packages/core-internal/src/shared/transport.ts",
+        "declarationText": "export type FetchLike = (url: string | URL, init?: RequestInit) => Promise<Response>;"
+      },
+      {
+        "name": "JSONRPCMessage",
+        "filePath": "packages/core-internal/src/types/types.ts",
+        "declarationText": "export type JSONRPCMessage = JSONRPCRequest | JSONRPCNotification | JSONRPCResultResponse | JSONRPCErrorResponse;"
+      }
+    ],
+    "relatedTestFiles": [
+      {
+        "filePath": "examples/cli-client/test/auth.test.ts",
+        "importsTargetModule": true,
+        "excerpt": "import { describe, expect, it } from 'vitest';\n\nimport {\n    CliOAuthClientProvider,\n    completeAuthorizationWithBrowser,\n    createOAuthProvider,\n    findCallbackPort,\n    isSafeBrowserUrl,\n    waitForOAuthCallback\n} from '../host/auth';\nimport { ScriptedUI } from '../script/scriptedUi';\n\n/** Poll the loopback callback endpoint until the listener is up, then deliver the query. */\nasync function deliverCallback(port: number, query: string): Promise<void> {\n    for (let attempt = 0; attempt < 50; attempt++) {\n        try {\n            await fetch(`http://127.0.0.1:${port}/callback?${query}`);\n            return;\n        } catch {\n            await new Promise(resolve => setTimeout(resolve, 50));\n        }\n    }\n    throw new Error('callback server never came up');\n}\n\ndescribe('CliOAuthClientProvider', () => {\n    it('round-trips the state the SDK stores on it and supports scoped invalidation', () => {\n        const provider = createOAuthProvider('todos', 8123);\n        expect(provider.clientMetadata.redirect_uris).toEqual(['http://127.0.0.1:8123/callback']);\n\n        expect(provider.state()).toBe(provider.state());\n        provider.saveTokens({ access_token: 'a', token_type: 'bearer' });\n        provider.saveCodeVerifier('verifier');\n        provider.saveClientInformation({ client_id: 'client' });\n        expect(provider.tokens()?.access_token).toBe('a');\n        expect(provider.codeVerifier()).toBe('verifier');\n        provider.invalidateCredentials('tokens');\n        expect(provider.tokens()).toBeUndefined();\n        expect(provider.clientInformation()?.client_id).toBe('client');\n        provider.invalidateCredentials('all');\n        expect(provider.clientInformation()).toBeUndefined();\n    });\n\n    it('defers the redirect instead of opening anything during connect()', () => {\n        const provider = new CliOAuthClientProvider('http://localhost:1/callback', { redirect_uris: ['http://localhost:1/callback'] });\n        provider.redirectToAuthorization(new URL('https://auth.example.com/authorize?state=s'));\n        expect(provider.pendingAuthorizationUrl?.hostname).toBe('auth.example.com');\n    });\n});\n\ndescribe('loopback callback server', () => {\n    it('resolves with the callback query parameters', async () => {\n        const port = await findCallbackPort();\n        const callback = waitForOAuthCallback(port);\n        await deliverCallback(port, 'code=abc&state=xyz');\n        const params = await callback;\n        expect(params.get('code')).toBe('abc');\n        expect(params.get('state')).toBe('xyz');\n    });\n});\n\ndescribe('completeAuthorizationWithBrowser', () => {\n    it('does nothing when the user declines', async () => {\n        const provider = createOAuthProvider('todos', 8124);\n        provider.redirectToAuthorization(new URL('http://127.0.0.1:9/authorize'));\n        let exchanged = false;\n        const authorized = await completeAuthorizationWithBrowser({\n            serverName: 'todos',\n            ui: new ScriptedUI({ confirmAnswers: [false] }),\n            provider,\n            callbackPort: 8124,\n            finishAuth: async () => {\n                exchanged = true;\n            }\n        });\n        expect(authorized).toBe(false);\n        expect(exchanged).toBe(false);\n    });\n\n    it('refuses to open a non-https, non-loopback authorization URL', async () => {"
+      },
+      {
+        "filePath": "packages/client/test/client/auth.test.ts",
+        "importsTargetModule": true,
+        "excerpt": "import type {\n    AuthorizationServerMetadata,\n    OAuthClientInformationMixed,\n    OAuthClientMetadata,\n    OAuthTokens,\n    StoredOAuthClientInformation,\n    StoredOAuthTokens\n} from '@modelcontextprotocol/core-internal';\nimport {\n    LATEST_PROTOCOL_VERSION,\n    OAuthClientInformationSchema,\n    OAuthError,\n    OAuthErrorCode,\n    OAuthTokensSchema\n} from '@modelcontextprotocol/core-internal';\nimport type { Mock } from 'vitest';\nimport { expect, vi } from 'vitest';\n\nimport type { OAuthClientProvider } from '../../src/client/auth';\nimport {\n    assertSecureTokenEndpoint,\n    auth,\n    AuthorizationServerMismatchError,\n    buildDiscoveryUrls,\n    computeScopeUnion,\n    determineScope,\n    discardIfIssuerMismatch,\n    discoverAuthorizationServerMetadata,\n    discoverOAuthMetadata,\n    discoverOAuthProtectedResourceMetadata,\n    discoverOAuthServerInfo,\n    exchangeAuthorization,\n    extractWWWAuthenticateParams,\n    fetchToken,\n    InsecureTokenEndpointError,\n    isHttpsUrl,\n    isStrictScopeSuperset,\n    IssuerMismatchError,\n    refreshAuthorization,\n    registerClient,\n    RegistrationRejectedError,\n    resolveAuthorizationCallbackParams,\n    resolveClientMetadata,\n    selectClientAuthMethod,\n    startAuthorization,\n    UnauthorizedError,\n    validateAuthorizationResponseIssuer,\n    validateClientMetadataUrl\n} from '../../src/client/auth';\nimport type { OAuthClientInformationContext, OAuthDiscoveryState } from '../../src/client/auth';\nimport { ClientCredentialsProvider, createPrivateKeyJwtAuth } from '../../src/client/authExtensions';\n\n// Mock pkce-challenge\nvi.mock('pkce-challenge', () => ({\n    default: () => ({\n        code_verifier: 'test_verifier',\n        code_challenge: 'test_challenge'\n    })\n}));\n\n// Mock fetch globally\nconst mockFetch = vi.fn();\nglobalThis.fetch = mockFetch;\n\n/**\n * fetchWithCorsRetry gates its CORS-swallowing heuristic on the `CORS_IS_POSSIBLE` shim constant.\n * Tests run under the Node shim (`false`), so a fetch TypeError is treated as a real network error\n * and thrown instead of swallowed. Tests that specifically exercise the browser CORS retry path\n * call `withBrowserLikeEnvironment()` to flip the mocked constant to `true`. The `afterEach` hook\n * resets it so a failed assertion can't leak the override into later tests.\n */\nlet mockedCorsIsPossible = false;\nvi.mock('@modelcontextprotocol/client/_shims', async importOriginal => {\n    const actual = await importOriginal<typeof import('@modelcontextprotocol/client/_shims')>();\n    return {\n        ...actual,\n        get CORS_IS_POSSIBLE() {\n            return mockedCorsIsPossible;\n        }\n    };"
+      },
+      {
+        "filePath": "packages/client/test/client/sse.test.ts",
+        "importsTargetModule": true,
+        "excerpt": "import type { IncomingMessage, Server, ServerResponse } from 'node:http';\nimport { createServer } from 'node:http';\nimport type { AddressInfo } from 'node:net';\n\nimport type { JSONRPCMessage, OAuthTokens } from '@modelcontextprotocol/core-internal';\nimport { OAuthError, OAuthErrorCode, SdkErrorCode, SdkHttpError } from '@modelcontextprotocol/core-internal';\nimport { listenOnRandomPort } from '@modelcontextprotocol/test-helpers';\nimport type { Mock, Mocked, MockedFunction, MockInstance } from 'vitest';\n\nimport type { AuthProvider, OAuthClientProvider } from '../../src/client/auth';\nimport { UnauthorizedError } from '../../src/client/auth';\nimport { SSEClientTransport } from '../../src/client/sse';\n\n/**\n * Parses HTTP Basic auth from a request's Authorization header.\n * Returns the decoded client_id and client_secret, or undefined if the header is absent or malformed.\n * client_secret_basic is the default client auth method when server metadata omits\n * token_endpoint_auth_methods_supported (RFC 8414 §2).\n */\nfunction parseBasicAuth(req: IncomingMessage): { clientId: string; clientSecret: string } | undefined {\n    const auth = req.headers.authorization;\n    if (!auth || !auth.startsWith('Basic ')) return undefined;\n    const decoded = Buffer.from(auth.slice(6), 'base64').toString('utf8');\n    const sep = decoded.indexOf(':');\n    if (sep === -1) return undefined;\n    return { clientId: decoded.slice(0, sep), clientSecret: decoded.slice(sep + 1) };\n}\n\ndescribe('SSEClientTransport', () => {\n    let resourceServer: Server;\n    let authServer: Server;\n    let transport: SSEClientTransport;\n    let resourceBaseUrl: URL;\n    let authBaseUrl: URL;\n    let lastServerRequest: IncomingMessage;\n    let sendServerMessage: ((message: string) => void) | null = null;\n\n    beforeEach(async () => {\n        // Reset state\n        lastServerRequest = null as unknown as IncomingMessage;\n        sendServerMessage = null;\n\n        authServer = createServer((req, res) => {\n            if (req.url === '/.well-known/oauth-authorization-server') {\n                res.writeHead(200, {\n                    'Content-Type': 'application/json'\n                });\n                // RFC 8414 §3.3: issuer must match the URL the metadata was fetched from.\n                const self = `http://${req.headers.host}`;\n                res.end(\n                    JSON.stringify({\n                        issuer: self,\n                        authorization_endpoint: `${self}/authorize`,\n                        token_endpoint: `${self}/token`,\n                        registration_endpoint: `${self}/register`,\n                        response_types_supported: ['code'],\n                        code_challenge_methods_supported: ['S256']\n                    })\n                );\n                return;\n            }\n            res.writeHead(401).end();\n        });\n\n        // Create a test server that will receive the EventSource connection\n        resourceServer = createServer((req, res) => {\n            lastServerRequest = req;\n\n            // Send SSE headers\n            res.writeHead(200, {\n                'Content-Type': 'text/event-stream',\n                'Cache-Control': 'no-cache, no-transform',\n                Connection: 'keep-alive'\n            });\n\n            // Send the endpoint event\n            res.write('event: endpoint\\n');\n            res.write(`data: ${resourceBaseUrl.href}\\n\\n`);\n\n            // Store reference to send function for tests"
+      },
+      {
+        "filePath": "packages/client/test/client/streamableHttp.test.ts",
+        "importsTargetModule": true,
+        "excerpt": "import type { JSONRPCMessage, JSONRPCRequest, OAuthTokens } from '@modelcontextprotocol/core-internal';\nimport { OAuthError, OAuthErrorCode, SdkErrorCode, SdkHttpError } from '@modelcontextprotocol/core-internal';\nimport type { Mock, Mocked } from 'vitest';\n\nimport type { OAuthClientProvider } from '../../src/client/auth';\nimport { UnauthorizedError } from '../../src/client/auth';\nimport type { ReconnectionScheduler, StartSSEOptions, StreamableHTTPReconnectionOptions } from '../../src/client/streamableHttp';\nimport { StreamableHTTPClientTransport } from '../../src/client/streamableHttp';\n\ndescribe('StreamableHTTPClientTransport', () => {\n    let transport: StreamableHTTPClientTransport;\n    let mockAuthProvider: Mocked<OAuthClientProvider>;\n\n    beforeEach(() => {\n        mockAuthProvider = {\n            get redirectUrl() {\n                return 'http://localhost/callback';\n            },\n            get clientMetadata() {\n                return { redirect_uris: ['http://localhost/callback'] };\n            },\n            clientInformation: vi.fn(() => ({ client_id: 'test-client-id', client_secret: 'test-client-secret' })),\n            tokens: vi.fn(),\n            saveTokens: vi.fn(),\n            redirectToAuthorization: vi.fn(),\n            saveCodeVerifier: vi.fn(),\n            codeVerifier: vi.fn(),\n            invalidateCredentials: vi.fn()\n        };\n        transport = new StreamableHTTPClientTransport(new URL('http://localhost:1234/mcp'), { authProvider: mockAuthProvider });\n        vi.spyOn(globalThis, 'fetch');\n    });\n\n    afterEach(async () => {\n        await transport.close().catch(() => {});\n        vi.clearAllMocks();\n    });\n\n    it('should send JSON-RPC messages via POST', async () => {\n        const message: JSONRPCMessage = {\n            jsonrpc: '2.0',\n            method: 'test',\n            params: {},\n            id: 'test-id'\n        };\n\n        (globalThis.fetch as Mock).mockResolvedValueOnce({\n            ok: true,\n            status: 202,\n            headers: new Headers()\n        });\n\n        await transport.send(message);\n\n        expect(globalThis.fetch).toHaveBeenCalledWith(\n            expect.anything(),\n            expect.objectContaining({\n                method: 'POST',\n                headers: expect.any(Headers),\n                body: JSON.stringify(message)\n            })\n        );\n    });\n\n    it('should send batch messages', async () => {\n        const messages: JSONRPCMessage[] = [\n            { jsonrpc: '2.0', method: 'test1', params: {}, id: 'id1' },\n            { jsonrpc: '2.0', method: 'test2', params: {}, id: 'id2' }\n        ];\n\n        (globalThis.fetch as Mock).mockResolvedValueOnce({\n            ok: true,\n            status: 200,\n            headers: new Headers({ 'content-type': 'text/event-stream' }),\n            body: null\n        });\n\n        await transport.send(messages);\n\n        expect(globalThis.fetch).toHaveBeenCalledWith("
+      }
+    ],
+    "lockfileChanged": false
+  },
+  "candidates": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "strategy": "dodgy-diff",
+      "generatedByStrategies": [
+        "dodgy-diff"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "SSE transport allows a second 401-triggered auth refresh after a failed retry",
+      "targetSymbol": "SSEClientTransport._startOrAuth",
+      "hypothesis": "BASE resets `_connectAuthRetried = false` when a 401-triggered reconnect fails for a non-401 reason, so a subsequent 401 can trigger another `onUnauthorized` refresh. HEAD removed that reset, so after one failed retry the flag stays true and a later 401 no longer invokes `onUnauthorized`, causing the transport to reject instead of refreshing again.",
+      "code": "import { describe, expect, it, vi } from 'vitest';\nimport { SSEClientTransport } from '../src/client/sse.js';\n\ntype EventSourceHandler = (event: { code?: number; type?: string }) => void;\n\nclass FakeEventSource {\n    static instances: FakeEventSource[] = [];\n    onerror: EventSourceHandler | undefined;\n    onopen: (() => void) | undefined;\n    onmessage: ((event: { data: string }) => void) | undefined;\n    url: string;\n    closed = false;\n\n    constructor(url: string) {\n        this.url = url;\n        FakeEventSource.instances.push(this);\n    }\n\n    close() {\n        this.closed = true;\n    }\n}\n\ndescribe('SSEClientTransport auth retry reset', () => {\n    it('invokes onUnauthorized again after a failed 401-triggered reconnect', async () => {\n        const original = (globalThis as any).EventSource;\n        (globalThis as any).EventSource = FakeEventSource;\n        FakeEventSource.instances = [];\n\n        try {\n            let fetchCall = 0;\n            const fetchImpl = vi.fn(async () => {\n                fetchCall++;\n                if (fetchCall === 1) {\n                    return new Response(null, { status: 401, headers: { 'www-authenticate': 'Bearer' } });\n                }\n                // Retry after refresh fails for a non-401 reason.\n                return new Response(null, { status: 500 });\n            });\n\n            const onUnauthorized = vi.fn(async () => {\n                // Refresh succeeds; transport should retry.\n            });\n\n            const authProvider = {\n                token: async () => 'token',\n                onUnauthorized\n            } as any;\n\n            const transport = new SSEClientTransport(new URL('http://localhost:9999/sse'), {\n                authProvider,\n                fetch: fetchImpl as any\n            });\n\n            const startPromise = (transport as any)._startOrAuth() as Promise<void>;\n            startPromise.catch(() => {});\n\n            // Wait for the first EventSource to be created and the 401 to be observed.\n            for (let i = 0; i < 50 && FakeEventSource.instances.length === 0; i++) {\n                await new Promise(r => setTimeout(r, 1));\n            }\n            const first = FakeEventSource.instances[0];\n            expect(first).toBeDefined();\n\n            // Trigger the 401 error path.\n            first.onerror?.({ code: 401 });\n\n            // Wait for the refresh + retry to happen.\n            for (let i = 0; i < 50 && onUnauthorized.mock.calls.length === 0; i++) {\n                await new Promise(r => setTimeout(r, 1));\n            }\n            expect(onUnauthorized).toHaveBeenCalledTimes(1);\n\n            // Wait for the retry EventSource to be created.\n            for (let i = 0; i < 50 && FakeEventSource.instances.length < 2; i++) {\n                await new Promise(r => setTimeout(r, 1));\n            }\n            const second = FakeEventSource.instances[1];\n            expect(second).toBeDefined();\n\n            // The retry fails for a non-401 reason: simulate an error event without 401.\n            second.onerror?.({ code: 500 });\n\n            // Now a fresh 401 on the same EventSource should be able to refresh again.\n            second.onerror?.({ code: 401 });\n\n            for (let i = 0; i < 50 && onUnauthorized.mock.calls.length < 2; i++) {\n                await new Promise(r => setTimeout(r, 1));\n            }\n\n            expect(onUnauthorized).toHaveBeenCalledTimes(2);\n        } finally {\n            (globalThis as any).EventSource = original;\n        }\n    });\n});",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T22:35:32.966Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "strategy": "intent-aware",
+      "generatedByStrategies": [
+        "intent-aware"
+      ],
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "title": "SSEClientTransport allows a second 401-triggered auth retry after a failed retry",
+      "targetSymbol": "SSEClientTransport._startOrAuth",
+      "hypothesis": "BASE resets `_connectAuthRetried = false` when a retry fails for a non-401 reason, so a subsequent 401 can trigger another onUnauthorized refresh. HEAD removed that reset, so `_connectAuthRetried` stays true forever after the first retry attempt, and a later 401 no longer invokes onUnauthorized. A test that drives: initial 401 -> onUnauthorized -> retry fails (non-401 error) -> later 401 should call onUnauthorized again will pass on BASE and fail on HEAD.",
+      "code": "import { describe, expect, it, vi } from 'vitest';\nimport { SSEClientTransport } from '../src/client/sse.js';\nimport type { OAuthClientProvider } from '../src/client/auth.js';\n\ndescribe('SSEClientTransport auth retry reset', () => {\n    it('invokes onUnauthorized again after a failed retry followed by a new 401', async () => {\n        const onUnauthorized = vi.fn(async () => {});\n        const authProvider = {\n            token: async () => 'token',\n            onUnauthorized,\n            redirectUrl: 'http://localhost/cb',\n            clientMetadata: { client_name: 'test', redirect_uris: ['http://localhost/cb'] },\n            clientInformation: () => ({ client_id: 'c' }),\n            saveClientInformation: () => {},\n            tokens: () => ({ access_token: 't', token_type: 'bearer' }),\n            saveTokens: () => {},\n            redirectToAuthorization: () => {},\n            saveCodeVerifier: () => {},\n            codeVerifier: () => 'v'\n        } as unknown as OAuthClientProvider;\n\n        let call = 0;\n        const fetchImpl = vi.fn(async () => {\n            call++;\n            if (call === 1) {\n                return new Response('unauthorized', {\n                    status: 401,\n                    headers: { 'www-authenticate': 'Bearer resource_metadata=\"http://localhost/.well-known/oauth-protected-resource\"' }\n                });\n            }\n            if (call === 2) {\n                // Retry after onUnauthorized fails with a non-401 error\n                return new Response('server error', { status: 500 });\n            }\n            // Later request gets another 401\n            return new Response('unauthorized again', {\n                status: 401,\n                headers: { 'www-authenticate': 'Bearer resource_metadata=\"http://localhost/.well-known/oauth-protected-resource\"' }\n            });\n        });\n\n        const transport = new SSEClientTransport(new URL('http://localhost/sse'), {\n            authProvider,\n            fetch: fetchImpl as unknown as typeof fetch\n        });\n\n        // Drive the transport's internal start/auth path directly\n        const startOrAuth = (transport as unknown as { _startOrAuth: () => Promise<void> })._startOrAuth.bind(transport);\n\n        // First start: 401 -> onUnauthorized -> retry (500) -> should reject\n        await expect(startOrAuth()).rejects.toBeTruthy();\n        expect(onUnauthorized).toHaveBeenCalledTimes(1);\n\n        // Second start: another 401 should trigger onUnauthorized again on BASE\n        await expect(startOrAuth()).rejects.toBeTruthy();\n        expect(onUnauthorized).toHaveBeenCalledTimes(2);\n    });\n});",
+      "repairAttempts": 0,
+      "generatedAt": "2026-12-01T22:35:34.489Z"
+    }
+  ],
+  "receipts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "candidateFilePath": "packages/client/__ephemeral_catch__/dodgy-diff-01.test.ts",
+      "baseSha": "2d731faef167b3df78d4be05f547a134f0e23bcf",
+      "headSha": "b6e5c5574e107c33cb6ae33c2e869780f5684c3a",
+      "backend": "local-worktree",
+      "verdict": "INVALID_CANDIDATE",
+      "verdictReason": "Candidate did not pass on base (base: ASSERTION_FAILURE); head execution short-circuited.",
+      "determinism": {
+        "runsPerRevision": 1,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "2d731faef167b3df78d4be05f547a134f0e23bcf",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 13975,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected undefined to be defined",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "undefined",
+              "expected": "undefined",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/client/__ephemeral_catch__/dodgy-diff-01-r1.test.ts",
+                "line": 63,
+                "column": 27,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected undefined to be defined\n    at <worktree>/packages/client/__ephemeral_catch__/dodgy-diff-01-r1.test.ts:63:27\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:1893:20"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-dodgy-diff-01-r1.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [],
+      "environment": {
+        "installStrategy": "unfrozen-install",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T22:37:03.763Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "candidateFilePath": "packages/client/__ephemeral_catch__/intent-aware-01.test.ts",
+      "baseSha": "2d731faef167b3df78d4be05f547a134f0e23bcf",
+      "headSha": "b6e5c5574e107c33cb6ae33c2e869780f5684c3a",
+      "backend": "local-worktree",
+      "verdict": "INVALID_CANDIDATE",
+      "verdictReason": "Candidate did not pass on base (base: ASSERTION_FAILURE); head execution short-circuited.",
+      "determinism": {
+        "runsPerRevision": 1,
+        "baseConsistent": true,
+        "headConsistent": true
+      },
+      "baseRuns": [
+        {
+          "revision": "base",
+          "sha": "2d731faef167b3df78d4be05f547a134f0e23bcf",
+          "runIndex": 1,
+          "outcome": "ASSERTION_FAILURE",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 11999,
+          "numTotalTests": 1,
+          "numPassedTests": 0,
+          "numFailedTests": 1,
+          "suspiciousZeroAssertions": false,
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected \"vi.fn()\" to be called 1 times, but got 0 times",
+              "classification": "ASSERTION_FAILURE",
+              "actual": "0",
+              "expected": "1",
+              "topUserFrame": {
+                "filePath": "<worktree>/packages/client/__ephemeral_catch__/intent-aware-01-r1.test.ts",
+                "line": 52,
+                "column": 32,
+                "isInsideCandidateTest": true,
+                "isNodeModules": false
+              },
+              "rawStack": "AssertionError: expected \"vi.fn()\" to be called 1 times, but got 0 times\n    at <worktree>/packages/client/__ephemeral_catch__/intent-aware-01-r1.test.ts:52:32\n    at <worktree>/node_modules/.pnpm/@vitest+runner@4.1.2/node_modules/@vitest/runner/dist/chunk-artifact.js:1893:20"
+            }
+          ],
+          "stdoutExcerpt": "JSON report written to <run>/vitest-base-intent-aware-01-r1.json\n",
+          "stderrExcerpt": ""
+        }
+      ],
+      "headRuns": [],
+      "environment": {
+        "installStrategy": "unfrozen-install",
+        "lockfileChanged": false,
+        "isolation": {
+          "network": "loopback-only",
+          "fsWrite": "unrestricted"
+        }
+      },
+      "verifiedAt": "2026-12-01T22:37:15.809Z"
+    }
+  ],
+  "rubFakeVerdicts": [
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "dodgy-diff-01",
+      "action": "KILL",
+      "priorScore": 0,
+      "scoreDelta": 0,
+      "summary": "Killed: candidate receipt verdict is \"INVALID_CANDIDATE\" (expected \"VERIFIED_WEAK_CATCH\").",
+      "findings": [
+        {
+          "ruleId": "RF_KILL_NON_WEAK_CATCH",
+          "severity": "KILL",
+          "weight": 0,
+          "message": "Receipt verdict \"INVALID_CANDIDATE\" is not VERIFIED_WEAK_CATCH.",
+          "evidence": "Candidate did not pass on base (base: ASSERTION_FAILURE); head execution short-circuited."
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 4,
+        "strongAssertionCount": 0,
+        "weakAssertionCount": 2,
+        "mockCallCount": 2,
+        "typeEscapeHatchCount": 6,
+        "targetedChangedSymbols": [
+          "SSEClientTransport._startOrAuth"
+        ],
+        "matchedChangedFiles": [
+          "packages/client/src/client/sse.ts"
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "candidateId": "intent-aware-01",
+      "action": "KILL",
+      "priorScore": 0,
+      "scoreDelta": 0,
+      "summary": "Killed: candidate receipt verdict is \"INVALID_CANDIDATE\" (expected \"VERIFIED_WEAK_CATCH\").",
+      "findings": [
+        {
+          "ruleId": "RF_KILL_NON_WEAK_CATCH",
+          "severity": "KILL",
+          "weight": 0,
+          "message": "Receipt verdict \"INVALID_CANDIDATE\" is not VERIFIED_WEAK_CATCH.",
+          "evidence": "Candidate did not pass on base (base: ASSERTION_FAILURE); head execution short-circuited."
+        }
+      ],
+      "metrics": {
+        "activeTestCount": 1,
+        "skippedOrOnlyCount": 0,
+        "assertionCount": 4,
+        "strongAssertionCount": 0,
+        "weakAssertionCount": 2,
+        "mockCallCount": 2,
+        "typeEscapeHatchCount": 3,
+        "targetedChangedSymbols": [
+          "SSEClientTransport._startOrAuth"
+        ],
+        "matchedChangedFiles": [
+          "packages/client/src/client/auth.ts",
+          "packages/client/src/client/sse.ts"
+        ]
+      }
+    }
+  ],
+  "assessments": [],
+  "surfacedCatches": [],
+  "telemetry": {
+    "totalDurationMs": 168129,
+    "inputTokens": 4907,
+    "outputTokens": 1978,
+    "funnel": {
+      "generated": 2,
+      "repairedOnBase": 0,
+      "verifiedWeakCatches": 0,
+      "survivedRubFake": 0,
+      "assessed": 0,
+      "surfaced": 0
+    },
+    "targetPackages": [
+      "packages/client"
+    ]
+  },
+  "completedAt": "2026-12-01T22:38:03.217Z"
+}

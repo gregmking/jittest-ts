@@ -25,9 +25,12 @@ export interface ScoredCaseOutcome {
   predictedPositive: boolean;
   /** Top surviving candidate score in [0, 1] (0 when no candidate survived). */
   topScore: number;
+  /** Duration of the captured (full) run; offline arms cannot re-measure latency. */
   durationMs: number;
   inputTokens: number;
   outputTokens: number;
+  /** True when tokens were attributed to the arm's roles; false = full-run totals (pre-1.2). */
+  tokensAttributed?: boolean;
   funnel: {
     generated: number;
     repairedOnBase: number;
@@ -72,6 +75,8 @@ export interface ArmEvaluationMetrics extends CoreClassificationMetrics {
     p95Ms: number;
   };
   tokens: {
+    /** Cases whose tokens were attributed per role (the rest use full-run totals). */
+    attributedCases: number;
     totalInput: number;
     totalOutput: number;
     meanInputPerCase: number;
@@ -137,6 +142,24 @@ export interface PairedMcNemarResult {
   bBaselineOnlyCorrect: number;
   cArmOnlyCorrect: number;
   pValue: number;
+  /** Holm-Bonferroni adjusted p-value across all arms compared in one ablation suite. */
+  pValueHolm?: number;
+}
+
+/**
+ * Holm-Bonferroni step-down adjustment: returns adjusted p-values in the input order, each
+ * monotone and capped at 1 (V5).
+ */
+export function holmAdjust(pValues: readonly number[]): number[] {
+  const m = pValues.length;
+  const order = pValues.map((p, i) => ({ p, i })).sort((a, b) => a.p - b.p);
+  const adjusted = new Array<number>(m);
+  let running = 0;
+  order.forEach(({ p, i }, rank) => {
+    running = Math.max(running, Math.min(1, (m - rank) * p));
+    adjusted[i] = round4(running);
+  });
+  return adjusted;
 }
 
 export function comparePairedOutcomesMcNemar(
@@ -355,6 +378,7 @@ export function evaluateArmOutcomes(
       p95Ms: percentile(durations, 95),
     },
     tokens: {
+      attributedCases: outcomes.filter((o) => o.tokensAttributed === true).length,
       totalInput,
       totalOutput,
       meanInputPerCase: n > 0 ? Math.round(totalInput / n) : 0,
