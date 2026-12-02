@@ -91,6 +91,16 @@ Checking the adapters against the current APIs found that **the newest models wo
 
 That run also found and fixed an `ANTHROPIC_BASE_URL` incompatibility (the host-only form). Gemini 4 Neon is reachable only on a paid Gemini tier; enable billing before the bake-off.
 
+**Low-cost OpenRouter run tooling (2026-12-02):** three additions support a ~150-case run for $10–20 before the frontier pilot:
+
+- `--openrouter-provider <model>=<host>` (repeatable, on `run`, `benchmark run`, and `check-models`) pins each OpenRouter model to one host and quantization (for example `deepinfra/fp8`) with fallbacks disabled. The pin is recorded in `requestSettings` and feeds the checkpoint fingerprint. Each response's actual host is recorded as `servedBy`. A live `check-models` run confirmed pinned routing for DeepSeek V4.1 Flash (DeepInfra), GLM-5.3 (SiliconFlow), Qwen3.8-27B (Chutes), and Kimi K3.1 Pro (Moonshot AI).
+- `--generation-max-tokens`, `--repair-max-tokens`, and `--judge-max-tokens` cap output tokens per call. The caps are recorded in the run config.
+- `benchmark mine` proposes post-cutoff cases from a clone's first-parent history:
+  - Fix commits whose package also gains test lines become `reverted_fix_proxy` positives, with that test as ground truth.
+  - Refactor and feature commits become clean negatives.
+  - Titles are label-blind by default: they are built from the changed source paths only, which removes the v1 leak where positives had fabricated "no behavioral change" titles.
+  - Splits come from a stable hash. Mined cases are drafts: filter them with `benchmark validate --verify-ground-truth` and curate them before pre-registration.
+
 ---
 
 ## 3. Model Selection
