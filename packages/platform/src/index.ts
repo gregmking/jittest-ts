@@ -17,4 +17,17 @@ export {
   type SpawnResult,
   type SpawnWithTimeoutOptions,
 } from './process.js';
+export {
+  DEFAULT_RETRY_POLICY,
+  RETRYABLE_HTTP_STATUSES,
+  attemptSignal,
+  backoffDelay,
+  fetchWithRetry,
+  isAbortLike,
+  isTransientNetworkError,
+  parseRetryAfter,
+  sleep,
+  type FetchWithRetryOptions,
+  type RetryPolicy,
+} from './http.js';
 export { findFirstExisting, linkDirectory, pathExists, unlinkIfSymlink } from './fs.js';

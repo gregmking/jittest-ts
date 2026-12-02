@@ -18,6 +18,7 @@
   },
   "dependencies": {
     "@jittest-ts/core": "workspace:*",
+    "@jittest-ts/platform": "workspace:*",
     "zod": "^3.24.2"
   }
 }

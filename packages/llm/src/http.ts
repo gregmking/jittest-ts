@@ -1,27 +1,19 @@
 import { LIMITS, truncate } from '@jittest-ts/core';
+import {
+  DEFAULT_RETRY_POLICY,
+  RETRYABLE_HTTP_STATUSES,
+  attemptSignal,
+  backoffDelay,
+  isTransientNetworkError,
+  parseRetryAfter,
+  sleep,
+  type RetryPolicy,
+} from '@jittest-ts/platform';
 import type { z } from 'zod';
 
 export type FetchLike = typeof fetch;
-
-export interface RetryPolicy {
-  /** Retries after the first attempt (default 3). */
-  maxRetries: number;
-  /** Base delay for exponential backoff with full jitter (default 500ms). */
-  baseDelayMs: number;
-  /** Upper bound for any single delay, including `Retry-After` (default 20s). */
-  maxDelayMs: number;
-}
-
-export const DEFAULT_RETRY_POLICY: Readonly<RetryPolicy> = Object.freeze({
-  maxRetries: 3,
-  baseDelayMs: 500,
-  maxDelayMs: 20_000,
-});
-
-/** HTTP statuses worth retrying: timeouts, conflicts, rate limits, and transient server errors. */
-const RETRYABLE_STATUSES: ReadonlySet<number> = new Set([
-  408, 409, 425, 429, 500, 502, 503, 504, 529,
-]);
+export type { RetryPolicy };
+export { DEFAULT_RETRY_POLICY, parseRetryAfter };
 
 export class LlmHttpError extends Error {
   constructor(
@@ -34,52 +26,9 @@ export class LlmHttpError extends Error {
   }
 }
 
-/** Parses `Retry-After` (delta-seconds or HTTP-date) into milliseconds. */
-export function parseRetryAfter(header: string | null, now = Date.now()): number | undefined {
-  if (!header) return undefined;
-  const seconds = Number(header);
-  if (Number.isFinite(seconds)) return Math.max(0, seconds * 1000);
-  const date = Date.parse(header);
-  return Number.isNaN(date) ? undefined : Math.max(0, date - now);
-}
-
-function isAbortLike(err: unknown): boolean {
-  return err instanceof Error && (err.name === 'AbortError' || err.name === 'TimeoutError');
-}
-
 function isRetryable(err: unknown): boolean {
-  if (err instanceof LlmHttpError) return RETRYABLE_STATUSES.has(err.status);
-  if (isAbortLike(err)) return false;
-  // undici network failures surface as `TypeError: fetch failed` (ECONNRESET, ENOTFOUND, ...)
-  return err instanceof TypeError;
-}
-
-function backoffDelay(
-  attempt: number,
-  policy: RetryPolicy,
-  retryAfterMs: number | undefined,
-): number {
-  if (retryAfterMs !== undefined) return Math.min(policy.maxDelayMs, retryAfterMs);
-  const ceiling = Math.min(policy.maxDelayMs, policy.baseDelayMs * 2 ** attempt);
-  return Math.floor(Math.random() * ceiling);
-}
-
-function sleep(ms: number, signal: AbortSignal | undefined): Promise<void> {
-  return new Promise((resolve, reject) => {
-    if (signal?.aborted) {
-      reject(signal.reason instanceof Error ? signal.reason : new Error('Aborted'));
-      return;
-    }
-    const timer = setTimeout(() => {
-      signal?.removeEventListener('abort', onAbort);
-      resolve();
-    }, ms);
-    const onAbort = (): void => {
-      clearTimeout(timer);
-      reject(signal?.reason instanceof Error ? signal.reason : new Error('Aborted'));
-    };
-    signal?.addEventListener('abort', onAbort, { once: true });
-  });
+  if (err instanceof LlmHttpError) return RETRYABLE_HTTP_STATUSES.has(err.status);
+  return isTransientNetworkError(err);
 }
 
 export interface PostJsonOptions<S extends z.ZodTypeAny> {
@@ -121,12 +70,7 @@ export async function postJson<S extends z.ZodTypeAny>(
   };
 
   for (let attempt = 0; ; attempt++) {
-    const timeoutSignal =
-      options.timeoutMs !== undefined && options.timeoutMs > 0
-        ? AbortSignal.timeout(options.timeoutMs)
-        : undefined;
-    const signals = [options.signal, timeoutSignal].filter((s): s is AbortSignal => !!s);
-    const signal = signals.length > 1 ? AbortSignal.any(signals) : signals[0];
+    const signal = attemptSignal(options.signal, options.timeoutMs);
 
     try {
       const res = await options.fetchImpl(options.url, {
