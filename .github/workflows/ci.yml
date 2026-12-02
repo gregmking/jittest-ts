@@ -61,6 +61,9 @@ jobs:
 
       - name: Integration tests
         run: pnpm test:integration
+        env:
+          # Linux runners ship Docker: fail (rather than skip) the container suite if it is unreachable.
+          JITTEST_REQUIRE_DOCKER: ${{ runner.os == 'Linux' && '1' || '0' }}
 
   action-smoke:
     name: action smoke (offline replay)

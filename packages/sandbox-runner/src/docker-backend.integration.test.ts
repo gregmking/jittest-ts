@@ -8,6 +8,10 @@ import { DockerSandboxBackend, isDockerAvailable } from './docker-backend.js';
 import { verifyCandidate } from './verifier.js';
 
 const dockerReady = await isDockerAvailable();
+// CI sets JITTEST_REQUIRE_DOCKER=1 on Linux legs so a broken daemon fails loudly instead of skipping.
+if (!dockerReady && process.env.JITTEST_REQUIRE_DOCKER === '1') {
+  throw new Error('JITTEST_REQUIRE_DOCKER=1 but no Linux-container Docker daemon is reachable.');
+}
 
 const tempDirs: string[] = [];
 async function makeTempDir(prefix: string): Promise<string> {
