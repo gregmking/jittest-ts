@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/gregmking/jittest-ts/actions/workflows/ci.yml/badge.svg)](https://github.com/gregmking/jittest-ts/actions/workflows/ci.yml)
 [![npm](https://img.shields.io/npm/v/jittest-ts)](https://www.npmjs.com/package/jittest-ts)
+[![GitHub Marketplace](https://img.shields.io/badge/GitHub%20Marketplace-jittest--ts-blue?logo=github)](https://github.com/marketplace/actions/jittest-ts-catching-pr-verification)
 [![Release](https://img.shields.io/github/v/release/gregmking/jittest-ts)](https://github.com/gregmking/jittest-ts/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
