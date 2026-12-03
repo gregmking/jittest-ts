@@ -1,0 +1,46 @@
+---
+title: jittest-ts
+description: Executable evidence for pull-request review. Turns TypeScript pull requests into failing Vitest tests you can run yourself.
+template: splash
+hero:
+  tagline: Reads a TypeScript pull request, writes throwaway Vitest tests aimed at the diff, and reports only changes that pass on base, fail on head, and look like regressions.
+  actions:
+    - text: Quick start
+      link: /jittest-ts/quick-start/
+      icon: right-arrow
+    - text: How it works
+      link: /jittest-ts/concepts/how-it-works/
+      variant: minimal
+    - text: GitHub
+      link: https://github.com/gregmking/jittest-ts
+      icon: external
+      variant: minimal
+---
+
+import { Card, CardGrid } from '@astrojs/starlight/components';
+
+Most AI code review tools leave text comments that anyone can dismiss and nobody can verify
+without reading the diff themselves. `jittest-ts` runs candidate tests on both revisions of a pull
+request and surfaces only likely regressions, each backed by a test and an execution receipt.
+
+<CardGrid>
+  <Card title="Dual-revision execution" icon="approve-check">
+    Every generated test runs repeatedly in detached worktrees of base and head using the target
+    repository's own Vitest install. Flaky tests are dropped before a judge ever sees them.
+  </Card>
+  <Card title="Deterministic RubFake filter" icon="magnifier">
+    A 23-rule static and receipt filter strips out hollow, tautological, snapshot, or brittle tests
+    with no LLM calls, then passes only clean catches to the judge ensemble.
+  </Card>
+  <Card title="Sandboxed for untrusted PRs" icon="seti:lock">
+    The GitHub Action defaults to a Docker sandbox on Linux with no network, read-only mounts,
+    dropped capabilities, and base-controlled package-manager config.
+  </Card>
+  <Card title="Offline record and replay" icon="document">
+    Every model request can be logged to JSONL and replayed later with no network access, alongside
+    self-contained HTML receipts and a local viewer.
+  </Card>
+</CardGrid>
+
+`jittest-ts` is an independent TypeScript + Vitest implementation of Meta's *Catching JiTTests*
+approach (Harman et al., FSE 2026). It is not affiliated with Meta.

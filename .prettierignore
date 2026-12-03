@@ -1,6 +1,7 @@
 dist/
 coverage/
 node_modules/
+website/
 pnpm-lock.yaml
 benchmarks/v1/run/cases/
 benchmarks/v1/run/summary.json

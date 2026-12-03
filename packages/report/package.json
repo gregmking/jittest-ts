@@ -1,6 +1,6 @@
 {
   "name": "@jittest-ts/report",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "private": true,
   "description": "Pure text and Markdown renderers for jittest-ts artifacts.",
   "type": "module",

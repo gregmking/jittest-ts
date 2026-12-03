@@ -54,7 +54,9 @@ jobs:
           pnpm lint
           pnpm test:unit
           pnpm bundle:action
+          pnpm bundle:npm
           node dist/action/jittest.mjs --version
+          node dist/npm/bin/jittest.mjs --version
 
       - name: Commit the bundle on a detached release commit and tag it
         env:

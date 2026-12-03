@@ -1,6 +1,7 @@
 # jittest-ts
 
 [![CI](https://github.com/gregmking/jittest-ts/actions/workflows/ci.yml/badge.svg)](https://github.com/gregmking/jittest-ts/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/jittest-ts)](https://www.npmjs.com/package/jittest-ts)
 [![Release](https://img.shields.io/github/v/release/gregmking/jittest-ts)](https://github.com/gregmking/jittest-ts/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
@@ -13,8 +14,16 @@ execution receipt.
 
 LLM review bots give opinions. This gives a failing test you can run yourself.
 
+- **[Documentation](https://gregmking.github.io/jittest-ts/):** quick start, GitHub Actions setup,
+  security model, RubFake rules, and CLI / configuration reference.
+- **[Project page](https://gregmking.com/projects/jittest-ts):** overview, design decisions, sample
+  HTML receipt, and benchmark review.
+- **[Essay](https://gregmking.com/writing/how-my-benchmark-fooled-its-judge):** how the v1 pilot
+  benchmark leaked labels to its own LLM judge, and what changed in v2.
+
 `jittest-ts` is an independent, open-source implementation of the _Catching JiTTests_ approach in
-_Just-in-Time Catching Test Generation at Meta_ (Harman et al., FSE 2026), adapted for TypeScript and Vitest. It is not affiliated with Meta.
+_Just-in-Time Catching Test Generation at Meta_ (Harman et al., FSE 2026), adapted for TypeScript
+and Vitest. It is not affiliated with Meta.
 
 ## What a finding looks like
 
@@ -60,30 +69,31 @@ flowchart LR
 2. **Generation.** Two strategies write Vitest tests. `dodgy-diff` sees only the code change, while
    `intent-aware` also sees the PR's title and description. Candidates that fail to compile on base
    get one repair attempt.
-3. **Dual-revision execution.** Each candidate runs in detached worktrees of both revisions, using the
-   repository's own Vitest installation and a five-state outcome classifier. Repeated runs filter out
-   flaky tests.
+3. **Dual-revision execution.** Each candidate runs in detached worktrees of both revisions, using
+   the repository's own Vitest installation and a five-state outcome classifier. Repeated runs
+   filter out flaky tests.
 4. **RubFake.** A declarative rule engine rejects hollow or brittle tests, such as tests with no
    assertions, wall-clock or randomness dependence, or over-specified call order. It also boosts
    strong signals. No LLM is involved.
 5. **Assessment.** One or more judge models label each surviving catch. Their scores are fused with
    RubFake's prior, and only catches above a calibrated threshold are reported.
 
-The deterministic core (steps 1, 3 and 4) was built and tested before any LLM code. Model calls
-can be recorded and replayed offline, so a run can be reproduced exactly.
+The deterministic core (steps 1, 3 and 4) was built and tested before any LLM code. Model calls can
+be recorded and replayed offline, so a run can be reproduced exactly.
 
 ## Status
 
-`v0.3.1` is the current release. The full pipeline works end to end as a CLI and as a GitHub Action:
+`v0.4.0` is the current release. The full pipeline works end to end as an npm CLI (`jittest-ts`) and
+as a GitHub Action (`gregmking/jittest-ts@v0`):
 
 - adapters for Anthropic, OpenAI, Gemini, OpenRouter, and Ollama, with reasoning-effort control;
 - a Docker sandbox for untrusted PRs;
 - sticky PR comments, HTML receipts, and a local receipt viewer;
 - a reproducible benchmark harness with ablations, confidence intervals, and calibration.
 
-**Results so far are preliminary.** The [v1 benchmark](docs/benchmarks/v1-results.md) is a
-52-case pilot with a budget model. A later review found that its constructed PR titles leaked the
-correct label to the judge, so its headline numbers likely overstate accuracy. Read that report's
+**Results so far are preliminary.** The [v1 benchmark](docs/benchmarks/v1-results.md) is a 52-case
+pilot with a budget model. A later review found that its constructed PR titles leaked the correct
+label to the judge, so its headline numbers likely overstate accuracy. Read that report's
 limitations before citing it. The next study fixes these problems
 ([plan](docs/benchmarks/pilot-and-v2-study-plan.md)):
 
@@ -128,29 +138,27 @@ jobs:
 ```
 
 On Linux runners the Action uses the Docker sandbox by default, and it posts one sticky comment per
-PR.
-See [docs/ci-github-actions.md](docs/ci-github-actions.md) for fork PRs, artifacts, and every
-input.
+PR. See the [GitHub Actions guide](https://gregmking.github.io/jittest-ts/guides/github-actions/)
+for fork PRs, artifacts, and every input.
 
-### CLI (from source)
+### CLI (npm)
 
-Requires Node.js 22+ and pnpm.
+Requires Node.js 22+ and a TypeScript + Vitest repository.
 
 ```bash
-git clone https://github.com/gregmking/jittest-ts.git && cd jittest-ts
-pnpm install && pnpm build
-
 # Confirm your models and keys work (one tiny request each)
-node --env-file=.env packages/cli/dist/bin.js check-models \
+npx jittest-ts check-models \
   --generator-model anthropic:claude-opus-5-5 --judge openai:gpt-6.2-sol
 
-# Verify a branch of any TypeScript + Vitest repository
-node --env-file=.env packages/cli/dist/bin.js run --repo ../my-app --base main --head my-branch \
+# Verify a branch against main and write an HTML receipt
+npx jittest-ts run --repo . --base main --head my-branch \
   --generator-model anthropic:claude-opus-5-5 --judge openai:gpt-6.2-sol --html-out report.html
 ```
 
-Copy [.env.example](.env.example) to `.env` for your API keys. The CLI never reads `.env` on its
-own, because a PR checkout could ship one that redirects `*_BASE_URL` to collect your keys.
+Or install globally with `npm install -g jittest-ts`. API keys are read from environment variables
+only (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` or `GOOGLE_API_KEY`,
+`OPENROUTER_API_KEY`). The CLI never reads `.env` on its own, because an untrusted PR checkout could
+ship one that redirects `*_BASE_URL` to collect your keys.
 
 ## Usage
 
@@ -189,10 +197,8 @@ stages. Run `jittest-ts <command> --help` for every option. Exit codes: `0` succ
 
 ### Configuration
 
-API keys come from environment variables only: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`,
-`GEMINI_API_KEY` or `GOOGLE_API_KEY`, and `OPENROUTER_API_KEY`. Other settings can live in
-`jittest.config.json`, which is read **as committed at `--base`**, so a PR cannot relax its own
-verification. Precedence: defaults < config file < CLI flags.
+Non-secret settings can live in `jittest.config.json`, which is read **as committed at `--base`**,
+so a PR cannot relax its own verification. Precedence: defaults < config file < CLI flags.
 
 ```json
 {
@@ -216,9 +222,9 @@ design:
   prevents changes to your working tree, and enforces timeouts. `--strict-fs` adds file-system
   restrictions.
 - **`DockerSandboxBackend`** (`--sandbox docker`; the Action's default on Linux runners) is for
-  untrusted PRs. It runs
-  tests with `--network=none`, a read-only root, all capabilities dropped, and a non-root user.
-  Dependencies are installed using base's package-manager config, with install scripts disabled.
+  untrusted PRs. It runs tests with `--network=none`, a read-only root, all capabilities dropped,
+  and a non-root user. Dependencies are installed using base's package-manager config, with install
+  scripts disabled.
 
 Model output is treated as untrusted input throughout: PR text cannot change the judge's labeling
 rules, and comments are sanitized before posting. See [SECURITY.md](SECURITY.md) and
@@ -242,14 +248,19 @@ packages/
   cli/             The jittest-ts command
 action.yml         Composite GitHub Action (gregmking/jittest-ts@v0)
 benchmarks/v1/     v1 manifest and the full captured run (reports and LLM recordings)
+website/           Starlight documentation site (gregmking.github.io/jittest-ts)
 ```
 
 ## Documentation
 
+The documentation site is **[gregmking.github.io/jittest-ts](https://gregmking.github.io/jittest-ts/)**,
+built from [`website/`](website/) on every push to `main`.
+
 - **Design:** [Architecture decision records](docs/adr/) (ADR-001 to ADR-012) cover worktrees,
   sandboxing, classification, RubFake, the LLM trust boundary, benchmarking, and CI distribution.
 - **Security:** [SECURITY.md](SECURITY.md) and the
-  [GitHub Actions guide](docs/ci-github-actions.md), including fork PRs.
+  [GitHub Actions guide](https://gregmking.github.io/jittest-ts/guides/github-actions/), including
+  fork PRs.
 - **Benchmarks:** [v1 pilot results and limitations](docs/benchmarks/v1-results.md) and the
   [v2 study plan](docs/benchmarks/pilot-and-v2-study-plan.md).
 - **Process:** [code reviews and remediation plans](docs/reviews/) written during development.
@@ -265,10 +276,12 @@ pnpm format:check
 pnpm test:unit          # fast; `pnpm test:coverage` enforces the coverage floor
 pnpm test:integration   # real git worktrees and target-native Vitest (Docker suite on Linux)
 pnpm bundle:action      # self-contained Action bundle in dist/action/
+pnpm bundle:npm         # publishable npm CLI package in dist/npm/
 ```
 
-Set `JITTEST_DEBUG=1` to print stack traces for unexpected CLI errors. Shell and OS environment
-variables take precedence over `--env-file=.env`, so remove stale ones if a key seems to be ignored.
+Set `JITTEST_DEBUG=1` to print stack traces for unexpected CLI errors. When running from a local
+checkout with a `.env` file, pass `node --env-file=.env packages/cli/dist/bin.js ...`; shell and OS
+environment variables take precedence over `--env-file=.env`.
 
 ## License
 
